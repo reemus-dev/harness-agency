@@ -1,0 +1,42 @@
+import type {Api, Model} from "@earendil-works/pi-ai";
+import type {Agent, AgentOverride, InvalidAgent} from "./agent/types.js";
+import {agentLabel, modelLabel} from "./agent/utils.js";
+
+/**
+ * Warning copy as pure message producers. Each entry builds a string. the
+ * caller picks the level via `ctx.ui.notify(warn.x(...), "warning")`.
+ */
+export const warn = {
+  unavailableModel: (agent: Agent, modelId: string) =>
+    `Agent "${agentLabel(agent)}" model is unavailable: ${modelId}`,
+
+  modelApplyFailed: (model: Model<Api>) =>
+    `Model could not be applied (no API key?): ${modelLabel(model)}`,
+
+  unavailableToolSelectors: (agent: Agent, selectors: readonly string[]) =>
+    `Agent "${agentLabel(agent)}" unknown tools: ${selectors.join(", ")}`,
+
+  invalidAgent: (agent: InvalidAgent) =>
+    `Agent "${agent.id}" [${agent.scope}] failed to load: ${agent.reason}`,
+
+  agentOverride: (override: AgentOverride) =>
+    `Duplicate agent ID "${override.id}": ${override.replacedPath} was replaced by ${override.replacementPath}`,
+
+  unavailableEnvironmentAgent: (agentId: string) =>
+    `No usable Agency agent found for AGENCY_AGENT_ID: ${agentId}. Continuing startup selection.`,
+
+  unavailableDefaultAgent: (defaultAgentId: string) =>
+    `No matching "defaultAgent" found: ${defaultAgentId}`,
+
+  subagentOnlyDefaultAgent: (defaultAgentId: string) =>
+    `"defaultAgent" is subagent-only (mode: subagent): ${defaultAgentId}. Using Default Pi.`,
+
+  unavailablePersistedAgent: (agentId: string) =>
+    `Previously selected agent is no longer available: ${agentId}. Using Default Pi.`,
+
+  unavailableActiveAgent: (agentId: string) =>
+    `Active agent is no longer available after reload: ${agentId}. Using Default Pi.`,
+
+  subagentReloadFailed: (agentId: string, reason: string) =>
+    `Subagent "${agentId}" could not be re-resolved on reload: ${reason}. Keeping the current agent.`,
+} as const;

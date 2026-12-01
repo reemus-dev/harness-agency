@@ -1,21 +1,20 @@
 # Agency
 
-Agency gives coding agents swappable agent definitions and subagents. One npm
-package, open source, ships three parts:
+Agency gives coding agents swappable agent definitions and subagents. This npm
+workspace, open source, ships three parts:
 
-- a Pi extension
-- the `pi-agency` CLI
+- a Pi extension and the `pi-agency` CLI, together in `packages/pi`
 - a Claude Code mod
 
 ## Design constraints
 
 Each part's runtime decides what its code may use:
 
-| Part            | Runs in                                                      | So the code                                                            |
-| --------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Pi extension    | Pi's process: Node, or Bun when Pi is installed with Bun     | uses Node APIs only, never `Bun.*`                                     |
-| Claude Code mod | Claude Code's sandbox: no Node, no DOM, I/O only through `$` | shares code with the others only if it does no I/O                     |
-| CLI             | Node, from its shebang                                       | ships as JavaScript, since Node won't strip types under `node_modules` |
+| Part            | Runs in                                                      | So the code                                                                                         |
+| --------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Pi extension    | Pi's process: Node, or Bun when Pi is installed with Bun     | uses Node APIs only, never `Bun.*`                                                                  |
+| Claude Code mod | Claude Code's sandbox: no Node, no DOM, I/O only through `$` | imports nothing from the other parts, and runs shared code as a Node script through `$.process.run` |
+| CLI             | Node, from its shebang                                       | ships as JavaScript, since Node won't strip types under `node_modules`                              |
 
 - Pi and Claude Code load TypeScript themselves. Run TypeScript yourself with
   `tsx`.

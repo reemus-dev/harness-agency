@@ -14,6 +14,14 @@
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+    "paths": {
+      "@earendil-works/pi-coding-agent/dist/core/system-prompt.js": [
+        "./node_modules/@earendil-works/pi-coding-agent/dist/core/system-prompt.d.ts"
+      ],
+      "@earendil-works/pi-coding-agent/dist/extensions/index.js": [
+        "./node_modules/@earendil-works/pi-coding-agent/dist/extensions/index.d.ts"
+      ]
+    }
   }
 }

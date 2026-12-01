@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+# The command is symlinked onto PATH. Resolve the link to find this package.
+bin_dir=$(dirname -- "$(realpath "$0")")
+package_dir=$(CDPATH='' cd -- "$bin_dir/.." && pwd)
+
+# [UNTIL] The CLI ships as built JavaScript: run its TypeScript source through
+# the workspace's tsx, which preserves the caller's cwd.
+exec "$package_dir/../../node_modules/.bin/tsx" "$package_dir/cli/cli.ts" "$@"

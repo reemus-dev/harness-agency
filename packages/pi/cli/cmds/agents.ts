@@ -1,0 +1,98 @@
+import os from "node:os";
+import path from "node:path";
+import {defineCommand} from "citty";
+import {loadAgencyConfig} from "../../src/agent/config.js";
+import type {Agent} from "../../src/agent/types.js";
+import {renderYaml} from "../../src/utils/text.js";
+import {clip, report, tildify, writeJsonLine} from "../output.js";
+
+const DESCRIPTION_WIDTH = 80;
+
+const CWD_ARG = {
+  type: "string",
+  description: "Project whose agents to load (Default: current directory)",
+  valueHint: "dir",
+} as const;
+
+/** Agents that can run as subagents, the same set the Pi tool offers. */
+export async function loadSubagents(cwd: string): Promise<readonly Agent[]> {
+  const config = await loadAgencyConfig({cwd, homedir: os.homedir()});
+  return config.agents.filter((agent) => agent.settings.mode !== "primary");
+}
+
+export async function loadSubagent(cwd: string, id: string): Promise<Agent> {
+  const agents = await loadSubagents(cwd);
+  const agent = agents.find((candidate) => candidate.id === id);
+  if (agent) return agent;
+
+  const available = agents.map((candidate) => candidate.id).join(", ");
+  throw new Error(
+    `Agent "${id}" not found. Available agents: ${available || "none"}`,
+  );
+}
+
+export const agentsCommand = defineCommand({
+  meta: {
+    name: "agents",
+    description: "List agents that can run as subagents, in short form",
+  },
+  args: {
+    cwd: CWD_ARG,
+    json: {type: "boolean", description: "Print one JSON object per agent"},
+  },
+  run: ({args}) =>
+    report(async () => {
+      const agents = await loadSubagents(path.resolve(args.cwd ?? "."));
+
+      for (const agent of agents) {
+        const {description = "", variants} = agent.settings;
+        const variantIds = Object.keys(variants);
+
+        if (args.json) {
+          writeJsonLine({id: agent.id, description, variants: variantIds});
+          continue;
+        }
+
+        const count = variantIds.length;
+        const suffix =
+          count === 0 ? "" : ` (${count} variant${count === 1 ? "" : "s"})`;
+        process.stdout.write(
+          `${agent.id}: ${clip(description, DESCRIPTION_WIDTH)}${suffix}\n`,
+        );
+      }
+    }),
+});
+
+export const agentCommand = defineCommand({
+  meta: {
+    name: "agent",
+    description: "Show one agent's full description, variants, and settings",
+  },
+  args: {
+    id: {type: "positional", description: "Agent ID", required: true},
+    cwd: CWD_ARG,
+    json: {type: "boolean", description: "Print the agent as JSON"},
+  },
+  run: ({args}) =>
+    report(async () => {
+      const agent = await loadSubagent(path.resolve(args.cwd ?? "."), args.id);
+      const {id, scope, settings} = agent;
+
+      if (args.json) {
+        writeJsonLine({id, scope, promptPath: agent.path, settings});
+        return;
+      }
+
+      const {name: _name, description, ...rest} = settings;
+      process.stdout.write(
+        [
+          `${id} (${scope})`,
+          `Prompt: ${tildify(agent.path)}`,
+          "",
+          description ?? "(no description)",
+          "",
+          renderYaml(rest),
+        ].join("\n"),
+      );
+    }),
+});

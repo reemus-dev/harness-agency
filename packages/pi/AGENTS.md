@@ -1,0 +1,134 @@
+# Agency Extension
+
+Pi extension for swappable agent definitions and subagent functionality which
+build on top of the agent definitions.
+
+**Key Layout**:
+
+- `README.md` — the public contract
+- `src/index.ts` — extension entry: flag/command registration and lifecycle hook
+  wiring
+- `src/agent/` — mode-agnostic definition domain: schemas/types, config loading,
+  prompt rendering
+- `src/session/` — mode-aware session runtime: `AgentRuntime`, baseline,
+  persistence, resolution, commands, mode contract (`mode.ts`)
+- `src/modes/` — per-mode session lifecycle. One mode per `<mode>-`prefixed file
+  (`primary-activation.ts`, `subagent-activation.ts`, `subagent-session.ts`).
+  Subagent owns fatal startup policy + control socket wiring
+- `src/session-monitor/` — dormant parent-side session-file monitor: JSONL
+  parsing, live tailing, and coarse child state projection. See
+  `src/session-monitor/__dormant__`.
+- `src/session-control/` — child-hosted Unix control socket: NDJSON protocol,
+  server, and parent-side client (Pi-agnostic transport)
+- `src/subagent-tool/` — parent-side orchestration: spawn preparation and the
+  `subagent` tool
+- `src/launchers/` — multiplexer launchers behind one contract (`launcher.ts`),
+  persisted launch refs (`refs.ts`), the shared login-shell argv (`shell.ts`),
+  and the registry (`registry.ts`) that picks the caller's multiplexer and
+  closes recorded launches. One folder per multiplexer (`herdr/`, `rex/`)
+
+**Placement rules** (mode taxonomy):
+
+- `agent/` never reads the session mode — keep options generic and let the
+  caller decide behavior.
+- `session/` may dispatch on mode but never owns one mode's behavior. Behavior
+  bodies live in `modes/` and are injected (see `AgentActivation`).
+- `modes/` holds each mode's behavior in a `<mode>-`prefixed file (one mode per
+  file, never cross-importing between modes).
+- Dependency direction: `agent/` ← `session/` ← `modes/` ← `index.ts`. Never
+  import downward.
+- Parent-side orchestration subsystems (monitor, spawn, launchers, tools) are
+  domains, not modes: they get their own top-level folders, never a home inside
+  `agent/` or `modes/`. The child-side control socket transport is the
+  `src/session-control/` domain and remains Pi-agnostic.
+
+**Current State**:
+
+- Primary session: centrally configured agent definitions, swapping (`/ag-set`),
+  defaults.
+- Subagent mode (`pi --subagent`): hard-fail activation, self-describing child
+  sessions, child-hosted control socket (status / abort / terminal end).
+- Parent side: spawn preparation, Rex and Herdr launchers, and the `subagent`
+  tool (foreground, parallel across conversations, resumable by continuation id,
+  result via socket).
+- Remaining: in-UI child status — see `future.md`.
+
+## Design posture
+
+- An active agent owns base instructions through `customPrompt`. Contribute
+  named sections through Pi's mutable options and let Pi assemble the prompt.
+  Preserve unrelated sections, `contextFiles`, and other extensions'
+  `forceSystemPrompt` values. Supply selected skills to native options even when
+  no custom skills section exists.
+- For section syntax, resource ownership, and preview limits, read README's
+  Prompt composition and Prompt previews sections.
+- Keep Pi integration direct. This extension is Pi-specific, not a
+  harness-neutral agent framework
+- Tool modifiers adjust live declarations. Child execution restrictions belong
+  in Pi's `--exclude-tools` flag, passed through agent `flags`.
+
+## Boundaries
+
+- Prefer user-authored agent definitions over bundled catalogs.
+- Do not create a second prompt format for future subagents.
+- Child Pi sessions need explicit non-interactive permissions. Never rely on TUI
+  approval inside `pi --mode json` children.
+
+## Subagents
+
+Subagents build on the agent-definition core — same definitions, a runtime
+topology, not a second prompt format. User-facing behavior is in `README.md`.
+Upcoming and shelved work is in `future.md`.
+
+### Design decisions
+
+| Decision                                                                | Why                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Resolve extension exclusions before Pi starts                           | The parent resolves and filters package resources using its environment and the shared cwd, pins non-interactive project trust, and launches Pi directly. Discovery does not execute extensions.                                                 |
+| Account login shell constructs the child environment                    | Matches a fresh terminal environment without copying primary Pi state. Exported project setup must run during login initialization, not only through prompt hooks.                                                                               |
+| Agency socket is the active parent-child control plane                  | It carries readiness, status, abort, terminal reason, and `end.resultText`. RPC stdio is exclusive with the TUI and mux send-keys is brittle.                                                                                                    |
+| The subagent tool is foreground only, no global concurrency cap         | Parallel tool calls run different conversations concurrently. One continuation cannot run twice at once. Background spawn inside Pi remains unbuilt — see `future.md`.                                                                           |
+| Parent allocates model targets only for new conversations               | Durable locked cursors coordinate round-robin. Pi restores model/thinking on continuation while Agency reapplies the selected target env stored in `state.json`.                                                                                 |
+| `--subagent` takes a catalog id, no path form                           | The only payoff of a path form is out-of-catalog defs, which nothing needs yet. Re-adding it is additive.                                                                                                                                        |
+| Subagent activation fails fatally                                       | A child must never silently degrade to plain Pi. Inverts the primary-session "config errors never fatal" posture.                                                                                                                                |
+| Agent settings are centralized and strictly validated                   | `settings.yaml` owns agent fields under `agents.<filename-id>`, with optional top-level tools/skills defaults below agent-specific properties across scopes. Markdown files are prompt-only Liquid templates with no frontmatter parsing.        |
+| Project settings merge shallowly per agent property                     | A project can override selected properties while inheriting the rest. Maps and arrays replace wholesale, and project prompts replace independently by filename ID.                                                                               |
+| Every child is a real Pi session. `pi --subagent` is human-runnable     | Guarantees an escape hatch: any child can be observed, resumed, or driven by hand. Tool continuation relaunches a process against the same session file.                                                                                         |
+| `pi-agency` CLI is a second parent split across processes               | `start` detaches with the tab open, and `wait`/`stop` close it. `run-<n>.json` hands the launch ref and paths between processes, so no parent session or caller-specific coupling is needed.                                                     |
+| The caller's multiplexer picks new launches. The launch ref closes them | Rex wins when `REX_BLOCK` is set, Herdr otherwise. Cleanup follows the ref's `kind` and carries every scope it needs, since the closing process may run elsewhere. A new multiplexer adds a ref schema, a launcher folder, and registry entries. |
+| Child persists its final status to `end-<n>.json` before the end event  | Results outlive the tab, socket, and child process, so later or repeated collection never depends on a live child.                                                                                                                               |
+
+### Platform constraints (verified)
+
+- `pi.registerFlag` values aren't readable in the extension factory (applied
+  after resource loading) — read them at `session_start` or later.
+- `-e` paths load before auto-discovered extensions, in flag order.
+  `--no-extensions` suppresses discovery but `-e` still loads. Explicit and
+  filtered selections put Agency first and dedup it. Discovery includes Pi's
+  built-in extensions, whose `builtin:` identifiers are not filesystem paths. Pi
+  loads built-in factories after filesystem extensions. Unmodified default/all
+  selections delegate extension discovery and ordering to Pi.
+- `before_agent_start` handlers share mutable prompt options in load order.
+  Later writes to the same field or section win. A forced prompt string
+  overrides structured composition.
+- TUI mode takes a positional initial prompt and stays alive after the turn. RPC
+  mode does not. The prompt is passed as a final `@file` argv item to avoid
+  `@`/`-` ambiguity.
+- Pi creates the session file on the first user message. Monitors must tolerate
+  it missing before then.
+- Interactive shutdown exits 0 regardless of `process.exitCode`. Detect child
+  failure via the control plane, not the exit code.
+- Manual `pi --subagent` launches don't allocate from `models` or apply
+  `variants`/`flags`/`env` (spawn-time concerns) — accepted asymmetry.
+
+### References
+
+- `extensions/sys-prompt-tmpl`
+- `resources/pi/packages/coding-agent/examples/extensions/subagent/` — minimal
+  subprocess reference
+- OpenCode — `mode: primary | subagent | all` catalog model
+- Prior art:
+  - https://github.com/nicobailon/pi-subagents
+  - https://github.com/HazAT/pi-interactive-subagents
+  - https://github.com/tintinweb/pi-subagents
+  - https://github.com/gotgenes/pi-packages/tree/main/packages/pi-subagents

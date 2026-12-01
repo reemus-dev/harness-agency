@@ -1,0 +1,430 @@
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {afterEach, expect, test, vi} from "vitest";
+import {ProjectTrustStore} from "@earendil-works/pi-coding-agent";
+import {resolveExtensionSelection} from "./extension-selection.js";
+
+const BUILTIN_PATHS = [
+  "builtin:llama.cpp",
+  "builtin:codemode",
+  "builtin:tool-search",
+  "builtin:mcp",
+];
+
+const roots: string[] = [];
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await Promise.all(
+    roots.splice(0).map((root) => rm(root, {recursive: true, force: true})),
+  );
+});
+
+test.each([
+  {
+    label: "undecided denies, retaining builtins",
+    flag: undefined,
+    saved: undefined,
+    policy: "ask",
+    trusted: false,
+    builtinPaths: BUILTIN_PATHS,
+  },
+  {
+    label: "approval overrides saved denial, respecting disabled builtins",
+    flag: "--approve",
+    saved: false,
+    policy: "never",
+    trusted: true,
+    disabledBuiltins: ["-builtin:mcp"],
+    builtinPaths: BUILTIN_PATHS.slice(0, -1),
+  },
+  {
+    label: "explicit denial wins, explicitly including a disabled builtin",
+    flag: "--no-approve",
+    saved: true,
+    policy: "always",
+    trusted: false,
+    disabledBuiltins: ["-builtin:mcp"],
+    includeBuiltins: ["builtin:mcp"],
+    builtinPaths: BUILTIN_PATHS.slice(0, -1),
+  },
+  {
+    label: "saved approval wins over default, excluding a builtin",
+    flag: undefined,
+    saved: true,
+    policy: "never",
+    trusted: true,
+    excludeBuiltins: ["builtin:mcp"],
+    builtinPaths: BUILTIN_PATHS.slice(0, -1),
+  },
+  {
+    label:
+      "saved denial wins over default, explicitly including with base none",
+    flag: undefined,
+    saved: false,
+    policy: "always",
+    trusted: false,
+    base: "none" as const,
+    includeBuiltins: ["builtin:mcp"],
+    builtinPaths: [],
+  },
+  {
+    label: "default always, builtin exclusion overrides inclusion",
+    flag: undefined,
+    saved: undefined,
+    policy: "always",
+    trusted: true,
+    includeBuiltins: ["builtin:codemode"],
+    excludeBuiltins: ["builtin:codemode"],
+    builtinPaths: BUILTIN_PATHS.filter(
+      (source) => source !== "builtin:codemode",
+    ),
+  },
+])(
+  "discovers without execution in the primary environment: $label",
+  async ({
+    flag,
+    saved,
+    policy,
+    trusted,
+    base,
+    disabledBuiltins = [],
+    includeBuiltins = [],
+    excludeBuiltins = [],
+    builtinPaths,
+  }) => {
+    const root = await realpath(
+      await mkdtemp(path.join(tmpdir(), "ag-discovery-")),
+    );
+    roots.push(root);
+    const cwd = path.join(root, "project");
+    const agentDir = path.join(root, "agent");
+    const agency = path.join(root, "agency.ts");
+    const unwanted = path.join(agentDir, "extensions", "unwanted.ts");
+    const disabled = path.join(agentDir, "extensions", "disabled.ts");
+    const global = path.join(agentDir, "extensions", "global.ts");
+    const project = path.join(cwd, ".pi", "extensions", "project.ts");
+    const extra = path.join(root, "extra.ts");
+    const packageExtension = path.join(root, "package", "index.ts");
+    const marker = path.join(root, "executed");
+    for (const file of [
+      agency,
+      path.join(root, "builtin:mcp"),
+      unwanted,
+      disabled,
+      global,
+      project,
+      extra,
+      packageExtension,
+    ]) {
+      await mkdir(path.dirname(file), {recursive: true});
+      await writeFile(
+        file,
+        `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'executed'); export default () => {};`,
+      );
+    }
+    const alias = path.join(root, "unwanted-alias.ts");
+    await symlink(unwanted, alias);
+    await writeFile(
+      path.join(root, "package", "package.json"),
+      JSON.stringify({name: "fixture", pi: {extensions: ["index.ts"]}}),
+    );
+    await mkdir(path.join(agentDir, "skills", "companion"), {recursive: true});
+    await mkdir(path.join(agentDir, "prompts"), {recursive: true});
+    await mkdir(path.join(agentDir, "themes"), {recursive: true});
+    await writeFile(
+      path.join(agentDir, "skills", "companion", "SKILL.md"),
+      "---\nname: companion\ndescription: Companion\n---\n",
+    );
+    await writeFile(path.join(agentDir, "prompts", "companion.md"), "Prompt");
+    await writeFile(path.join(agentDir, "themes", "companion.json"), "{}");
+    await writeFile(
+      path.join(agentDir, "settings.json"),
+      JSON.stringify({
+        defaultProjectTrust: policy,
+        extensions: ["-extensions/disabled.ts", ...disabledBuiltins],
+        packages: [path.join(root, "package")],
+      }),
+    );
+    if (saved !== undefined) new ProjectTrustStore(agentDir).set(cwd, saved);
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+    vi.stubEnv("PI_OFFLINE", "");
+    const previousCwd = process.cwd();
+    process.chdir(root);
+    try {
+      const result = await resolveExtensionSelection({
+        cwd,
+        agencyExtensionPath: agency,
+        selection: {
+          base: base ?? "all",
+          include: [extra, unwanted, ...includeBuiltins],
+          exclude: [alias, agency, ...excludeBuiltins],
+        },
+        flags: ["--offline", ...(flag ? [flag] : [])],
+      });
+      expect(result).toEqual({
+        argv: [
+          "--no-extensions",
+          "-e",
+          agency,
+          "-e",
+          extra,
+          ...includeBuiltins
+            .filter((source) => !excludeBuiltins.includes(source))
+            .flatMap((source) => ["-e", source]),
+          ...(base === "none"
+            ? []
+            : [
+                ...(trusted ? ["-e", project] : []),
+                "-e",
+                global,
+                "-e",
+                packageExtension,
+                ...builtinPaths.flatMap((source) => ["-e", source]),
+              ]),
+        ],
+        trustFlag: trusted ? "--approve" : "--no-approve",
+      });
+      expect(process.env.PI_OFFLINE).toBe("");
+      await expect(readFile(marker)).rejects.toMatchObject({code: "ENOENT"});
+    } finally {
+      process.chdir(previousCwd);
+    }
+  },
+);
+
+test("passes Pi extension source selectors through unchanged", async () => {
+  const sources = [
+    "./relative.ts",
+    "npm:@scope/extensions@^2.0.0",
+    "git:github.com/example/extensions@main",
+  ];
+
+  await expect(
+    resolveExtensionSelection({
+      cwd: "/tmp/project",
+      agencyExtensionPath: "/tmp/agency.ts",
+      selection: {base: "all", include: sources},
+      flags: [],
+    }),
+  ).resolves.toEqual({
+    argv: [
+      "-e",
+      "/tmp/agency.ts",
+      ...sources.flatMap((source) => ["-e", source]),
+    ],
+  });
+});
+
+test("excludes every resource from a versioned npm package without executing it", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "ag-npm-")));
+  roots.push(root);
+  const cwd = path.join(root, "project");
+  const agentDir = path.join(root, "agent");
+  const agency = path.join(root, "agency.ts");
+  const packageDir = path.join(
+    agentDir,
+    "npm",
+    "node_modules",
+    "@scope",
+    "name",
+  );
+  const marker = path.join(root, "executed");
+  const remainingSkill = path.join(agentDir, "skills", "remaining", "SKILL.md");
+  const remainingPrompt = path.join(agentDir, "prompts", "remaining.md");
+  const remainingTheme = path.join(agentDir, "themes", "remaining.json");
+
+  await createResourcePackage(packageDir, "@scope/name", marker);
+  await mkdir(path.dirname(remainingSkill), {recursive: true});
+  await mkdir(path.dirname(remainingPrompt), {recursive: true});
+  await mkdir(path.dirname(remainingTheme), {recursive: true});
+  await writeFile(
+    remainingSkill,
+    "---\nname: remaining\ndescription: Remaining\n---\n",
+  );
+  await writeFile(remainingPrompt, "Remaining prompt");
+  await writeFile(remainingTheme, "{}");
+  await writeFile(
+    path.join(agentDir, "settings.json"),
+    JSON.stringify({packages: ["npm:@scope/name@^1.0.0"]}),
+  );
+  vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+
+  const result = await resolveExtensionSelection({
+    cwd,
+    agencyExtensionPath: agency,
+    selection: {base: "all", exclude: ["npm:@scope/name"]},
+    flags: ["--offline"],
+  });
+
+  expect(result.trustFlag).toBe("--approve");
+  expect(result.argv.slice(0, 6)).toEqual([
+    "--no-extensions",
+    "--no-skills",
+    "--no-prompt-templates",
+    "--no-themes",
+    "-e",
+    agency,
+  ]);
+  expect(result.argv).toEqual(
+    expect.arrayContaining([
+      "--skill",
+      remainingSkill,
+      "--prompt-template",
+      remainingPrompt,
+      "--theme",
+      remainingTheme,
+    ]),
+  );
+  expect(result.argv.join("\n")).not.toContain(packageDir);
+  await expect(readFile(marker)).rejects.toMatchObject({code: "ENOENT"});
+});
+
+test("excludes every resource resolved from a local package directory", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "ag-local-")));
+  roots.push(root);
+  const cwd = path.join(root, "project");
+  const agentDir = path.join(root, "agent");
+  const agency = path.join(root, "agency.ts");
+  const packageDir = path.join(root, "package");
+
+  await createResourcePackage(packageDir, "local-fixture");
+  await mkdir(agentDir, {recursive: true});
+  await writeFile(
+    path.join(agentDir, "settings.json"),
+    JSON.stringify({packages: [packageDir]}),
+  );
+  vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+
+  const result = await resolveExtensionSelection({
+    cwd,
+    agencyExtensionPath: agency,
+    selection: {base: "all", exclude: [packageDir]},
+    flags: ["--offline"],
+  });
+
+  expect(result.trustFlag).toBe("--approve");
+  expect(result.argv.slice(0, 6)).toEqual([
+    "--no-extensions",
+    "--no-skills",
+    "--no-prompt-templates",
+    "--no-themes",
+    "-e",
+    agency,
+  ]);
+  expect(result.argv.join("\n")).not.toContain(packageDir);
+});
+
+test("rejects remote includes during filtered offline preparation", async () => {
+  await expect(
+    resolveExtensionSelection({
+      cwd: "/tmp/project",
+      agencyExtensionPath: "/tmp/agency.ts",
+      selection: {
+        base: "none",
+        include: ["npm:package-that-must-not-be-fetched"],
+        exclude: ["./missing.ts"],
+      },
+      flags: ["--offline"],
+    }),
+  ).rejects.toThrow(
+    "Remote extension includes cannot be combined with exclusions in offline mode",
+  );
+});
+
+test("excludes configured local package resources absent from its manifest", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "ag-filter-")));
+  roots.push(root);
+  const cwd = path.join(root, "project");
+  const agentDir = path.join(root, "agent");
+  const packageDir = path.join(root, "package");
+  const extension = path.join(packageDir, "extension.ts");
+  const skill = path.join(packageDir, "skills", "filtered", "SKILL.md");
+
+  await mkdir(path.dirname(skill), {recursive: true});
+  await mkdir(agentDir, {recursive: true});
+  await writeFile(
+    path.join(packageDir, "package.json"),
+    JSON.stringify({
+      name: "filtered-package",
+      pi: {extensions: ["extension.ts"]},
+    }),
+  );
+  await writeFile(extension, "export default () => {};");
+  await writeFile(skill, "---\nname: filtered\ndescription: Filtered\n---\n");
+  await writeFile(
+    path.join(agentDir, "settings.json"),
+    JSON.stringify({
+      packages: [{source: packageDir, skills: ["+skills/filtered"]}],
+    }),
+  );
+  vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+
+  const result = await resolveExtensionSelection({
+    cwd,
+    agencyExtensionPath: path.join(root, "agency.ts"),
+    selection: {base: "all", exclude: [packageDir]},
+    flags: ["--offline"],
+  });
+
+  expect(result.argv.join("\n")).not.toContain(packageDir);
+});
+
+test.each([
+  "git:github.com/example/extensions",
+  "github:example/extensions",
+  "https://example.com/extensions.git",
+  "ssh://git@example.com/extensions.git",
+])("rejects unsupported remote exclusion %s", async (source) => {
+  await expect(
+    resolveExtensionSelection({
+      cwd: "/tmp/project",
+      agencyExtensionPath: "/tmp/agency.ts",
+      selection: {base: "all", exclude: [source]},
+      flags: ["--offline"],
+    }),
+  ).rejects.toThrow("Use a builtin: identifier, npm: source, or local path");
+});
+
+async function createResourcePackage(
+  packageDir: string,
+  name: string,
+  executionMarker?: string,
+): Promise<void> {
+  const extension = path.join(packageDir, "extension.ts");
+  const skill = path.join(packageDir, "skills", "fixture", "SKILL.md");
+  const prompt = path.join(packageDir, "prompt.md");
+  const theme = path.join(packageDir, "theme.json");
+
+  await mkdir(path.dirname(skill), {recursive: true});
+  await writeFile(
+    path.join(packageDir, "package.json"),
+    JSON.stringify({
+      name,
+      version: "1.2.3",
+      pi: {
+        extensions: ["extension.ts"],
+        skills: ["skills/fixture"],
+        prompts: ["prompt.md"],
+        themes: ["theme.json"],
+      },
+    }),
+  );
+  await writeFile(
+    extension,
+    executionMarker
+      ? `import {writeFileSync} from "node:fs"; writeFileSync(${JSON.stringify(executionMarker)}, "executed"); export default () => {};`
+      : "export default () => {};",
+  );
+  await writeFile(skill, "---\nname: fixture\ndescription: Fixture\n---\n");
+  await writeFile(prompt, "Fixture prompt");
+  await writeFile(theme, "{}");
+}

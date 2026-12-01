@@ -1,6 +1,9 @@
 {
   "name": "@reemus/harness-agency",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "type": "module",
   "devDependencies": {
     "@types/node": "26.6.11",
@@ -8,10 +11,13 @@
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
     "tsdown": "0.23.7",
+    "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
   "allowScripts": {
-    "fsevents": false
+    "esbuild": false,
+    "fsevents": false,
+    "protobufjs": false
   }
 }

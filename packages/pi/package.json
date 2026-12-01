@@ -1,0 +1,47 @@
+{
+  "name": "@reemus/pi-agency",
+  "version": "0.0.0",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "bin": {
+    "pi-agency": "./bin/pi-agency"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "citty": "0.2.2",
+    "dedent": "1.7.2",
+    "es-toolkit": "1.53.2",
+    "liquidjs": "10.30.1",
+    "picomatch": "4.0.7",
+    "proper-lockfile": "4.1.2",
+    "yaml": "2.9.1",
+    "zod": "4.6.7",
+    "zx": "8.8.5"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-agent-core": "1.6.1",
+    "@earendil-works/pi-ai": "1.6.1",
+    "@earendil-works/pi-coding-agent": "1.6.1",
+    "@earendil-works/pi-tui": "1.6.1",
+    "@types/picomatch": "4.0.3",
+    "@types/proper-lockfile": "4.1.4",
+    "typebox": "1.3.27"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-agent-core": "*",
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  }
+}

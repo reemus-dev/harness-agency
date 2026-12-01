@@ -1,0 +1,349 @@
+import path from "node:path";
+import type {
+  ExtensionAPI,
+  ExtensionContext,
+  SessionStartEvent,
+} from "@earendil-works/pi-coding-agent";
+import {orderPromptSections} from "./agent/prompt-layout.js";
+import type {AgentPromptSources} from "./agent/prompt.js";
+import {agencySessionsRoot} from "./constants.js";
+import {createPrimaryMode} from "./modes/primary-activation.js";
+import {createSubagentMode} from "./modes/subagent-activation.js";
+import {SubagentSession} from "./modes/subagent-session.js";
+import {registerContextCommand} from "./session/cmds/context.js";
+import {RELOAD_COMMAND_NAME} from "./session/cmds/names.js";
+import {registerResourcesCommand} from "./session/cmds/resources.js";
+import {registerSelectControls} from "./session/cmds/select.js";
+import {registerSystemPromptCommands} from "./session/cmds/system-prompt.js";
+import {
+  type AgencyModeConfig,
+  type AgencyPrimaryModeConfig,
+  type AgencySubagentModeConfig,
+  resolveAgencyModeConfig,
+} from "./session/mode.js";
+import {AgentRuntime} from "./session/runtime.js";
+import {pruneAgencySessions} from "./subagent-tool/prune.js";
+import {
+  createSubagentTool,
+  type SubagentToolDefinition,
+} from "./subagent-tool/tool.js";
+import {errorMessage} from "./utils/errors.js";
+
+/** Tracks if an error occurred during system prompt rendering. */
+let systemPromptRenderingFailed = false;
+
+// ── Runtime ─────────
+
+let runtime: AgentRuntime | undefined;
+
+/**
+ * Builds the runtime for the resolved mode, wiring in that mode's activation
+ * path.
+ */
+async function createRuntime(
+  pi: ExtensionAPI,
+  ctx: ExtensionContext,
+  modeConfig: AgencyModeConfig,
+  sessionStartReason?: SessionStartEvent["reason"],
+): Promise<AgentRuntime> {
+  const mode =
+    modeConfig.kind === "primary"
+      ? createPrimaryMode(modeConfig, sessionStartReason)
+      : createSubagentMode(modeConfig);
+
+  return AgentRuntime.create({pi, ctx, mode});
+}
+
+/** Reload the Agency extension config. */
+async function reloadRuntimeCommand(pi: ExtensionAPI, ctx: ExtensionContext) {
+  if (!ctx.isIdle()) {
+    ctx.ui.notify("Agency reload requires session to be idle", "warning");
+    return;
+  }
+
+  try {
+    if (runtime) {
+      await runtime.reload(ctx);
+      ctx.ui.notify("Agency reloaded");
+      return;
+    }
+
+    const mode = resolveAgencyModeConfig(process.env);
+
+    if (mode.kind === "subagent-invalid") {
+      subagent = new SubagentSession({type: "invalid"});
+      subagent.failStartup(ctx, mode.reason);
+      return;
+    }
+
+    runtime = await createRuntime(pi, ctx, mode);
+    ctx.ui.notify("Agency re-initialized");
+  } catch (cause) {
+    const errMsg = errorMessage(cause);
+    const msg = `Agency reload error:\n${errMsg}`;
+    ctx.ui.notify(msg, "warning");
+  }
+}
+
+// ── Mode: Primary ─────────
+
+async function startPrimarySession(
+  pi: ExtensionAPI,
+  ctx: ExtensionContext,
+  mode: AgencyPrimaryModeConfig,
+  sessionStartReason: SessionStartEvent["reason"],
+  subagentToolDefinition: SubagentToolDefinition,
+) {
+  // Finish pruning before the tool can continue a session so cleanup cannot
+  // authorize deletion from stale mtime and race a new invocation.
+  await pruneAgencySessions({
+    sessionsRoot: agencySessionsRoot(),
+    now: Date.now(),
+  }).catch(() => {});
+
+  pi.registerTool(subagentToolDefinition);
+
+  try {
+    runtime = await createRuntime(pi, ctx, mode, sessionStartReason);
+  } catch (cause) {
+    const errMsg = errorMessage(cause);
+
+    // Primary mode: config errors never fatal
+    let msg = `Agency config error:\n${errMsg}`;
+    if (cause instanceof Error) {
+      msg += `\n`;
+      msg += `\nError Name: ${cause.name}`;
+      msg += `\nError Stack: ${cause.stack}`;
+    }
+    ctx.ui.notify(msg, "warning");
+  }
+}
+
+// ── Mode: Subagent ─────────
+
+let subagent: SubagentSession | undefined;
+
+async function startSubagentSession(
+  pi: ExtensionAPI,
+  ctx: ExtensionContext,
+  mode: AgencySubagentModeConfig,
+) {
+  subagent = new SubagentSession({
+    type: "active",
+    agentId: mode.agentId,
+    controlSocketPath: mode.controlSocketPath,
+    endFilePath: mode.endFilePath,
+  });
+
+  try {
+    await subagent.start(ctx);
+  } catch (cause) {
+    subagent.failStartup(ctx, errorMessage(cause));
+    return;
+  }
+
+  try {
+    runtime = await createRuntime(pi, ctx, mode);
+  } catch (cause) {
+    const errMsg = errorMessage(cause);
+
+    // A subagent must never silently run as plain Pi: any failure
+    // to activate its definition ends the session.
+    subagent.emitActivationFailed(errMsg);
+    subagent.failStartup(ctx, errMsg);
+  }
+}
+
+function startInvalidSubagent(ctx: ExtensionContext, reason: string) {
+  subagent = new SubagentSession({type: "invalid"});
+  subagent.failStartup(ctx, reason);
+}
+
+async function stopSubagentSession() {
+  const session = subagent;
+  subagent = undefined;
+  if (!session) return;
+  await session.stop();
+}
+
+// ── Main ─────────
+
+/** Registers Agency commands and lifecycle hooks. */
+export default function activate(pi: ExtensionAPI): void {
+  const recordPromptSource = registerContextCommand(pi, () => runtime);
+  registerLifecycle(pi, recordPromptSource);
+  registerCommandsAndKeybinds(pi);
+}
+
+function registerLifecycle(
+  pi: ExtensionAPI,
+  recordPromptSource: (source: AgentPromptSources) => void,
+) {
+  const subagentTool = createSubagentTool({
+    getRuntime: () => runtime,
+    agencyExtensionPath: path.resolve(import.meta.dirname, ".."),
+  });
+
+  let sectionOrder: readonly string[] = [];
+
+  //# On session start:
+  // - resolve the mode (primary/subagent)
+  // - create the runtime
+  pi.on("session_start", async (event, ctx) => {
+    const mode = resolveAgencyModeConfig(process.env, process.argv.slice(2));
+
+    // Resume/Fork/New replaces the runtime and subagent session,
+    // failed re-creation must not leave stale state behind.
+    runtime = undefined;
+    sectionOrder = [];
+    await stopSubagentSession();
+
+    switch (mode.kind) {
+      case "subagent-invalid": {
+        startInvalidSubagent(ctx, mode.reason);
+        return;
+      }
+      case "subagent": {
+        await startSubagentSession(pi, ctx, mode);
+        return;
+      }
+      case "primary": {
+        await startPrimarySession(
+          pi,
+          ctx,
+          mode,
+          event.reason,
+          subagentTool.definition,
+        );
+        return;
+      }
+      default: {
+        const _: never = mode;
+        throw new TypeError(`Unhandled mode: ${(mode as {kind: string}).kind}`);
+      }
+    }
+  });
+
+  pi.on("session_shutdown", async () => {
+    await subagentTool.stopAll();
+    await stopSubagentSession();
+  });
+
+  pi.on("agent_start", () => {
+    subagent?.onAgentStart();
+  });
+
+  pi.on("agent_end", (event) => {
+    subagent?.onAgentEnd(event.messages);
+  });
+
+  pi.on("agent_settled", (event) => {
+    subagent?.onAgentSettled(event.aborted);
+  });
+
+  pi.on("tool_execution_start", (event) => {
+    subagent?.onToolStart(event);
+  });
+
+  pi.on("tool_execution_end", (event) => {
+    subagent?.onToolEnd(event);
+  });
+
+  pi.on("message_end", (event) => {
+    subagent?.onMessageEnd(event.message);
+  });
+
+  //# Before agent start:
+  // - check if any active agent is set
+  // - render the active agent's system prompt
+  pi.on("before_agent_start", async (event, ctx) => {
+    systemPromptRenderingFailed = false;
+    sectionOrder = [];
+    if (!runtime) return;
+
+    try {
+      const rendered = await runtime.renderActiveAgentSystemPrompt({
+        ctx,
+        systemPromptOptions: event.systemPromptOptions,
+        onRendered: recordPromptSource,
+      });
+
+      // No active agent: leave Pi's own prompt untouched.
+      if (!rendered) return;
+
+      const {systemPromptOptions, sectionOrder: renderedSectionOrder} =
+        rendered;
+
+      sectionOrder = renderedSectionOrder;
+
+      event.systemPromptOptions.customPrompt = systemPromptOptions.customPrompt;
+      event.systemPromptOptions.skills = systemPromptOptions.skills;
+      Object.assign(
+        event.systemPromptOptions.sections,
+        systemPromptOptions.sections,
+      );
+    } catch (cause) {
+      // If an issue occurs with rendering the system prompt, canceling
+      // required aborting in `turn_start`. Trying to do that here results in
+      // silently dropping the agent's prompt and using Pi's defaults:
+      // - Throwing here doesn't abort the turn
+      // - Calling `ctx.abort()` is a no-op
+      systemPromptRenderingFailed = true;
+
+      const errMsg = errorMessage(cause);
+      subagent?.onRenderFailure(errMsg);
+
+      const msg = [
+        `Agency prompt rendering error: ${errMsg}`,
+        `Aborting the turn. Fix the template, then run /${RELOAD_COMMAND_NAME}.`,
+      ].join("\n\n");
+      ctx.ui.notify(msg, "error");
+    }
+  });
+
+  pi.on("context_with_system", (event) => {
+    const head = event.messages[0];
+    if (
+      sectionOrder.length === 0 ||
+      head?.role !== "system" ||
+      !head.sections
+    ) {
+      return;
+    }
+
+    return {
+      messages: [
+        {...head, sections: orderPromptSections(head.sections, sectionOrder)},
+        ...event.messages.slice(1),
+      ],
+    };
+  });
+
+  //# On turn start (abort):
+  // - check if subagent startup failed
+  // - check if system prompt rendering failed
+  // Aborting must take place in `turn_start` to actually abort
+  pi.on("turn_start", async (_event, ctx) => {
+    if (subagent?.onTurnStart(ctx)) return;
+
+    if (!systemPromptRenderingFailed) return;
+    systemPromptRenderingFailed = false;
+    ctx.abort();
+  });
+}
+
+function registerCommandsAndKeybinds(pi: ExtensionAPI) {
+  registerSelectControls(pi, () => runtime);
+  registerSystemPromptCommands(pi, () => runtime);
+  registerResourcesCommand(pi, () => runtime);
+
+  pi.registerShortcut("alt+shift+r", {
+    description: "Reload Agency agents and system prompt",
+    handler: async (ctx) => await reloadRuntimeCommand(pi, ctx),
+  });
+
+  pi.registerCommand(RELOAD_COMMAND_NAME, {
+    description: "Reload Agency agents and system prompt",
+    handler: async (_args, ctx) => await reloadRuntimeCommand(pi, ctx),
+  });
+}
