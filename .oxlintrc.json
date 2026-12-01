@@ -90,8 +90,8 @@
   },
   "overrides": [
     {
-      // Vitest reads its config from the default export.
-      "files": ["vitest.config.ts"],
+      // Vitest and tsdown read their config from the default export.
+      "files": ["vitest.config.ts", "**/tsdown.config.ts"],
       "rules": {"import/no-default-export": "off"}
     },
     {

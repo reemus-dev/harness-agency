@@ -1,0 +1,13 @@
+{
+  "name": "@reemus/claude-agency",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsdown"
+  },
+  "devDependencies": {
+    "@reemus/harness-agency-core": "*",
+    "zod": "4.6.7"
+  }
+}

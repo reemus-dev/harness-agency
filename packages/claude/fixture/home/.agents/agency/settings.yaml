@@ -1,0 +1,6 @@
+defaultAgent: fixture
+
+agents:
+  fixture:
+    mode: primary
+    models: [{model: default, thinking: default}]

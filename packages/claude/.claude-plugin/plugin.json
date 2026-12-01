@@ -1,0 +1,12 @@
+{
+  "name": "agency",
+  "version": "0.0.0",
+  "description": "Adds the active Agency agent's prompt to Claude Code's system prompt",
+  "userConfig": {
+    "root": {
+      "type": "string",
+      "title": "Agency root",
+      "description": "Absolute path to the folder Agency loads from. Unset, the mod does nothing"
+    }
+  }
+}

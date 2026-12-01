@@ -10,6 +10,7 @@ import {
   type ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import type {AgencyConfigScope, Agent} from "@reemus/harness-agency-core";
+import {formatLocalDate} from "@reemus/harness-agency-core/utils/date";
 import {escapeXml} from "@reemus/harness-agency-core/utils/text";
 
 type PiContextFile = NonNullable<
@@ -213,13 +214,6 @@ function renderSkillsXml(skills: readonly Skill[]): string | null {
     });
 
   return entries.length === 0 ? null : entries.join("\n");
-}
-
-function formatLocalDate(date: Date) {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 // ── Pi Vars ────────

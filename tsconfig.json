@@ -1,6 +1,10 @@
 {
   "include": ["**/*.ts"],
-  "exclude": ["node_modules"],
+  "exclude": [
+    "node_modules",
+    "packages/claude/hooks",
+    "packages/claude/.claude-plugin"
+  ],
   "compilerOptions": {
     "types": ["node"],
     "lib": ["ESNext"],

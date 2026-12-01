@@ -20,7 +20,15 @@ depends = ["typecheck", "lint", "format:check", "test"]
 
 [tasks.typecheck]
 description = "Typecheck the TypeScript"
-run = "tsc"
+# The mod's hooks run without Node, so they have their own config. It reads the
+# API types that `mise run claude:types` writes.
+run = ["tsc", "tsc -p packages/claude"]
+
+[tasks."claude:types"]
+description = "Have Claude Code write its mod API types into packages/claude"
+# Loading the mod writes the types. /cost answers without a model call.
+run = "claude -p /cost --plugin-dir packages/claude >/dev/null"
+env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
 
 [tasks.lint]
 description = "Lint the TypeScript without modifying files"
@@ -29,6 +37,13 @@ run = "oxlint"
 [tasks."format:check"]
 description = "Check formatting of repository files without modifying them"
 run = "oxfmt --check"
+
+# ── Build ───────────────────────────────────────────────────────────────────
+
+[tasks.build]
+description = "Bundle the Claude mod's render script into packages/claude/dist"
+dir = "packages/claude"
+run = "tsdown"
 
 # ── Tests ───────────────────────────────────────────────────────────────────
 
