@@ -8,10 +8,11 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import {loadAgencyConfig} from "../agent/config.js";
 import {
-  type AgentPromptRenderer,
   type AgentPromptSources,
-  createAgentPromptRenderer,
+  createPromptRenderer,
+  type PromptRenderer,
 } from "../agent/prompt.js";
+import {buildTemplateVars} from "../agent/template-vars.js";
 import type {AgencyConfig, Agent} from "../agent/types.js";
 import {normalizeBuildSystemPromptOptions} from "../pi-internals.js";
 import {warn} from "../warnings.js";
@@ -58,7 +59,7 @@ export class AgentRuntime {
     public config: AgencyConfig,
     private readonly baselineTools: readonly string[],
     private baselineRecorded: boolean,
-    private renderAgentPrompt: AgentPromptRenderer,
+    private renderAgentPrompt: PromptRenderer,
     private readonly mode: AgencyMode,
   ) {}
 
@@ -311,15 +312,16 @@ export class AgentRuntime {
       this.mode.kind === "subagent" ? this.mode.parentSessionId : null;
 
     const output = await this.renderAgentPrompt({
-      ctx,
-      systemPromptOptions,
       agent,
-      subagents,
-      selectedModel,
-      parentSessionId,
-      selectedTools,
-      selectedSkills,
-      allTools,
+      vars: buildTemplateVars({
+        systemPromptOptions,
+        subagents,
+        selectedModel,
+        parentSessionId,
+        selectedTools,
+        selectedSkills,
+        allTools,
+      }),
       onRendered,
     });
 
@@ -327,7 +329,7 @@ export class AgentRuntime {
       agent === this.activeAgent && this.promptSectionOrder !== undefined
         ? this.promptSectionOrder
         : Object.keys(output.sections);
-    systemPromptOptions.customPrompt = output.customPrompt;
+    systemPromptOptions.customPrompt = output.preamble;
 
     for (const [name, content] of Object.entries(output.sections)) {
       if (content) systemPromptOptions.sections[name] = content;
@@ -377,14 +379,14 @@ function notifyResolutionWarnings(
 /** Loads config and creates the matching prompt renderer as one snapshot. */
 async function loadRuntimeConfig(ctx: ExtensionContext): Promise<{
   config: AgencyConfig;
-  renderAgentPrompt: AgentPromptRenderer;
+  renderAgentPrompt: PromptRenderer;
 }> {
   const config = await loadAgencyConfig({
     cwd: ctx.cwd,
     homedir: homedir(),
   });
 
-  const renderAgentPrompt = await createAgentPromptRenderer(config);
+  const renderAgentPrompt = await createPromptRenderer(config);
 
   for (const agent of config.invalidAgents) {
     ctx.ui.notify(warn.invalidAgent(agent), "warning");

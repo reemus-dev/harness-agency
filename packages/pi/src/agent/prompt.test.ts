@@ -2,26 +2,16 @@ import {mkdir, mkdtemp, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import type {Api, Model} from "@earendil-works/pi-ai";
-import type {
-  BuildSystemPromptOptions,
-  ExtensionContext,
-  Skill,
-  ToolInfo,
-} from "@earendil-works/pi-coding-agent";
 import {
   type AgentPromptOutput,
-  type AgentPromptRenderer,
   type AgentPromptSources,
-  createAgentPromptRenderer,
+  createPromptRenderer,
+  type PromptRenderer,
 } from "./prompt.js";
-import {
-  type AgencyConfig,
-  type AgencyConfigDir,
-  type AgencyConfigScope,
-  type Agent,
-  AgentSettingsSchema,
-  type PiContextFile,
+import type {
+  AgencyConfig,
+  AgencyConfigDir,
+  AgencyConfigScope,
 } from "./types.js";
 
 const tempDirs: string[] = [];
@@ -71,170 +61,6 @@ describe("agent prompt rendering", () => {
       /agent "tester"/u,
     );
   });
-
-  test("renders the nullable parent session id", async () => {
-    const config = await tempConfig();
-    const template =
-      "{{% if parentSessionId %}}{{# parentSessionId #}}{{% else %}}none{{% endif %}}";
-
-    await expect(
-      render(config, template, {parentSessionId: "parent-session"}),
-    ).resolves.toBe("parent-session");
-    await expect(render(config, template)).resolves.toBe("none");
-  });
-
-  test("conditionals on absent optional variables render empty", async () => {
-    const config = await tempConfig();
-    const template =
-      "{{% if customSystemPrompt %}}custom: {{# customSystemPrompt #}}{{% endif %}}ok";
-
-    await expect(render(config, template)).resolves.toBe("ok");
-  });
-
-  test("renders selected model-invocable skills as escaped XML", async () => {
-    const config = await tempConfig();
-    const invocableSkill = skill({
-      name: "review & plan",
-      description: "Use <carefully>",
-      filePath: "/skills/review&plan/SKILL.md",
-    });
-    const manualOnlySkill = skill({
-      name: "manual-only",
-      description: "Do not show",
-      filePath: "/skills/manual-only/SKILL.md",
-      disableModelInvocation: true,
-    });
-    const selectedSkills = [invocableSkill, manualOnlySkill];
-
-    const skillsXml = await render(config, "{{# skillsXml #}}", {
-      selectedSkills,
-    });
-
-    expect(skillsXml).toContain('name="review &amp; plan"');
-    expect(skillsXml).toContain("Use &lt;carefully&gt;");
-    expect(skillsXml).toContain("/skills/review&amp;plan/SKILL.md");
-    expect(skillsXml).not.toContain("manual-only");
-    expect(skillsXml).not.toContain("Do not show");
-
-    const noInvocableSkills = await render(config, "Base{{# skillsXml #}}", {
-      selectedSkills: [manualOnlySkill],
-    });
-
-    expect(noInvocableSkills).toBe("Base");
-  });
-
-  test("renders spawnable subagents as structured data and XML", async () => {
-    const config = await tempConfig({
-      agents: [
-        agent("scout", {
-          name: "Scout & Search",
-          description: "Find <facts>",
-          mode: "subagent",
-          scope: "project",
-          variants: {
-            "large&careful": {
-              description: "Use for <difficult> work",
-              models: [{model: "provider/large", thinking: "max", env: {}}],
-            },
-          },
-        }),
-        agent("reviewer", {mode: "all", scope: "global"}),
-      ],
-    });
-
-    const output = await render(
-      config,
-      [
-        "ids:{{% for subagent in subagents %}} {{# subagent.id #}}{{% endfor %}}",
-        "{{# subagentsXml #}}",
-      ].join("\n"),
-    );
-
-    expect(output).toContain("ids: reviewer scout");
-    expect(output).toContain('id="reviewer"');
-    expect(output).toContain('id="scout"');
-    expect(output).toContain('scope="project"');
-    expect(output).toContain('scope="global"');
-    expect(output).toContain("Scout &amp; Search");
-    expect(output).toContain("Find &lt;facts&gt;");
-    expect(output).toContain("large&amp;careful");
-    expect(output).toContain("Use for &lt;difficult&gt; work");
-    expect(output).not.toContain("<name></name>");
-    expect(output).not.toContain("<description></description>");
-
-    await expect(
-      render(await tempConfig(), "Base{{# subagentsXml #}}"),
-    ).resolves.toBe("Base");
-  });
-
-  test("renders full and selected tool guidance and prompt guidelines", async () => {
-    const config = await tempConfig();
-    const template = [
-      "model: {{# modelProvider #}}/{{# modelId #}}",
-      "tools: {{# toolsSelected | join: ', ' #}}",
-      "{{% for tool in toolGuidelines %}}{{# tool[0] #}}: {{# tool[1] | join: ' / ' #}}\n{{% endfor %}}",
-      "read guidelines: {{# toolGuidelines.read | join: ' / ' #}}",
-      "selected guidelines:{{% for tool in toolsSelectedGuidelines %}} {{# tool[0] #}}={{# tool[1] | join: ' / ' #}}|{{% endfor %}}end",
-      "prompt guidelines: {{# promptGuidelines | join: ' / ' #}}",
-      "snippets: {{# toolSnippets.read #}} / {{# toolSnippets.edit #}}",
-      "selected snippets:{{% for tool in toolSelectedSnippets %}} {{# tool[0] #}}={{# tool[1] #}}|{{% endfor %}}end",
-    ].join("\n");
-
-    const output = await render(config, template, {
-      selectedModel: model("openrouter", "anthropic/claude-sonnet"),
-      selectedTools: ["read", "bash"],
-      allTools: [tool("read", ["Original tool guideline"])],
-      systemPromptOptions: {
-        toolSnippets: {
-          read: "Pi-provided read snippet",
-          edit: "Pi-provided edit snippet",
-        },
-        toolGuidelines: {
-          read: ["Use read instead of cat", "Read complete files"],
-          bash: ["Use bash carefully"],
-          edit: ["Use edit for targeted changes"],
-        },
-        promptGuidelines: ["Keep replies concise", "Show file paths"],
-      },
-    });
-
-    expect(output).toContain("model: openrouter/anthropic/claude-sonnet");
-    expect(output).toContain("tools: read, bash");
-    expect(output).toContain(
-      "read: Use read instead of cat / Read complete files\nbash: Use bash carefully",
-    );
-    expect(output).toContain(
-      "read guidelines: Use read instead of cat / Read complete files",
-    );
-    expect(output).toContain(
-      "prompt guidelines: Keep replies concise / Show file paths",
-    );
-    expect(output).toContain(
-      "snippets: Pi-provided read snippet / Pi-provided edit snippet",
-    );
-    expect(output).toContain("edit: Use edit for targeted changes");
-    expect(output).toContain(
-      "selected guidelines: read=Use read instead of cat / Read complete files| bash=Use bash carefully|end",
-    );
-    expect(output).toContain(
-      "selected snippets: read=Pi-provided read snippet|end",
-    );
-    expect(output).not.toContain("Original tool guideline");
-
-    await expect(
-      render(
-        config,
-        [
-          "{{# toolGuidelines.size #}}",
-          "{{# toolsSelectedGuidelines.size #}}",
-          "{{# toolSnippets.size #}}",
-          "{{# toolSelectedSnippets.size #}}",
-          "{{# promptGuidelines.size #}}",
-        ].join(" / "),
-        {selectedTools: ["read"]},
-      ),
-    ).resolves.toBe("0 / 0 / 0 / 0 / 0");
-  });
 });
 
 describe("template partials", () => {
@@ -257,8 +83,10 @@ describe("template partials", () => {
     });
 
     const output = render(config, '{{% render "context" %}}', {
-      contextFiles: [{path: "AGENTS.md", content: "x"}] as PiContextFile[],
-      parentSessionId: "parent-session",
+      vars: {
+        contextFiles: [{path: "AGENTS.md", content: "x"}],
+        parentSessionId: "parent-session",
+      },
     });
 
     await expect(output).resolves.toBe(
@@ -277,9 +105,7 @@ describe("template partials", () => {
     const output = render(
       config,
       '{{% render "context", files: contextFiles %}}',
-      {
-        contextFiles: [{path: "AGENTS.md", content: "x"}] as PiContextFile[],
-      },
+      {vars: {contextFiles: [{path: "AGENTS.md", content: "x"}]}},
     );
 
     await expect(output).resolves.toBe("AGENTS.md");
@@ -339,10 +165,10 @@ describe("prompt sections", () => {
     });
 
     expect(result).toEqual({
-      customPrompt: "Policy\n\nInline <!-- prettier-ignore --> stays.",
+      preamble: "Policy\n\nInline <!-- prettier-ignore --> stays.",
       sections: {catalog: "Catalog\r\n<!-- keep this comment -->"},
     });
-    expect(sources?.preamble.text).toBe(result.customPrompt);
+    expect(sources?.preamble.text).toBe(result.preamble);
     expect(sources?.preamble.children[0]?.text).toBe("Policy");
     expect(sources?.sections.catalog?.text).toBe(result.sections.catalog);
     expect(sources?.sections.catalog?.children[0]?.text).toBe(
@@ -422,6 +248,7 @@ describe("prompt sections", () => {
         "Continue.",
       ].join("\n"),
       {
+        vars: {skillsXml: null},
         onRendered: (value) => {
           sources = value;
         },
@@ -429,10 +256,10 @@ describe("prompt sections", () => {
     );
 
     expect(result).toEqual({
-      customPrompt: "Stay precise.\n\n\nContinue.",
+      preamble: "Stay precise.\n\n\nContinue.",
       sections: {catalog: "Tools: /proj/app", skills: ""},
     });
-    expect(sources?.preamble.text).toBe(result.customPrompt);
+    expect(sources?.preamble.text).toBe(result.preamble);
     expect(sources?.preamble.children).toEqual([
       {
         label: path.join(config.dirs.global.templatesPath, "policy.md"),
@@ -463,12 +290,12 @@ describe("prompt sections", () => {
     const config = await tempConfig({
       global: {"entry.md": "{{# parentSessionId #}}"},
     });
-    const renderer = await createAgentPromptRenderer(config);
+    const renderer = await createPromptRenderer(config);
     const template =
       'Base{{% if parentSessionId %}}{{% section "catalog" %}}{{% render "entry" %}}{{% endsection %}}{{% endif %}}';
     const output = await Promise.all(
       ["first", "second"].map((parentSessionId) =>
-        renderOutput(config, template, {renderer, parentSessionId}),
+        renderOutput(config, template, {renderer, vars: {parentSessionId}}),
       ),
     );
     expect(output.map((value) => value.sections)).toEqual([
@@ -476,7 +303,7 @@ describe("prompt sections", () => {
       {catalog: "second"},
     ]);
     await expect(renderOutput(config, template, {renderer})).resolves.toEqual({
-      customPrompt: "Base",
+      preamble: "Base",
       sections: {},
     });
   });
@@ -511,7 +338,7 @@ describe("prompt sections", () => {
         "nested.md": '{{% section "inner" %}}Inner{{% endsection %}}',
       },
     });
-    const renderer = await createAgentPromptRenderer(config);
+    const renderer = await createPromptRenderer(config);
     await expect(
       renderOutput(
         config,
@@ -525,7 +352,7 @@ describe("prompt sections", () => {
         'Base{{% section "outer" %}}Fine{{% endsection %}}',
         {renderer},
       ),
-    ).resolves.toEqual({customPrompt: "Base", sections: {outer: "Fine"}});
+    ).resolves.toEqual({preamble: "Base", sections: {outer: "Fine"}});
   });
 });
 
@@ -533,7 +360,6 @@ async function tempConfig(
   options: {
     global?: Record<string, string>;
     project?: Record<string, string>;
-    agents?: readonly Agent[];
   } = {},
 ): Promise<AgencyConfig> {
   const root = await mkdtemp(path.join(tmpdir(), "agency-prompt-"));
@@ -555,7 +381,7 @@ async function tempConfig(
 
   return {
     settings: {},
-    agents: [...(options.agents ?? [])],
+    agents: [],
     disabledAgents: [],
     invalidAgents: [],
     agentOverrides: [],
@@ -577,130 +403,23 @@ async function render(
   promptTemplate: string,
   options: Parameters<typeof renderOutput>[2] = {},
 ): Promise<string> {
-  return (await renderOutput(config, promptTemplate, options)).customPrompt;
+  return (await renderOutput(config, promptTemplate, options)).preamble;
 }
 
 async function renderOutput(
   config: AgencyConfig,
   promptTemplate: string,
   options: {
-    renderer?: AgentPromptRenderer;
+    renderer?: PromptRenderer;
     onRendered?: (sources: AgentPromptSources) => void;
-    contextFiles?: readonly PiContextFile[];
-    selectedModel?: Model<Api>;
-    parentSessionId?: string | null;
-    selectedTools?: readonly string[];
-    selectedSkills?: readonly Skill[];
-    allTools?: readonly ToolInfo[];
-    systemPromptOptions?: Partial<BuildSystemPromptOptions>;
+    vars?: Readonly<Record<string, unknown>>;
   } = {},
 ): Promise<AgentPromptOutput> {
-  const renderAgentPrompt =
-    options.renderer ?? (await createAgentPromptRenderer(config));
-  const selectedModel = options.selectedModel ?? model("provider-1", "model-1");
+  const renderPrompt = options.renderer ?? (await createPromptRenderer(config));
 
-  return renderAgentPrompt({
-    agent: {
-      id: "tester",
-      path: "/tmp/tester.md",
-      scope: "project",
-      settings: AgentSettingsSchema.parse({
-        mode: "all",
-        models: [{model: "default", thinking: "default"}],
-      }),
-      promptTemplate,
-    },
-    subagents: config.agents,
-    ctx: {
-      model: selectedModel,
-    } as unknown as ExtensionContext,
-    systemPromptOptions: {
-      cwd: "/proj/app",
-      contextFiles: [...(options.contextFiles ?? [])],
-      ...options.systemPromptOptions,
-    },
-    selectedModel,
-    parentSessionId: options.parentSessionId ?? null,
-    selectedTools: options.selectedTools ?? [],
-    selectedSkills: options.selectedSkills ?? [],
-    allTools: options.allTools ?? [],
+  return renderPrompt({
+    agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},
+    vars: {cwd: "/proj/app", ...options.vars},
     onRendered: options.onRendered,
   });
-}
-
-function model(provider: string, id: string): Model<Api> {
-  return {
-    id,
-    provider,
-    name: `${provider}/${id}`,
-    api: "test-api",
-    baseUrl: "https://example.test",
-    reasoning: true,
-    input: ["text"],
-    cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0},
-    contextWindow: 100_000,
-    maxTokens: 8000,
-  };
-}
-
-function agent(
-  id: string,
-  options: {
-    name?: string;
-    description?: string;
-    mode?: "primary" | "subagent" | "all";
-    scope?: AgencyConfigScope;
-    variants?: Agent["settings"]["variants"];
-  } = {},
-): Agent {
-  return {
-    id,
-    path: `/agents/${id}.md`,
-    scope: options.scope ?? "project",
-    settings: AgentSettingsSchema.parse({
-      name: options.name,
-      description: options.description,
-      mode: options.mode,
-      models: [{model: "default", thinking: "default"}],
-      variants: options.variants,
-    }),
-    promptTemplate: `You are ${id}`,
-  };
-}
-
-function tool(name: string, promptGuidelines: string[] = []): ToolInfo {
-  return {
-    name,
-    exposure: "direct",
-    description: `${name} tool`,
-    parameters: {type: "object", properties: {}},
-    promptGuidelines,
-    sourceInfo: {
-      path: `/tools/${name}.ts`,
-      source: "test",
-      scope: "project",
-      origin: "top-level",
-    },
-  };
-}
-
-function skill(params: {
-  name: string;
-  description: string;
-  filePath: string;
-  disableModelInvocation?: boolean;
-}): Skill {
-  return {
-    name: params.name,
-    description: params.description,
-    filePath: params.filePath,
-    baseDir: path.dirname(params.filePath),
-    disableModelInvocation: params.disableModelInvocation ?? false,
-    sourceInfo: {
-      path: params.filePath,
-      source: "test",
-      scope: "project",
-      origin: "top-level",
-    },
-  };
 }

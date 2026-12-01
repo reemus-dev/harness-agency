@@ -1,9 +1,4 @@
 import {z} from "zod";
-import type {
-  BuildSystemPromptOptions,
-  Skill,
-  ToolInfo,
-} from "@earendil-works/pi-coding-agent";
 
 // ── Agents ─────────
 
@@ -104,44 +99,6 @@ export type AgentOverride = {
   replacementPath: string;
 };
 
-export type AgentPromptSubagentVariant = {
-  id: string;
-  description: string;
-};
-
-export type AgentPromptSubagent = {
-  id: string;
-  name: string | null;
-  description: string | null;
-  scope: AgencyConfigScope;
-  variants: readonly AgentPromptSubagentVariant[];
-};
-
-export type AgentPromptTemplateVars = {
-  cwd: string;
-  date: string;
-  platform: NodeJS.Platform;
-  homedir: string;
-  user: string;
-  modelId: string | null;
-  modelProvider: string | null;
-  parentSessionId: string | null;
-  contextFiles: readonly PiContextFile[];
-  skills: readonly Skill[];
-  skillsXml: string | null;
-  tools: readonly ToolInfo[];
-  toolsSelected: readonly string[];
-  toolSnippets: Readonly<Record<string, string>>;
-  toolSelectedSnippets: Readonly<Record<string, string>>;
-  toolGuidelines: Readonly<Record<string, readonly string[]>>;
-  toolsSelectedGuidelines: Readonly<Record<string, readonly string[]>>;
-  promptGuidelines: readonly string[];
-  subagents: readonly AgentPromptSubagent[];
-  subagentsXml: string | null;
-  appendSystemPrompt: string | null;
-  customSystemPrompt: string | null;
-} & PiPackagePaths;
-
 // ── Agency Config ─────────
 
 export const AgencySettingsFileSchema = z.strictObject({
@@ -174,20 +131,3 @@ export type AgencyConfig = {
   agentOverrides: readonly AgentOverride[];
   dirs: {global: AgencyConfigDir; project: AgencyConfigDir};
 };
-
-/**
- * Filesystem paths into the installed pi-coding-agent package. All null when
- * the package cannot be located.
- */
-export type PiPackagePaths = {
-  piPackagePath: string | null;
-  piDocsPath: string | null;
-  piExamplesPath: string | null;
-  piReadmePath: string | null;
-};
-
-// ── Pi ─────────
-
-export type PiContextFile = NonNullable<
-  BuildSystemPromptOptions["contextFiles"]
->[number];
