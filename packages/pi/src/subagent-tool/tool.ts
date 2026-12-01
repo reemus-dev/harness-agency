@@ -1,7 +1,8 @@
 import os from "node:os";
 import {type Static, Type as T} from "typebox";
 import type {ToolDefinition} from "@earendil-works/pi-coding-agent";
-import {type AgentModelTarget, unindent} from "@reemus/harness-agency-core";
+import type {AgentModelTarget} from "@reemus/harness-agency-core";
+import {unindent} from "@reemus/harness-agency-core/utils/text";
 import {selectLauncher} from "../launchers/registry.js";
 import type {AgentRuntime} from "../session/runtime.js";
 import {

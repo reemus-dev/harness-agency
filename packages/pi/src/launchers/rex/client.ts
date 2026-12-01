@@ -1,6 +1,7 @@
 import {type ExecException, execFile} from "node:child_process";
 import {z} from "zod";
-import {errorMessage, unindent} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
+import {unindent} from "@reemus/harness-agency-core/utils/text";
 
 /** Rex's exit status for a target that matched nothing, or several. */
 const TARGET_EXIT_CODE = 3;

@@ -10,7 +10,7 @@ import {
   type ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import type {AgencyConfigScope, Agent} from "@reemus/harness-agency-core";
-import {escapeXml} from "../utils/text.js";
+import {escapeXml} from "@reemus/harness-agency-core/utils/text";
 
 type PiContextFile = NonNullable<
   BuildSystemPromptOptions["contextFiles"]

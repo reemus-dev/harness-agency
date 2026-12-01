@@ -15,7 +15,7 @@ import {
 import type {AgencyMode} from "./mode.js";
 import {AgentRuntime} from "./runtime.js";
 
-vi.mock("../utils/pi-settings.js", () => ({
+vi.mock("./pi-defaults.js", () => ({
   readPiAgentDefaults: vi.fn(async () => {}),
 }));
 vi.mock("@reemus/harness-agency-core", async (importOriginal) => ({

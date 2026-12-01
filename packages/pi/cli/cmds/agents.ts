@@ -1,11 +1,8 @@
 import os from "node:os";
 import path from "node:path";
 import {defineCommand} from "citty";
-import {
-  type Agent,
-  loadAgencyConfig,
-  renderYaml,
-} from "@reemus/harness-agency-core";
+import {type Agent, loadAgencyConfig} from "@reemus/harness-agency-core";
+import {renderYaml} from "@reemus/harness-agency-core/utils/text";
 import {clip, report, tildify, writeJsonLine} from "../output.js";
 
 const DESCRIPTION_WIDTH = 80;

@@ -2,7 +2,7 @@ import {mkdir, mkdtemp, rm, symlink, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import {loadAgencyConfig} from "./config.js";
+import {loadAgencyConfig} from "./load.js";
 
 const tempDirs: string[] = [];
 

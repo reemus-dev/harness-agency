@@ -6,8 +6,16 @@ workspace, open source, ships three parts:
 - a Pi extension and the `pi-agency` CLI, together in `packages/pi`
 - a Claude Code mod
 
-`packages/core` holds what every harness shares: settings schemas, config
-loading, and the prompt renderer. It is private and imports no harness.
+`packages/core` holds everything that needs no harness. It is private and
+imports no harness package:
+
+- `config/` loads settings and agent definitions
+- `prompt/` renders an agent's prompt from variables the harness supplies
+- `utils/` holds helpers that know nothing about Agency
+
+Harness packages import the first two from `@reemus/harness-agency-core` and a
+helper from `@reemus/harness-agency-core/utils/<module>`. A helper stays in a
+harness package only when it needs that harness's types or packages.
 
 ## Design constraints
 

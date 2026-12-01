@@ -4,15 +4,13 @@ import type {
   ExtensionContext,
   SessionStartEvent,
 } from "@earendil-works/pi-coding-agent";
-import {
-  type AgentPromptSources,
-  errorMessage,
-} from "@reemus/harness-agency-core";
-import {orderPromptSections} from "./agent/prompt-layout.js";
+import type {AgentPromptSources} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {agencySessionsRoot} from "./constants.js";
 import {createPrimaryMode} from "./modes/primary-activation.js";
 import {createSubagentMode} from "./modes/subagent-activation.js";
 import {SubagentSession} from "./modes/subagent-session.js";
+import {orderPromptSections} from "./prompt/layout.js";
 import {registerContextCommand} from "./session/cmds/context.js";
 import {RELOAD_COMMAND_NAME} from "./session/cmds/names.js";
 import {registerResourcesCommand} from "./session/cmds/resources.js";

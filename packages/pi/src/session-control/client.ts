@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import net from "node:net";
 import {TimeoutError} from "es-toolkit";
-import {errorMessage} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {
   CONTROL_PROTOCOL_VERSION,
   type ControlEndEvent,

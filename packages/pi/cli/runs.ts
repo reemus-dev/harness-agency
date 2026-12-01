@@ -3,6 +3,7 @@ import {access, readdir, rename, rm, writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {z} from "zod";
+import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
 import {agencySessionsRoot, slugifyAbsolutePath} from "../src/constants.js";
 import {LaunchRefSchema} from "../src/launchers/refs.js";
 import {closeLaunch} from "../src/launchers/registry.js";
@@ -13,7 +14,6 @@ import {
   type ControlStatus,
 } from "../src/session-control/protocol.js";
 import {CONTINUATION_ID_PATTERN} from "../src/subagent-tool/spawn.js";
-import {readJsonFileIfExists} from "../src/utils/filesystem.js";
 
 /** Run directory group holding every CLI-started subagent. */
 export const CLI_GROUP = "cli";

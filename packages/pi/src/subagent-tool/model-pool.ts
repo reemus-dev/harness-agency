@@ -3,9 +3,9 @@ import {mkdir, rename, rm, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {z} from "zod";
 import type {AgentModelTarget} from "@reemus/harness-agency-core";
+import {createFileSlotLimiter} from "@reemus/harness-agency-core/utils/concurrency";
+import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
 import {agencyStateRoot, slugifyAbsolutePath} from "../constants.js";
-import {createFileSlotLimiter} from "../utils/concurrency.js";
-import {readJsonFileIfExists} from "../utils/filesystem.js";
 
 const STATE_FILENAME = "round-robin.json";
 const LOCK_NAME = "round-robin";

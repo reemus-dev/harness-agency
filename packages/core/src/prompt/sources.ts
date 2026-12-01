@@ -6,7 +6,7 @@ import {
   type Liquid,
   RenderTag,
 } from "liquidjs";
-import {trimPromptBlankLines} from "./prompt-text.js";
+import {trimPromptBlankLines} from "./text.js";
 
 /** Text includes children. Repeated emissions remain separate nodes. */
 export type PromptSource = {

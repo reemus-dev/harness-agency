@@ -5,8 +5,8 @@ import type {
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import {PiThinkingSchema} from "@reemus/harness-agency-core";
-import {readPiAgentDefaults} from "../utils/pi-settings.js";
 import {warn} from "../warnings.js";
+import {readPiAgentDefaults} from "./pi-defaults.js";
 
 /**
  * Pi's global default model and thinking level, read from settings.json (the

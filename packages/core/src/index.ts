@@ -1,13 +1,13 @@
-export {loadAgencyConfig} from "./config.js";
-export {globalAgencyDir} from "./dirs.js";
+export {loadAgencyConfig} from "./config/load.js";
+export {globalAgencyDir} from "./config/dirs.js";
 export {
   type AgentPromptOutput,
   type AgentPromptSources,
   createPromptRenderer,
   type PromptRenderer,
   type PromptRenderInput,
-} from "./prompt.js";
-export type {PromptSource} from "./prompt-sources.js";
+} from "./prompt/renderer.js";
+export type {PromptSource} from "./prompt/sources.js";
 export {
   type AgencyConfig,
   type AgencyConfigDir,
@@ -19,6 +19,4 @@ export {
   AgentSettingsSchema,
   type InvalidAgent,
   PiThinkingSchema,
-} from "./types.js";
-export {errorMessage} from "./utils/errors.js";
-export {renderYaml, unindent} from "./utils/text.js";
+} from "./config/types.js";

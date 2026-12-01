@@ -1,10 +1,10 @@
 import path from "node:path";
+import {createFileSlotLimiter} from "@reemus/harness-agency-core/utils/concurrency";
 import {agencyLocksDirectory} from "../constants.js";
 import type {
   SubagentSpawnCommand,
   SubagentSpawnDetails,
 } from "../subagent-tool/spawn.js";
-import {createFileSlotLimiter} from "../utils/concurrency.js";
 import type {LaunchRef} from "./refs.js";
 
 export type SubagentLaunchRequest = {

@@ -1,6 +1,6 @@
 import {createConnection} from "node:net";
 import {z} from "zod";
-import {errorMessage} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 
 const ACKNOWLEDGEMENT_TIMEOUT_MS = 10_000;
 

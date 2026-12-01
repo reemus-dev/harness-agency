@@ -1,4 +1,4 @@
-import {isRecord} from "../utils/guards.js";
+import {isRecord} from "@reemus/harness-agency-core/utils/guards";
 import type {
   MonitoredAssistantContent,
   MonitoredAssistantMessage,

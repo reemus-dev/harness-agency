@@ -14,8 +14,8 @@ import {
   loadAgencyConfig,
   type PromptRenderer,
 } from "@reemus/harness-agency-core";
-import {buildTemplateVars} from "../agent/template-vars.js";
 import {normalizeBuildSystemPromptOptions} from "../pi-internals.js";
+import {buildTemplateVars} from "../prompt/template-vars.js";
 import {warn} from "../warnings.js";
 import type {AgencyMode, AgencyModeConfig} from "./mode.js";
 import {

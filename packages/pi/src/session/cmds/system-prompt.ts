@@ -13,8 +13,8 @@ import {
   Spacer,
   Text,
 } from "@earendil-works/pi-tui";
-import {buildOrderedSystemPrompt} from "../../agent/prompt-layout.js";
-import {agentLabel} from "../../agent/utils.js";
+import {agentLabel} from "../../labels.js";
+import {buildOrderedSystemPrompt} from "../../prompt/layout.js";
 import {
   type CapturedRequest,
   getRequestCapture,

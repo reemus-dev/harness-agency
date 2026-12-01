@@ -2,17 +2,17 @@ import {mkdir, mkdtemp, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
+import type {
+  AgencyConfig,
+  AgencyConfigDir,
+  AgencyConfigScope,
+} from "../config/types.js";
 import {
   type AgentPromptOutput,
   type AgentPromptSources,
   createPromptRenderer,
   type PromptRenderer,
-} from "./prompt.js";
-import type {
-  AgencyConfig,
-  AgencyConfigDir,
-  AgencyConfigScope,
-} from "./types.js";
+} from "./renderer.js";
 
 const tempDirs: string[] = [];
 

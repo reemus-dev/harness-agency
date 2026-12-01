@@ -9,8 +9,8 @@ import {
   type TopLevelToken,
   toPromise,
 } from "liquidjs";
-import type {PromptSource, trackPromptSources} from "./prompt-sources.js";
-import {trimPromptBlankLines} from "./prompt-text.js";
+import type {PromptSource, trackPromptSources} from "./sources.js";
+import {trimPromptBlankLines} from "./text.js";
 
 export type PromptRenderState = {
   agentPath: string;

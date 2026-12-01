@@ -9,6 +9,15 @@ type RecordUnknown = Record<string, unknown>;
  */
 export const unindent = dedent.withOptions({alignValues: true});
 
+export function escapeXml(input: string): string {
+  return input
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
 function cleanText(value?: string): string | undefined {
   const cleaned = value?.replaceAll(/\s+/gu, " ").trim();
   if (!cleaned) return;

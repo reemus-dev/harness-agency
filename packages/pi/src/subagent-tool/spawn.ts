@@ -3,11 +3,9 @@ import {mkdir, readdir, stat, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {z} from "zod";
 import {type Args, parseArgs} from "@earendil-works/pi-coding-agent";
-import {
-  type Agent,
-  type AgentModelTarget,
-  errorMessage,
-} from "@reemus/harness-agency-core";
+import type {Agent, AgentModelTarget} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
+import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
 import {
   AGENCY_CONTROL_SOCKET_ENV,
   AGENCY_END_FILE_ENV,
@@ -17,7 +15,6 @@ import {
   ensureAgencyTempDirectory,
   slugifyAbsolutePath,
 } from "../constants.js";
-import {readJsonFileIfExists} from "../utils/filesystem.js";
 import {resolveExtensionSelection} from "./extension-selection.js";
 
 export type SubagentSpawnParams = {

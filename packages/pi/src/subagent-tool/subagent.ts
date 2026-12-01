@@ -1,11 +1,8 @@
 import {readFile} from "node:fs/promises";
 import {stripVTControlCharacters} from "node:util";
-import {
-  type Agent,
-  type AgentModelTarget,
-  errorMessage,
-  unindent,
-} from "@reemus/harness-agency-core";
+import type {Agent, AgentModelTarget} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
+import {unindent} from "@reemus/harness-agency-core/utils/text";
 import type {
   SubagentLauncher,
   SubagentLaunchHandle,

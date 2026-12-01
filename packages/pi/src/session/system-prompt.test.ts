@@ -60,7 +60,7 @@ vi.mock("@reemus/harness-agency-core", async (importOriginal) => ({
 vi.mock("../subagent-tool/prune.js", () => ({
   pruneAgencySessions: vi.fn(async () => {}),
 }));
-vi.mock("../utils/pi-settings.js", () => ({
+vi.mock("./pi-defaults.js", () => ({
   readPiAgentDefaults: vi.fn(async () => {}),
 }));
 

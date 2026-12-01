@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {isRecord} from "../utils/guards.js";
+import {isRecord} from "@reemus/harness-agency-core/utils/guards";
 
 export const CONTROL_PROTOCOL_VERSION = 1;
 

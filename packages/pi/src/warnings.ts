@@ -4,7 +4,7 @@ import type {
   AgentOverride,
   InvalidAgent,
 } from "@reemus/harness-agency-core";
-import {agentLabel, modelLabel} from "./agent/utils.js";
+import {agentLabel, modelLabel} from "./labels.js";
 
 /**
  * Warning copy as pure message producers. Each entry builds a string. the

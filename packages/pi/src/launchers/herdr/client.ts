@@ -1,7 +1,8 @@
 import {type ExecException, execFile} from "node:child_process";
 import {createConnection} from "node:net";
 import {z} from "zod";
-import {errorMessage, unindent} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
+import {unindent} from "@reemus/harness-agency-core/utils/text";
 import {type PaneExitSubscription, subscribeToPaneExits} from "./pane-exits.js";
 
 const API_TIMEOUT_MS = 10_000;

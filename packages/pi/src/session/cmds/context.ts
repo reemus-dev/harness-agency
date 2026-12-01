@@ -4,13 +4,13 @@ import {
   type ExtensionCommandContext,
   type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import {
-  type AgentPromptSources,
-  errorMessage,
-  type PromptSource,
+import type {
+  AgentPromptSources,
+  PromptSource,
 } from "@reemus/harness-agency-core";
-import {buildOrderedSystemPrompt} from "../../agent/prompt-layout.js";
-import {agentLabel} from "../../agent/utils.js";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
+import {agentLabel} from "../../labels.js";
+import {buildOrderedSystemPrompt} from "../../prompt/layout.js";
 import {
   attributePrompt,
   type ContextReport,

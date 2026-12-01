@@ -1,7 +1,7 @@
 import {renameSync, rmSync, writeFileSync} from "node:fs";
 import type {AgentMessage} from "@earendil-works/pi-agent-core";
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
-import {errorMessage} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {
   type ControlActivity,
   type ControlEndEvent,

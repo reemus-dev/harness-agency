@@ -1,5 +1,11 @@
 import {describe, expect, test} from "vitest";
-import {renderYaml} from "./text.js";
+import {escapeXml, renderYaml} from "./text.js";
+
+describe("escapeXml", () => {
+  test("escapes XML special characters", () => {
+    expect(escapeXml(`<&>"'`)).toBe("&lt;&amp;&gt;&quot;&apos;");
+  });
+});
 
 describe("renderYaml", () => {
   test("renders cleaned YAML without wrapping", () => {

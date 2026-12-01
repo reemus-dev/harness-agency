@@ -5,11 +5,9 @@ import {
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_LINES,
 } from "@earendil-works/pi-coding-agent";
-import {
-  type AgentModelTarget,
-  errorMessage,
-  unindent,
-} from "@reemus/harness-agency-core";
+import type {AgentModelTarget} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
+import {unindent} from "@reemus/harness-agency-core/utils/text";
 import type {ControlStatus} from "../session-control/protocol.js";
 import type {Subagent, SubagentResult} from "./subagent.js";
 

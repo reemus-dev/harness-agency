@@ -1,4 +1,4 @@
-import {errorMessage} from "@reemus/harness-agency-core";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {ensureAgencyTempDirectory} from "../../constants.js";
 import {
   launchLabel,

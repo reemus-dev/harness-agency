@@ -8,9 +8,9 @@ build on top of the agent definitions.
 - `README.md` — the public contract
 - `src/index.ts` — extension entry: flag/command registration and lifecycle hook
   wiring
-- `src/agent/` — mode-agnostic Pi side of the definition domain: template
-  variables and prompt layout. Schemas, config loading, and prompt rendering
-  come from `@reemus/harness-agency-core`
+- `src/prompt/` — mode-agnostic Pi side of prompt rendering: template variables
+  and section layout. Schemas, config loading, and the renderer come from
+  `@reemus/harness-agency-core`
 - `src/session/` — mode-aware session runtime: `AgentRuntime`, baseline,
   persistence, resolution, commands, mode contract (`mode.ts`)
 - `src/modes/` — per-mode session lifecycle. One mode per `<mode>-`prefixed file

@@ -1,8 +1,8 @@
+import {isRecord} from "@reemus/harness-agency-core/utils/guards";
 import {
   ACTIVE_AGENT_SELECTION_DATA_VERSION,
   ACTIVE_AGENT_SELECTION_ENTRY_TYPE,
 } from "../constants.js";
-import {isRecord} from "../utils/guards.js";
 import type {
   MonitoredAssistantMessage,
   MonitoredMessage,
