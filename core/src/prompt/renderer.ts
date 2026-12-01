@@ -22,7 +22,7 @@ export type AgentPromptSources = {
   sections: Record<string, PromptSource>;
 };
 
-export type PromptRenderInput = {
+type PromptRenderInput = {
   agent: Pick<Agent, "id" | "path" | "promptTemplate">;
   /** The scope templates read. Each harness builds its own. */
   vars: Readonly<Record<string, unknown>>;

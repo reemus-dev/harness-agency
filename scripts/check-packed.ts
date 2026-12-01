@@ -1,24 +1,32 @@
-// Checks what each package would publish, and that its built files run.
+// Packs each package as `npm publish` would, unpacks the tarball outside this
+// checkout, and checks that what a user would install is complete and runs.
 // Run it after a build: `mise run check:packed`.
 
-import {execFileSync} from "node:child_process";
-import {readFileSync} from "node:fs";
+import {execFileSync, spawnSync} from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
+import {tmpdir} from "node:os";
 import path from "node:path";
+import {formatLocalDate} from "@reemus/harness-agency-core/utils/date";
+import {isRecord} from "@reemus/harness-agency-core/utils/guards";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PI_DIR = path.join(ROOT, "harness/pi");
 const CLAUDE_DIR = path.join(ROOT, "harness/claude");
+const WORKSPACE_PI = path.join(ROOT, "node_modules/.bin/pi");
 const FIXTURE_MARKER = "AGENCY-FIXTURE-7Q2";
 const EXECUTABLE = 0o111;
 
 type PackedFile = {path: string; mode: number};
+type Packed = {dir: string; files: PackedFile[]};
 
 function fail(message: string): never {
   throw new Error(message);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isPackedFile(value: unknown): value is PackedFile {
@@ -36,20 +44,36 @@ function readManifest(packageDir: string): Record<string, unknown> {
   return isRecord(manifest) ? manifest : fail(`${packageDir}: bad manifest`);
 }
 
-/** The files `npm pack` would put in the package's tarball. */
-function packedFiles(packageDir: string): PackedFile[] {
+/** Packs a package and unpacks its tarball into a new folder under `into`. */
+function pack(packageDir: string, into: string): Packed {
   const report: unknown = JSON.parse(
-    execFileSync("npm", ["pack", "--dry-run", "--json"], {
+    execFileSync("npm", ["pack", "--json", "--pack-destination", into], {
       cwd: packageDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }),
   );
   const [entry] = isRecord(report) ? Object.values(report) : [];
-  if (!isRecord(entry) || !Array.isArray(entry.files)) {
+  if (
+    !isRecord(entry) ||
+    typeof entry.filename !== "string" ||
+    !Array.isArray(entry.files)
+  ) {
     fail(`${packageDir}: npm pack printed an unexpected report`);
   }
-  return entry.files.filter(isPackedFile);
+
+  const unpacked = mkdtempSync(path.join(into, "unpacked-"));
+  execFileSync("tar", [
+    "-xzf",
+    path.join(into, entry.filename),
+    "-C",
+    unpacked,
+  ]);
+  // Every npm tarball holds its files under `package/`.
+  return {
+    dir: path.join(unpacked, "package"),
+    files: entry.files.filter(isPackedFile),
+  };
 }
 
 function expectPacked(files: readonly PackedFile[], filePath: string) {
@@ -60,9 +84,9 @@ function expectPacked(files: readonly PackedFile[], filePath: string) {
   );
 }
 
-function checkPi() {
-  const manifest = readManifest(PI_DIR);
-  const files = packedFiles(PI_DIR);
+function checkPi(temp: string) {
+  const {dir, files} = pack(PI_DIR, temp);
+  const manifest = readManifest(dir);
 
   const unexpected = files.filter(
     (file) =>
@@ -77,7 +101,7 @@ function checkPi() {
   if (typeof bin !== "string") fail("pi: no pi-agency bin");
   const cli = expectPacked(files, bin);
   if ((cli.mode & EXECUTABLE) === 0) fail(`${cli.path} is not executable`);
-  if (!readFileSync(path.join(PI_DIR, bin), "utf8").startsWith("#!")) {
+  if (!readFileSync(path.join(dir, bin), "utf8").startsWith("#!")) {
     fail(`${cli.path} has no shebang`);
   }
 
@@ -90,13 +114,29 @@ function checkPi() {
     expectPacked(files, extension);
   }
 
-  execFileSync(process.execPath, [path.join(PI_DIR, bin), "--help"], {
-    stdio: "ignore",
-  });
+  // The unpacked CLI has no Pi beside it, so it runs only if it finds the Pi
+  // that `pi` on PATH leads to.
+  const piBin = path.join(temp, "bin");
+  mkdirSync(piBin);
+  symlinkSync(WORKSPACE_PI, path.join(piBin, "pi"));
+  const runCli = (PATH: string) =>
+    spawnSync(process.execPath, [path.join(dir, bin), "--help"], {
+      encoding: "utf8",
+      env: {...process.env, PATH, PI_PACKAGE_DIR: ""},
+    });
+
+  const found = runCli(piBin);
+  if (found.status !== 0) {
+    fail(`pi: the packed CLI did not run with pi on PATH: ${found.stderr}`);
+  }
+  const missing = runCli("");
+  if (missing.status === 0 || !missing.stderr.includes("could not find Pi")) {
+    fail("pi: the packed CLI did not report that Pi is missing");
+  }
 }
 
-function checkClaude() {
-  const files = packedFiles(CLAUDE_DIR);
+function checkClaude(temp: string) {
+  const {dir, files} = pack(CLAUDE_DIR, temp);
   const expected = [
     ".claude-plugin/plugin.json",
     "LICENSE",
@@ -112,7 +152,7 @@ function checkClaude() {
   }
 
   const output: unknown = JSON.parse(
-    execFileSync(process.execPath, [path.join(CLAUDE_DIR, "dist/render.mjs")], {
+    execFileSync(process.execPath, [path.join(dir, "dist/render.mjs")], {
       input: JSON.stringify({
         root: path.join(CLAUDE_DIR, "fixture"),
         model: "check",
@@ -130,17 +170,18 @@ function checkClaude() {
   ) {
     fail("claude: the fixture preamble lacks its partials");
   }
-  if (output.sections.environment !== "- Model: check\n- Date: " + today()) {
+  if (
+    output.sections.environment !==
+    `- Model: check\n- Date: ${formatLocalDate(new Date())}`
+  ) {
     fail("claude: the fixture section did not render");
   }
 }
 
-function today() {
-  const now = new Date();
-  const month = `${now.getMonth() + 1}`.padStart(2, "0");
-  const day = `${now.getDate()}`.padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+const temp = mkdtempSync(path.join(tmpdir(), "agency-packed-"));
+try {
+  checkPi(temp);
+  checkClaude(temp);
+} finally {
+  rmSync(temp, {force: true, recursive: true});
 }
-
-checkPi();
-checkClaude();

@@ -15,14 +15,23 @@ run = "npm ci"
 # ── Checks ──────────────────────────────────────────────────────────────────
 
 [tasks.check]
-description = "Typecheck, lint, check formatting, test and check the built packages"
+description = "Run every check"
+depends = ["check:node", "check:claude"]
+
+[tasks."check:node"]
+description = "Run the checks that need only Node: typecheck, lint, formatting, tests and the built packages"
 depends = ["typecheck", "lint", "format:check", "test", "check:packed"]
 
+[tasks."check:claude"]
+description = "Typecheck and test the mod's hooks, which needs Claude Code with mod support"
+# The hooks run in Claude Code's mod runtime, not in Node, so they have their
+# own config and test runner. The config reads the API types that
+# `mise run claude:types` writes.
+run = ["tsc -p harness/claude", "claude plugin test harness/claude"]
+
 [tasks.typecheck]
-description = "Typecheck the TypeScript"
-# The mod's hooks run without Node, so they have their own config. It reads the
-# API types that `mise run claude:types` writes.
-run = ["tsc", "tsc -p harness/claude"]
+description = "Typecheck the TypeScript that runs in Node"
+run = "tsc"
 
 [tasks."claude:types"]
 description = "Have Claude Code write its mod API types into harness/claude"
@@ -52,9 +61,8 @@ run = "node scripts/check-packed.ts"
 # ── Tests ───────────────────────────────────────────────────────────────────
 
 [tasks.test]
-description = "Run the tests"
-# The mod's hook tests run in Claude Code's mod runtime, not in Node.
-run = ["vitest run", "claude plugin test harness/claude"]
+description = "Run the tests that run in Node"
+run = "vitest run"
 
 # ── Fixes ───────────────────────────────────────────────────────────────────
 

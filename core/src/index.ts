@@ -5,7 +5,6 @@ export {
   type AgentPromptSources,
   createPromptRenderer,
   type PromptRenderer,
-  type PromptRenderInput,
 } from "./prompt/renderer.js";
 export type {PromptSource} from "./prompt/sources.js";
 export {

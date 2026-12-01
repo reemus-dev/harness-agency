@@ -18,15 +18,17 @@ system prompt:
 | The agent's preamble | `agency:preamble`         |
 | Each named section   | `agency:<section name>`   |
 
-The mod changes nothing else in the prompt. It does not act on subagents.
+The mod changes nothing else in the prompt. It does not act on subagents or
+teammates.
 
 When a render fails, the mod shows a notice with the reason and leaves the
 system prompt as Claude Code composed it.
 
 ## Requirements
 
-Node.js 24 or newer must be available on `PATH`. The mod runs its renderer as a
-Node script, because a mod itself cannot read files or load packages.
+- A Claude Code release that supports mods. The mod API is early access.
+- Node.js 24 or newer on `PATH`. The mod runs its renderer as a Node script,
+  because a mod itself cannot read files or load packages.
 
 ## Try it
 
@@ -47,9 +49,9 @@ Ask for the Agency fixture marker. The fixture agent tells Claude to answer
 
 ## Option
 
-| Option | Meaning                                                                                               |
-| ------ | ----------------------------------------------------------------------------------------------------- |
-| `root` | Absolute path to the folder Agency loads from. It has no default, and the mod does nothing without it |
+| Option | Meaning                                                                                                                                                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `root` | Absolute path to a folder laid out like the fixture: its `home/` and `project/` each hold an `.agents/agency/` folder, and stand in for your home directory and your project. It has no default, and the mod does nothing without it |
 
 ## License
 

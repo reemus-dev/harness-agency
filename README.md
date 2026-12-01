@@ -47,16 +47,18 @@ mise install
 mise run install
 ```
 
-Have Claude Code write the mod API types that the typecheck reads:
+Run the checks that need only Node. This typechecks, lints, tests, builds, and
+checks what each package would publish:
+
+```sh
+mise run check:node
+```
+
+With a Claude Code that supports mods, have it write the mod API types once,
+then run every check, the mod's hooks included:
 
 ```sh
 mise run claude:types
-```
-
-Run every check. This typechecks, lints, tests, builds, and checks what each
-package would publish:
-
-```sh
 mise run check
 ```
 

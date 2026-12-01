@@ -7,7 +7,7 @@
     "root": {
       "type": "string",
       "title": "Agency root",
-      "description": "Absolute path to the folder Agency loads from. Unset, the mod does nothing"
+      "description": "Absolute path to a folder whose home/ and project/ each hold an .agents/agency/ folder. Unset, the mod does nothing"
     }
   }
 }

@@ -5,6 +5,7 @@ import {parse as parseYaml} from "yaml";
 import {z} from "zod";
 import {errorMessage} from "../utils/errors.js";
 import {pathExists} from "../utils/filesystem.js";
+import {isRecord} from "../utils/guards.js";
 import {unindent} from "../utils/text.js";
 import {globalAgencyDir} from "./dirs.js";
 import {
@@ -259,10 +260,6 @@ function parseEffectiveAgentSettings(
       reason,
     },
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // ── Agent Prompt Files ─────────

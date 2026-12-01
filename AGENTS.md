@@ -36,8 +36,9 @@ Each part's runtime decides what its code may use:
 
 - The mod API is early access and may change between Claude Code releases
   without notice.
-- The mod loads Agency only from the folder its `root` option names. In this
-  repo that is `harness/claude/fixture`.
+- The mod loads Agency only from the folder its `root` option names. That
+  folder's `home/` and `project/` stand in for the home directory and the
+  project. In this repo it is `harness/claude/fixture`.
 
 ## Builds
 
@@ -67,18 +68,25 @@ Install the toolchain with `mise install`, then the dependencies with
 `mise run install`. `.mise.toml` is the authority for commands and tool
 versions.
 
-The mod's hooks typecheck against API types that Claude Code writes when it
-loads the mod. Write them once, and again after a Claude Code update:
-
-```sh
-mise run claude:types
-```
-
-Run the complete gate, which also builds and checks what each package would
-publish:
+Run the complete gate:
 
 ```sh
 mise run check
+```
+
+It runs two groups, and each also runs alone:
+
+| Task                    | Checks                                                                                  | Needs                        |
+| ----------------------- | --------------------------------------------------------------------------------------- | ---------------------------- |
+| `mise run check:node`   | types, lint, formatting, the Vitest tests, a build, and what each package would publish | Node                         |
+| `mise run check:claude` | the types and tests of the mod's hooks                                                  | Claude Code with mod support |
+
+The mod's hooks typecheck against API types that Claude Code writes when it
+loads the mod. Write them before the first `check:claude`, and again after a
+Claude Code update:
+
+```sh
+mise run claude:types
 ```
 
 Tests sit beside their source, with two exceptions:
@@ -99,8 +107,5 @@ model. They run only when asked:
 mise run build && AGENCY_E2E=1 vitest run harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts
 ```
 
-Try the mod without installing it. The settings pass its `root` option:
-
-```sh
-claude --plugin-dir harness/claude --settings '{"pluginConfigs":{"agency":{"options":{"root":"'"$PWD"'/harness/claude/fixture"}}}}'
-```
+To try the mod without installing it, follow
+[`harness/claude/README.md`](harness/claude/README.md).

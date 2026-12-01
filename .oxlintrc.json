@@ -114,6 +114,8 @@
                   "@reemus/pi-agency/*",
                   "@reemus/claude-agency",
                   "@reemus/claude-agency/*",
+                  "claude-code",
+                  "claude-code/*",
                   "**/pi/**",
                   "**/claude/**"
                 ],
