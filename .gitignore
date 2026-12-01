@@ -1,0 +1,64 @@
+# ── Project ──────
+
+# Private project material
+/.local/
+
+# Secrets
+.env
+.env.*
+.auth.json
+
+# npm pack output
+*.tgz
+
+# ── Node ──────
+
+node_modules/
+dist/
+*.log
+
+# ── mise ──────
+
+.mise.local.toml
+.mise.*.local.toml
+
+# ── Agents ──────
+
+# Claude Code
+.claude/*.local.json
+.claude/worktrees/
+.mcp.json
+CLAUDE.local.md
+
+# Other agents and tools
+.agents/*
+!.agents/filehooks.*
+!.agents/skills/
+.air/
+.codex/
+.pi/
+.playwright-cli/
+
+# ── Editors ──────
+
+.idea/
+.vscode/
+*.code-workspace
+
+# ── OS ──────
+
+# macOS
+.DS_Store
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+[Dd]esktop.ini
+*.lnk
+
+# Linux
+*~
+.directory
+.fuse_hidden*
+.nfs*

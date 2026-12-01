@@ -1,0 +1,45 @@
+[env]
+_.path = ["{{config_root}}/node_modules/.bin"]
+
+[tools]
+node = "26.13.1"
+
+# ── Setup ───────────────────────────────────────────────────────────────────
+
+[tasks.install]
+description = "Install the locked dependencies into node_modules"
+run = "npm ci"
+
+# ── Checks ──────────────────────────────────────────────────────────────────
+
+[tasks.check]
+description = "Typecheck, lint, check formatting and test without modifying files"
+depends = ["typecheck", "lint", "format:check", "test"]
+
+[tasks.typecheck]
+description = "Typecheck the TypeScript"
+run = "tsc"
+
+[tasks.lint]
+description = "Lint the TypeScript without modifying files"
+run = "oxlint"
+
+[tasks."format:check"]
+description = "Check formatting of repository files without modifying them"
+run = "oxfmt --check"
+
+# ── Tests ───────────────────────────────────────────────────────────────────
+
+[tasks.test]
+description = "Run the tests"
+run = "vitest run"
+
+# ── Fixes ───────────────────────────────────────────────────────────────────
+
+[tasks.fix]
+description = "Apply oxlint's safe fixes, then format repository files"
+run = ["oxlint --fix", { task = "format" }]
+
+[tasks.format]
+description = "Format repository files"
+run = "oxfmt"
