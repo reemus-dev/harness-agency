@@ -90,7 +90,7 @@ describe("allocateModelTarget", () => {
 });
 
 async function allocate(options: {homedir: string; variant?: string}) {
-  return await allocateModelTarget({agentPath, models, ...options});
+  return allocateModelTarget({agentPath, models, ...options});
 }
 
 async function tempHome(): Promise<string> {

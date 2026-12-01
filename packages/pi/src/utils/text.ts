@@ -11,15 +11,15 @@ export const unindent = dedent.withOptions({alignValues: true});
 
 export function escapeXml(input: string): string {
   return input
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
 }
 
 function cleanText(value?: string): string | undefined {
-  const cleaned = value?.replace(/\s+/g, " ").trim();
+  const cleaned = value?.replaceAll(/\s+/gu, " ").trim();
   if (!cleaned) return;
   return cleaned;
 }

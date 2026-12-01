@@ -70,7 +70,7 @@ async function restoreSelection(
         ctx,
         agent: requestedAgent,
         persist: false,
-        ...(modelThinking ? {modelThinking} : {}),
+        ...(modelThinking === undefined ? {} : {modelThinking}),
       });
       return;
     }
@@ -100,7 +100,7 @@ async function restoreSelection(
         ctx,
         agent: defaultAgent,
         persist: false,
-        ...(modelThinking ? {modelThinking} : {}),
+        ...(modelThinking === undefined ? {} : {modelThinking}),
       });
       return;
     }
@@ -122,7 +122,7 @@ async function restoreSelection(
       ctx,
       agent,
       persist: false,
-      ...(modelThinking ? {modelThinking} : {}),
+      ...(modelThinking === undefined ? {} : {modelThinking}),
     });
     return;
   }

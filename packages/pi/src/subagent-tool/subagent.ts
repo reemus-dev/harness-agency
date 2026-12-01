@@ -172,12 +172,12 @@ export function toSubagentResult(end: ControlEndEvent): SubagentResult {
       return {status: "completed", resultText: end.resultText};
     }
     case "agent_aborted": {
-      const errorMessage = end.errorMessage ?? end.stopReason ?? undefined;
-      return {status: "failed", reason: end.reason, errorMessage};
+      const message = end.errorMessage ?? end.stopReason ?? undefined;
+      return {status: "failed", reason: end.reason, errorMessage: message};
     }
     case "agent_failed": {
-      const errorMessage = end.errorMessage ?? end.stopReason ?? undefined;
-      return {status: "failed", reason: end.reason, errorMessage};
+      const message = end.errorMessage ?? end.stopReason ?? undefined;
+      return {status: "failed", reason: end.reason, errorMessage: message};
     }
     case "activation_failed": {
       return {
@@ -267,11 +267,13 @@ async function augmentStartupError(
 }
 
 async function readStderrLog(stderrLogPath: string) {
+  let raw: string;
   try {
-    const raw = await readFile(stderrLogPath, "utf8");
-    const text = stripVTControlCharacters(raw).trim();
-    return text.length > 0 ? text : undefined;
+    raw = await readFile(stderrLogPath, "utf8");
   } catch {
     return;
   }
+
+  const text = stripVTControlCharacters(raw).trim();
+  return text.length > 0 ? text : undefined;
 }

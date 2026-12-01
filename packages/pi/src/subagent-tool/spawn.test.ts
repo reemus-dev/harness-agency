@@ -198,7 +198,7 @@ describe("prepareSubagentSpawn", () => {
     expect(first.command.argv).toContain(`@${first.details.promptPath}`);
     expect(first.command.argv).not.toContain(firstPrompt);
     expect(first.details.dir).not.toBe(second.details.dir);
-    expect(first.details.continuationId).toMatch(/^[0-9a-f]{16}$/);
+    expect(first.details.continuationId).toMatch(/^[0-9a-f]{16}$/u);
     expect(path.basename(first.details.dir)).toBe(first.details.continuationId);
     expect(first.details.invocation).toBe(1);
     expect(path.basename(first.details.promptPath)).toBe("prompt-1.md");

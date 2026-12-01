@@ -216,7 +216,7 @@ async function startMonitor(options: {pollIntervalMs?: number} = {}) {
 async function readLatestMonitor() {
   const monitor = monitors.at(-1);
   if (!monitor) throw new TypeError("No monitor started");
-  return await monitor.readNow();
+  return monitor.readNow();
 }
 
 async function readFixtureLines() {

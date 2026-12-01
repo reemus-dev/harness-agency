@@ -42,10 +42,11 @@ export function selectLauncher(
 export async function closeLaunch(ref: LaunchRef): Promise<void> {
   switch (ref.kind) {
     case "herdr": {
-      return await closeHerdrLaunch(ref);
+      await closeHerdrLaunch(ref);
+      return;
     }
     case "rex": {
-      return await closeRexLaunch(ref);
+      await closeRexLaunch(ref);
     }
   }
 }

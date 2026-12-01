@@ -205,7 +205,7 @@ function parsePreviewArgs(
   let format: PreviewFormat = "markdown";
   let agentId: string | undefined;
 
-  for (const token of args.trim().split(/\s+/).filter(Boolean)) {
+  for (const token of args.trim().split(/\s+/u).filter(Boolean)) {
     if (token === "markdown" || token === "raw") {
       format = token;
       continue;
@@ -261,11 +261,9 @@ function agentAutocompleteEntries(
       `Agent [${agent.scope}]`,
   }));
 
-  searchPrefix = searchPrefix.trim();
+  const prefix = searchPrefix.trim();
 
-  return searchPrefix
-    ? entries.filter(({value}) => value.includes(searchPrefix))
-    : entries;
+  return prefix ? entries.filter(({value}) => value.includes(prefix)) : entries;
 }
 
 function formatAutocompleteEntries(): AutocompleteItem[] {
@@ -377,6 +375,10 @@ const formatWarningsSubheader = (
       }
       case "unavailable-model": {
         return `Unavailable model: ${warning.modelId}`;
+      }
+      default: {
+        const _exhaustive: never = warning;
+        return _exhaustive;
       }
     }
   });

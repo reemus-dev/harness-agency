@@ -177,9 +177,9 @@ test.each([
           agency,
           "-e",
           extra,
-          ...includeBuiltins
-            .filter((source) => !excludeBuiltins.includes(source))
-            .flatMap((source) => ["-e", source]),
+          ...includeBuiltins.flatMap((source) =>
+            excludeBuiltins.includes(source) ? [] : ["-e", source],
+          ),
           ...(base === "none"
             ? []
             : [

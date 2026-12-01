@@ -98,7 +98,7 @@ async function closeWindowsByLabel(
  * placeholder tab.
  */
 async function ensureSubagentSession(rex: RexClient): Promise<string> {
-  return await withContainerLock(SESSION_LOCK_NAME, async () => {
+  return withContainerLock(SESSION_LOCK_NAME, async () => {
     const existing = await rex.findSession(SUBAGENT_SESSION_LABEL);
     return existing ?? (await rex.createSession(SUBAGENT_SESSION_LABEL));
   });

@@ -209,14 +209,16 @@ function subagentMode(): AgencyMode {
   };
 }
 
-function fakeConfig(): AgencyConfig {
-  const dir = (scope: "global" | "project") => ({
+function dir(scope: "global" | "project") {
+  return {
     scope,
     path: `/${scope}/.agents/agency`,
     agentsPath: `/${scope}/.agents/agency/agents`,
     templatesPath: `/${scope}/.agents/agency/templates`,
-  });
+  };
+}
 
+function fakeConfig(): AgencyConfig {
   return {
     settings: {},
     agents: [],

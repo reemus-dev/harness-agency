@@ -192,7 +192,10 @@ function formatActivity(entry: ControlActivity): string {
     return `  › ${clip(entry.text, ACTIVITY_WIDTH)}`;
   }
 
-  const icon = entry.isComplete ? (entry.isError ? "✗" : "✓") : "…";
+  let icon = "…";
+  if (entry.isComplete) {
+    icon = entry.isError ? "✗" : "✓";
+  }
   const args = JSON.stringify(entry.args) ?? "";
   return `  ${icon} ${clip(`${entry.name} ${args}`, ACTIVITY_WIDTH)}`;
 }

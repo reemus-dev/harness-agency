@@ -18,7 +18,7 @@ import {readJsonFileIfExists} from "../src/utils/filesystem.js";
 /** Run directory group holding every CLI-started subagent. */
 export const CLI_GROUP = "cli";
 
-const RECORD_FILE_PATTERN = /^run-(\d+)\.json$/;
+const RECORD_FILE_PATTERN = /^run-(\d+)\.json$/u;
 const SOCKET_PROBE_TIMEOUT_MS = 2000;
 const DATA_FILE_MODE = 0o600;
 
@@ -172,7 +172,7 @@ export async function readRunState(record: RunRecord): Promise<RunState> {
     if (status) return toState(status);
   }
 
-  return await readLateEnd(record);
+  return readLateEnd(record);
 }
 
 /** Waits for a run to end, from its end file or its live socket. */
@@ -206,7 +206,7 @@ export async function waitForRunEnd(
     }
   }
 
-  return await readLateEnd(record);
+  return readLateEnd(record);
 }
 
 function toState(status: ControlStatus): RunState {
@@ -241,7 +241,7 @@ async function probeStatus(
     });
     return await client.status({timeoutMs: SOCKET_PROBE_TIMEOUT_MS});
   } catch {
-    return;
+    return undefined;
   } finally {
     client?.close();
   }

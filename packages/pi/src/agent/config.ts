@@ -138,9 +138,9 @@ async function loadAgencySettingsInDir(
 function mergeAgencySettings(
   settingsByScope: readonly ScopedSettings[],
 ): AgencySettings {
-  let merged: AgencySettings = {};
+  const merged: AgencySettings = {};
   for (const {settings} of settingsByScope) {
-    merged = {...merged, ...settings};
+    Object.assign(merged, settings);
   }
   return merged;
 }

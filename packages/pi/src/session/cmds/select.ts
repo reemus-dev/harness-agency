@@ -21,12 +21,12 @@ export function registerSelectControls(
 ) {
   pi.registerShortcut("alt+a", {
     description: "Switch the active Agency agent",
-    handler: async (ctx) => await selectActiveAgent(ctx, getRuntime),
+    handler: async (ctx) => selectActiveAgent(ctx, getRuntime),
   });
 
   pi.registerCommand(SET_AGENT_COMMAND_NAME, {
     description: "Switch the active Agency agent",
-    handler: async (_args, ctx) => await selectActiveAgent(ctx, getRuntime),
+    handler: async (_args, ctx) => selectActiveAgent(ctx, getRuntime),
   });
 }
 
@@ -64,7 +64,6 @@ async function selectActiveAgent(
       const {agent} = selection;
       await runtime.setAgent({ctx, agent, persist: true});
       ctx.ui.notify(`Using agent: ${agentLabel(agent)}`);
-      return;
     }
   }
 }

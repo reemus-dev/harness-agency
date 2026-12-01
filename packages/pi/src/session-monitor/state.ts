@@ -129,8 +129,6 @@ function readLatestAssistantToolUse(messages: MonitoredMessage[]) {
 
     return {assistant: message, completedToolCallIds};
   }
-
-  return;
 }
 
 function readPendingToolCalls(
@@ -149,17 +147,9 @@ function readPendingToolCalls(
 function readOutcome(
   stopReason: string | undefined,
 ): "completed" | "error" | "aborted" {
-  switch (stopReason) {
-    case "error": {
-      return "error";
-    }
-    case "aborted": {
-      return "aborted";
-    }
-    default: {
-      return "completed";
-    }
-  }
+  if (stopReason === "error") return "error";
+  if (stopReason === "aborted") return "aborted";
+  return "completed";
 }
 
 function collectMessages(entries: MonitoredSessionEntry[]) {
@@ -179,8 +169,6 @@ function readLatestAgentId(entries: MonitoredSessionEntry[]) {
     const agentId = entry.data.agentId;
     if (agentId === null || typeof agentId === "string") return agentId;
   }
-
-  return;
 }
 
 function readLastAssistantText(messages: MonitoredMessage[]) {
@@ -195,6 +183,4 @@ function readLastAssistantText(messages: MonitoredMessage[]) {
 
     if (text.length > 0) return text;
   }
-
-  return;
 }

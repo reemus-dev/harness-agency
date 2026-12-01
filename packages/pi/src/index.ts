@@ -218,7 +218,7 @@ function registerLifecycle(
         return;
       }
       default: {
-        const _: never = mode;
+        mode satisfies never;
         throw new TypeError(`Unhandled mode: ${(mode as {kind: string}).kind}`);
       }
     }
@@ -339,11 +339,11 @@ function registerCommandsAndKeybinds(pi: ExtensionAPI) {
 
   pi.registerShortcut("alt+shift+r", {
     description: "Reload Agency agents and system prompt",
-    handler: async (ctx) => await reloadRuntimeCommand(pi, ctx),
+    handler: async (ctx) => reloadRuntimeCommand(pi, ctx),
   });
 
   pi.registerCommand(RELOAD_COMMAND_NAME, {
     description: "Reload Agency agents and system prompt",
-    handler: async (_args, ctx) => await reloadRuntimeCommand(pi, ctx),
+    handler: async (_args, ctx) => reloadRuntimeCommand(pi, ctx),
   });
 }

@@ -220,7 +220,7 @@ async function removeStaleSocket(socketPath: string) {
 }
 
 async function isSocketConnectable(socketPath: string) {
-  return await new Promise<boolean>((resolve) => {
+  return new Promise<boolean>((resolve) => {
     const socket = net.createConnection(socketPath);
 
     socket.once("connect", () => {

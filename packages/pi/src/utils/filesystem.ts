@@ -4,10 +4,10 @@ import {homedir} from "node:os";
 import path from "node:path";
 import {isNodeSystemError} from "./errors.js";
 
-const UNICODE_SPACES = /[  -   　]/g;
+const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/gu;
 
 function normalizeUnicodeSpaces(value: string): string {
-  return value.replace(UNICODE_SPACES, " ");
+  return value.replaceAll(UNICODE_SPACES, " ");
 }
 
 function normalizeAtPrefix(filePath: string): string {

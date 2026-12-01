@@ -53,7 +53,11 @@ const ACTIVE = [
   "mcp__alpha__read",
   "mcp__zeta__read",
 ];
-const BORDER = /[│┌┬┐├┼┤└┴┘]/;
+const BORDER = /[│┌┬┐├┼┤└┴┘]/u;
+
+function bold(text: string) {
+  return `\u001B[1m${text}\u001B[22m`;
+}
 
 async function report({
   tools = TOOLS,
@@ -69,10 +73,14 @@ async function report({
   const registerCommand = vi.fn<ExtensionAPI["registerCommand"]>();
   const notify = vi.fn<ExtensionCommandContext["ui"]["notify"]>();
   const fg = vi.fn((color: string, text: string) => {
-    const code = color === "borderMuted" ? 90 : color === "accent" ? 36 : 37;
+    let code = 37;
+    if (color === "borderMuted") {
+      code = 90;
+    } else if (color === "accent") {
+      code = 36;
+    }
     return `\u001B[${code}m${text}\u001B[39m`;
   });
-  const bold = (text: string) => `\u001B[1m${text}\u001B[22m`;
   // Only the API surfaces consumed by the report are needed for this fixture.
   const pi = {
     registerCommand,
@@ -130,7 +138,6 @@ async function report({
       section,
       plain: section.map(stripTerminalSequences).join("\n"),
       fg,
-      bold,
     };
   } finally {
     if (previousColumns) {
@@ -149,7 +156,7 @@ function cells(line: string): string[] {
 }
 
 test("reports activity, exposure, script reachability and exclusions in themed source/namespace groups", async () => {
-  const {section, plain, fg, bold} = await report({
+  const {section, plain, fg} = await report({
     selection: {include: ["bash"], exclude: ["read", "ba*", "mcp__zeta__*"]},
   });
   expect(plain).toContain("12 registered · 5 active · 7 inactive");
@@ -218,7 +225,14 @@ test("reports activity, exposure, script reachability and exclusions in themed s
     expect(fg).toHaveBeenCalledWith("text", bold(label));
   }
   expect(
-    rows.filter((row) => row[0]?.startsWith("Namespace:")).toSorted(),
+    rows
+      .filter((row) => row[0]?.startsWith("Namespace:"))
+      .toSorted((a, b) => {
+        const left = a.join(",");
+        const right = b.join(",");
+        if (left < right) return -1;
+        return left > right ? 1 : 0;
+      }),
   ).toEqual([
     ["Namespace: mcp-alpha"],
     ["Namespace: mcp-alpha"],
@@ -285,7 +299,7 @@ test.each([
     );
     if (layout === "plain") {
       expect(bordered).toHaveLength(0);
-      const content = plain.replaceAll(/\s/g, "");
+      const content = plain.replaceAll(/\s/gu, "");
       expect(content).toContain(stripTerminalSequences(name));
       expect(content).toContain("Active:yes");
       expect(content).toContain("Exposure:deferred");
@@ -305,7 +319,7 @@ test.each([
       );
       expect(toolRows[0]?.slice(1)).toEqual(["yes", "deferred", "yes"]);
     } else {
-      const content = rows.flat().join("").replaceAll(/\s/g, "");
+      const content = rows.flat().join("").replaceAll(/\s/gu, "");
       expect(content).toContain(stripTerminalSequences(name));
       expect(content).toContain("Active:yes");
       expect(content).toContain("Exposure:deferred");

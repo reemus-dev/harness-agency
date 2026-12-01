@@ -1,4 +1,4 @@
-import {execFile, type ExecFileException} from "node:child_process";
+import {type ExecException, execFile} from "node:child_process";
 import {createConnection} from "node:net";
 import {z} from "zod";
 import {errorMessage} from "../../utils/errors.js";
@@ -173,7 +173,7 @@ export function createHerdrClient(): HerdrClient {
     },
 
     async subscribeToPaneExits() {
-      return await subscribeToPaneExits(await resolveSocketPath());
+      return subscribeToPaneExits(await resolveSocketPath());
     },
   };
 }
@@ -181,7 +181,7 @@ export function createHerdrClient(): HerdrClient {
 type ExecResult = {
   stdout: string;
   stderr: string;
-  error: ExecFileException | null;
+  error: ExecException | null;
 };
 
 type HerdrApiRequest = {
@@ -277,8 +277,8 @@ async function runHerdrCommand(
       timeoutMs === undefined
         ? {encoding: "utf8" as const}
         : {encoding: "utf8" as const, timeout: timeoutMs};
-    execFile("herdr", argv, options, (error, stdout, stderr) =>
-      resolve({error, stdout, stderr}),
+    execFile("herdr", argv, options, (error, out, err) =>
+      resolve({error, stdout: out, stderr: err}),
     );
   });
 

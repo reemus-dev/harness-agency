@@ -100,14 +100,15 @@ export function createSubagentToolActivity(
     toolCalls: status.toolCalls,
     tools: status.activity
       .filter((entry) => entry.kind === "tool")
-      .map((entry) => ({
-        name: entry.name,
-        state: entry.isError
-          ? "error"
-          : entry.isComplete
-            ? "success"
-            : "pending",
-      })),
+      .map((entry) => {
+        let state: "error" | "success" | "pending" = "pending";
+        if (entry.isError) {
+          state = "error";
+        } else if (entry.isComplete) {
+          state = "success";
+        }
+        return {name: entry.name, state};
+      }),
   };
 }
 

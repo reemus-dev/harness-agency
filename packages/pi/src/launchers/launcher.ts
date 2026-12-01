@@ -46,7 +46,7 @@ export async function withContainerLock<T>(
     slots: 1,
     rootDir: await agencyLocksDirectory(),
   });
-  return await limiter.run({}, operation);
+  return limiter.run({}, operation);
 }
 
 /** Tab label shared by every multiplexer, unique per invocation. */
@@ -61,7 +61,7 @@ function labelSegment(value: string): string {
   return (
     value
       .trim()
-      .replace(/[^A-Za-z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "unknown"
+      .replaceAll(/[^A-Za-z0-9._-]+/gu, "-")
+      .replaceAll(/^-+|-+$/gu, "") || "unknown"
   );
 }

@@ -42,7 +42,7 @@ export function registerPromptSection(
 
         const name = token.args
           .trim()
-          .match(/^(["'])([a-z][a-z0-9_-]*)\1$/)?.[2];
+          .match(/^(["'])([a-z][a-z0-9_-]*)\1$/u)?.[2];
         if (!name || name === "preamble") {
           throw new SyntaxError(
             'Section names must be quoted lowercase identifiers other than "preamble"',

@@ -24,8 +24,7 @@ export async function readModelThinkingDefaults(
 
   const model =
     defaults?.provider && defaults.model
-      ? // eslint-disable-next-line unicorn/no-array-method-this-argument -- ModelRegistry#find(provider, id), not Array#find
-        ctx.modelRegistry.find(defaults.provider, defaults.model)
+      ? ctx.modelRegistry.find(defaults.provider, defaults.model)
       : undefined;
 
   const parsedThinking = PiThinkingSchema.safeParse(defaults?.thinking);

@@ -53,9 +53,12 @@ export function attributePrompt(
   const locate = (source: PromptSource) => {
     let start = source.text ? text.indexOf(source.text) : -1;
     while (start !== -1) {
-      const end = start + source.text.length;
-      if (!occupied.some((range) => start < range.end && end > range.start)) {
-        occupied.push({start, end});
+      const matchStart = start;
+      const end = matchStart + source.text.length;
+      if (
+        !occupied.some((range) => matchStart < range.end && end > range.start)
+      ) {
+        occupied.push({start: matchStart, end});
         children.push(source);
         return;
       }
@@ -73,21 +76,21 @@ export function measurePromptResources(prompt: string): PromptResourceCost[] {
     {
       kind: "skills",
       label: "Skill descriptions",
-      pattern: /<SKILL\b[^>]*>[\s\S]*?<\/SKILL>/gi,
+      pattern: /<SKILL\b[^>]*>[\s\S]*?<\/SKILL>/giu,
       name: (text: string) =>
         xmlAttribute(text, "name") ?? xmlElement(text, "name"),
     },
     {
       kind: "subagents",
       label: "Subagent descriptions",
-      pattern: /<subagent\b[^>]*>[\s\S]*?<\/subagent>/gi,
+      pattern: /<subagent\b[^>]*>[\s\S]*?<\/subagent>/giu,
       name: (text: string) => xmlAttribute(text, "id"),
     },
     {
       kind: "context",
       label: "Context files",
       pattern:
-        /<(CONTEXT_FILE|project_context_file|project_instructions)\b[^>]*>[\s\S]*?<\/\1>/g,
+        /<(CONTEXT_FILE|project_context_file|project_instructions)\b[^>]*>[\s\S]*?<\/\1>/gu,
       name: (text: string) => xmlAttribute(text, "path"),
     },
   ] as const;
@@ -146,11 +149,15 @@ export function measurePromptResources(prompt: string): PromptResourceCost[] {
 
 function xmlAttribute(text: string, name: string) {
   const openingTag = text.slice(0, text.indexOf(">") + 1);
-  return openingTag.match(new RegExp(String.raw`\b${name}="([^"]*)"`))?.[1];
+  return openingTag.match(
+    new RegExp(String.raw`\b${name}="([^"]*)"`, "u"),
+  )?.[1];
 }
 
 function xmlElement(text: string, name: string) {
-  return text.match(new RegExp(String.raw`<${name}>([\s\S]*?)</${name}>`))?.[1];
+  return text.match(
+    new RegExp(String.raw`<${name}>([\s\S]*?)</${name}>`, "u"),
+  )?.[1];
 }
 
 // ── Presentation ─────────
@@ -280,7 +287,11 @@ export function renderContextReport(
         barWidth,
       ),
     ]);
-  } else if (contextWindow && total > contextWindow * 4) {
+  } else if (
+    contextWindow !== undefined &&
+    contextWindow !== 0 &&
+    total > contextWindow * 4
+  ) {
     lines.push("");
     write(
       theme.fg("warning", "Estimated baseline exceeds the context window."),
@@ -379,14 +390,19 @@ function contextTree(
   remainderLabel: string,
   depth = 0,
 ): ContextRow[] {
+  let emphasis: ContextRow["emphasis"] = "item";
+  if (depth === 0) {
+    emphasis = "total";
+  } else if (cost.children.length > 0) {
+    emphasis = "group";
+  }
   const rows: ContextRow[] = [
     {
       label: cost.label,
       characters: cost.characters,
       color: depth === 0 ? color : "text",
       depth,
-      emphasis:
-        depth === 0 ? "total" : cost.children.length > 0 ? "group" : "item",
+      emphasis,
     },
   ];
   if (cost.children.length > 0) {
@@ -517,7 +533,13 @@ function contextTable(
 }
 
 function windowPercent(characters: number, contextWindow: number | undefined) {
-  if (!contextWindow) return "—";
+  if (
+    contextWindow === undefined ||
+    contextWindow === 0 ||
+    Number.isNaN(contextWindow)
+  ) {
+    return "—";
+  }
   const percent = (characters / 4 / contextWindow) * 100;
   return percent > 0 && percent < 0.1 ? "<0.1%" : `${percent.toFixed(1)}%`;
 }

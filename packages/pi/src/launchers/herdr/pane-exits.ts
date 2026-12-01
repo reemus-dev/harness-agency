@@ -39,7 +39,7 @@ export type PaneExitSubscription = {
 export async function subscribeToPaneExits(
   socketPath: string,
 ): Promise<PaneExitSubscription> {
-  return await PaneExitSubscriber.open(socketPath);
+  return PaneExitSubscriber.open(socketPath);
 }
 
 function rejectionError(cause: unknown): Error {

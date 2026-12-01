@@ -66,7 +66,7 @@ export type FileSlotLimiter = {
 
 const properLockfileBackend: FileSlotLockBackend = {
   async lock(filePath, options) {
-    return await lockfile.lock(filePath, options);
+    return lockfile.lock(filePath, options);
   },
 };
 

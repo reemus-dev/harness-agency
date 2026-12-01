@@ -106,8 +106,10 @@ export async function createAgentPromptRenderer(
     tagDelimiterRight: "%}}",
     strictVariables: true,
     strictFilters: true,
-    lenientIf: true, // `if`/`unless`/`default` tolerate undefined despite strictVariables
-    jsTruthy: true, // Liquid truthiness treats "" and [] as truthy, authors expect JS semantics
+    // `if`/`unless`/`default` tolerate undefined despite strictVariables
+    lenientIf: true,
+    // Liquid truthiness treats "" and [] as truthy, authors expect JS semantics
+    jsTruthy: true,
     ownPropertyOnly: true,
     cache: true,
     // greedy: false,

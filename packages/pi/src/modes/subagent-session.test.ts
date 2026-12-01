@@ -457,5 +457,5 @@ async function noJsonLine(client: net.Socket) {
     setTimeout(() => resolve(true), 20);
   });
   const line = readJsonLine(client).then(() => false);
-  return await Promise.race([timeout, line]);
+  return Promise.race([timeout, line]);
 }

@@ -1,11 +1,11 @@
-import {execFile, type ExecFileException} from "node:child_process";
+import {type ExecException, execFile} from "node:child_process";
 import {z} from "zod";
 import {errorMessage} from "../../utils/errors.js";
 import {unindent} from "../../utils/text.js";
 
 /** Rex's exit status for a target that matched nothing, or several. */
 const TARGET_EXIT_CODE = 3;
-const NOT_FOUND_PATTERN = / not found\b/;
+const NOT_FOUND_PATTERN = / not found\b/u;
 
 const SessionListSchema = z.looseObject({
   sessions: z.array(z.looseObject({session_id: z.string(), label: z.string()})),
@@ -175,7 +175,7 @@ class RexNotFoundError extends RexCommandError {
 type ExecResult = {
   stdout: string;
   stderr: string;
-  error: ExecFileException | null;
+  error: ExecException | null;
 };
 
 async function runRexCommand(
@@ -191,7 +191,7 @@ async function runRexCommand(
       "rex",
       argv,
       {encoding: "utf8", signal: options.signal},
-      (error, stdout, stderr) => resolve({error, stdout, stderr}),
+      (error, out, err) => resolve({error, stdout: out, stderr: err}),
     );
   });
 
@@ -207,7 +207,7 @@ async function runRexCommand(
   }
 
   if (typeof cause.code !== "number") {
-    throw new Error(`Failed to run rex: ${errorMessage(cause)}`, {cause});
+    throw new TypeError(`Failed to run rex: ${errorMessage(cause)}`, {cause});
   }
 
   const cmd = ["rex", ...argv].join(" ");

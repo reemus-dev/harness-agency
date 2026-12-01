@@ -51,7 +51,7 @@ function createSessionFakes(): SessionFakes {
   } as unknown as ExtensionContext;
 
   const pi = {
-    appendEntry: <T>(customType: string, data?: T) => {
+    appendEntry: (customType: string, data?: unknown) => {
       branch.push(customEntry(nextId++, customType, data));
     },
   } as unknown as ExtensionAPI;

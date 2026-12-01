@@ -47,7 +47,7 @@ export function writeJsonLine(value: unknown) {
 
 /** Collapses whitespace and truncates to a display width. */
 export function clip(text: string, width: number): string {
-  const chars = [...text.replace(/\s+/g, " ").trim()];
+  const chars = Array.from(text.replaceAll(/\s+/gu, " ").trim());
   return chars.length > width
     ? `${chars.slice(0, width - 1).join("")}…`
     : chars.join("");

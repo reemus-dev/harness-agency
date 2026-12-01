@@ -60,7 +60,7 @@ describe("agent prompt rendering", () => {
     const config = await tempConfig();
 
     await expect(render(config, "{{# sklilsXml #}}")).rejects.toThrow(
-      /agent "tester"/,
+      /agent "tester"/u,
     );
   });
 
@@ -68,7 +68,7 @@ describe("agent prompt rendering", () => {
     const config = await tempConfig();
 
     await expect(render(config, "{{# cwd | frobnicate #}}")).rejects.toThrow(
-      /agent "tester"/,
+      /agent "tester"/u,
     );
   });
 
@@ -482,23 +482,23 @@ describe("prompt sections", () => {
   });
 
   test.each([
-    ["Base{{% section skills %}}x{{% endsection %}}", /quoted lowercase/],
-    ['Base{{% section "Skills" %}}x{{% endsection %}}', /quoted lowercase/],
-    ['Base{{% section "preamble" %}}x{{% endsection %}}', /preamble/],
-    ['Base{{% section "skills" %}}x', /Unclosed section/],
+    ["Base{{% section skills %}}x{{% endsection %}}", /quoted lowercase/u],
+    ['Base{{% section "Skills" %}}x{{% endsection %}}', /quoted lowercase/u],
+    ['Base{{% section "preamble" %}}x{{% endsection %}}', /preamble/u],
+    ['Base{{% section "skills" %}}x', /Unclosed section/u],
     [
       'Base{{% section "skills" %}}x{{% section "nested" %}}y{{% endsection %}}{{% endsection %}}',
-      /cannot be nested/,
+      /cannot be nested/u,
     ],
     [
       'Base{{% section "skills" %}}{{% endsection %}}{{% section "skills" %}}x{{% endsection %}}',
-      /Duplicate section/,
+      /Duplicate section/u,
     ],
     [
       '{{% section "skills" %}}x{{% endsection %}}',
-      /base instructions must not be empty/,
+      /base instructions must not be empty/u,
     ],
-    ["  ", /base instructions must not be empty/],
+    ["  ", /base instructions must not be empty/u],
   ])("rejects invalid declarations: %s", async (template, error) => {
     await expect(renderOutput(await tempConfig(), template)).rejects.toThrow(
       error,
@@ -518,7 +518,7 @@ describe("prompt sections", () => {
         'Base{{% section "outer" %}}{{% render "nested" %}}{{% endsection %}}',
         {renderer},
       ),
-    ).rejects.toThrow(/cannot be nested/);
+    ).rejects.toThrow(/cannot be nested/u);
     await expect(
       renderOutput(
         config,

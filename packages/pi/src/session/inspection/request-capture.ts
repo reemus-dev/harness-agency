@@ -151,7 +151,6 @@ function registerRequestCapture(pi: ExtensionAPI) {
           `Request capture failed: ${errorMessage(cause)}`,
           "error",
         );
-        return;
       } finally {
         clearTimeout(startTimeout);
         if (refresh === operation) refresh = undefined;

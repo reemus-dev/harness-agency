@@ -186,7 +186,7 @@ function unknownOptions(name: string, argv: readonly string[]): string[] {
   return argv
     .filter((arg) => arg.startsWith("-") && arg !== "-")
     .filter((arg) => {
-      const option = arg.replace(/^--?(no-)?/, "").split("=")[0] ?? "";
+      const option = arg.replace(/^--?(no-)?/u, "").split("=")[0] ?? "";
       return !known.has(option);
     });
 }

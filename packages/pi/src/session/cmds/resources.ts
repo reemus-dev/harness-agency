@@ -123,8 +123,8 @@ function toolsSection(
     `${tools.length} registered · ${activeCount} active · ${tools.length - activeCount} inactive`,
   );
   const entryPointState = (name: string) => {
-    const tool = tools.find((tool) => tool.name === name);
-    if (!tool || tool.exposure === "hidden")
+    const entryPoint = tools.find((tool) => tool.name === name);
+    if (!entryPoint || entryPoint.exposure === "hidden")
       return theme.fg("muted", "unavailable");
     return active.has(name)
       ? theme.fg("success", "active")
@@ -363,7 +363,7 @@ function commandsSection(
 
   appendGroups(lines, groups, theme, extensionGroupLabel, (command) => {
     const description = command.description
-      ? ` — ${command.description.replaceAll(/\s+/g, " ").trim()}`
+      ? ` — ${command.description.replaceAll(/\s+/gu, " ").trim()}`
       : "";
     return `/${command.name}${description}`;
   });
@@ -526,7 +526,8 @@ function compareSourceInfo(a: SourceInfo, b: SourceInfo): number {
 }
 
 function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 function divider(theme: Theme, weight: "heavy" | "light"): string {

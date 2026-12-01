@@ -67,7 +67,7 @@ export function agencyStateRoot(homedir: string = os.homedir()): string {
 /** Pi-compatible readable slug for an absolute filesystem path. */
 export function slugifyAbsolutePath(filePath: string): string {
   const resolved = path.resolve(filePath);
-  return `--${resolved.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
+  return `--${resolved.replace(/^[/\\]/u, "").replaceAll(/[/\\:]/gu, "-")}--`;
 }
 
 // ── Agency temp directory ─────────

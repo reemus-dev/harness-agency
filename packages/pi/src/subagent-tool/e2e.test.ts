@@ -316,7 +316,7 @@ async function createSmokeProject(
 }
 
 async function shortTempRoot(): Promise<string> {
-  return await realpath("/tmp").catch(() => realpath(tmpdir()));
+  return realpath("/tmp").catch(() => realpath(tmpdir()));
 }
 
 function completionPrompt(): string {

@@ -198,7 +198,7 @@ describe("ControlSocketServer", () => {
       abort: () => {},
     });
 
-    await expect(server.start()).rejects.toThrow(/not a socket/);
+    await expect(server.start()).rejects.toThrow(/not a socket/u);
     await server.close();
 
     await expect(access(socketPath)).resolves.toBeUndefined();
@@ -239,7 +239,7 @@ describe("ControlSocketServer", () => {
       abort: () => {},
     });
 
-    await expect(server.start()).rejects.toThrow(/already exists and is live/);
+    await expect(server.start()).rejects.toThrow(/already exists and is live/u);
     await server.close();
 
     const client = await connectClient(socketPath);

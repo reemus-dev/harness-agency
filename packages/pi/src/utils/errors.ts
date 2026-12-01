@@ -1,13 +1,13 @@
+function stringify(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
 export function errorMessage(error: unknown): string {
   const seen = new WeakSet<object>();
-
-  const stringify = (value: unknown): string => {
-    try {
-      return JSON.stringify(value) ?? String(value);
-    } catch {
-      return String(value);
-    }
-  };
 
   const read = (value: unknown): string => {
     if (value instanceof Error) return value.message || read(value.cause);

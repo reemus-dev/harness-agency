@@ -24,8 +24,8 @@ const RESOURCE_FLAGS: Record<ResourceKey, string> = {
   themes: "--theme",
 };
 
-const REMOTE_SOURCE = /^(?:npm:|git:|github:|https?:|ssh:)/i;
-const UNSUPPORTED_REMOTE_EXCLUSION = /^(?:git:|github:|https?:|ssh:)/i;
+const REMOTE_SOURCE = /^(?:npm:|git:|github:|https?:|ssh:)/iu;
+const UNSUPPORTED_REMOTE_EXCLUSION = /^(?:git:|github:|https?:|ssh:)/iu;
 
 /**
  * Builds child resource arguments. Exclusions require discovery in the primary
@@ -308,7 +308,7 @@ function resolveLocalSourcePath(cwd: string, source: string): string {
 function npmPackageName(source: string): string | undefined {
   if (!source.startsWith("npm:")) return;
   const spec = source.slice("npm:".length).trim();
-  const match = spec.match(/^(@?[^@]+(?:\/[^@]+)?)(?:@.+)?$/);
+  const match = spec.match(/^(@?[^@]+(?:\/[^@]+)?)(?:@.+)?$/u);
   return match?.[1];
 }
 

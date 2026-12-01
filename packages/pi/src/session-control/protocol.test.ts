@@ -388,9 +388,11 @@ describe("control protocol", () => {
   });
 });
 
-function expectDecodeFailure<T>(
+function expectDecodeFailure(
   line: string,
-  decode: (line: string) => {ok: true; value: T} | {ok: false; error: string},
+  decode: (
+    line: string,
+  ) => {ok: true; value: unknown} | {ok: false; error: string},
   expected?: {id: string},
 ) {
   const result = decode(line);

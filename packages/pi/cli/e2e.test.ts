@@ -66,7 +66,7 @@ describe.skipIf(!RUN_E2E)("pi-agency CLI E2E (real Pi)", () => {
       );
       expect(started).toMatchObject({code: 0, stderr: ""});
       const id = started.stdout.trim();
-      expect(id).toMatch(/^[0-9a-f]{16}$/);
+      expect(id).toMatch(/^[0-9a-f]{16}$/u);
       project.track(id);
 
       const live = await statusOf(id);
@@ -214,8 +214,12 @@ function cli(args: string[], options: {input?: string} = {}) {
       args,
       {encoding: "utf8", timeout: WAIT_TIMEOUT_MS},
       (error, stdout, stderr) => {
-        const code =
-          typeof error?.code === "number" ? error.code : error ? 1 : 0;
+        let code = 0;
+        if (typeof error?.code === "number") {
+          code = error.code;
+        } else if (error) {
+          code = 1;
+        }
         resolve({code, stdout, stderr});
       },
     );

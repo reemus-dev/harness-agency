@@ -515,7 +515,7 @@ describe("agency config loading", () => {
 
     await expect(
       loadAgencyConfig({cwd: yamlCwd, homedir: yamlRoot}),
-    ).rejects.toThrow(/Invalid agency settings YAML/);
+    ).rejects.toThrow(/Invalid agency settings YAML/u);
 
     const envelopeRoot = await tempRoot();
     const envelopeCwd = path.join(envelopeRoot, "project");
@@ -523,7 +523,7 @@ describe("agency config loading", () => {
 
     await expect(
       loadAgencyConfig({cwd: envelopeCwd, homedir: envelopeRoot}),
-    ).rejects.toThrow(/Invalid agency settings in/);
+    ).rejects.toThrow(/Invalid agency settings in/u);
   });
 });
 

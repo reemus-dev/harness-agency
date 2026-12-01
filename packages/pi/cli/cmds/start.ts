@@ -128,7 +128,7 @@ export const continueCommand = defineCommand({
 
         // The session keeps its model unless Pi flags change it; the pool
         // only applies to new runs.
-        return await launch({
+        return launch({
           cwd: record.cwd,
           agent: await loadSubagent(record.cwd, record.agentId),
           prompt,

@@ -96,7 +96,7 @@ async function closeTabsByLabel(
 }
 
 async function ensureSubagentWorkspace(herdr: HerdrClient): Promise<string> {
-  return await withContainerLock(WORKSPACE_LOCK_NAME, async () => {
+  return withContainerLock(WORKSPACE_LOCK_NAME, async () => {
     const workspaces = await herdr.listWorkspaces();
     const existing = workspaces.find(
       (workspace) => workspace.label === SUBAGENT_WORKSPACE_LABEL,

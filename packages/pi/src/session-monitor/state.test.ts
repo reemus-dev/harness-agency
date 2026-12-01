@@ -305,7 +305,11 @@ function assistantToolCallEntry(
     type: "message",
     message: {
       role: "assistant",
-      content: toolCalls.map((toolCall) => ({type: "toolCall", ...toolCall})),
+      content: toolCalls.map((toolCall) => ({
+        type: "toolCall",
+        id: toolCall.id,
+        name: toolCall.name,
+      })),
       stopReason: "toolUse",
     },
   };

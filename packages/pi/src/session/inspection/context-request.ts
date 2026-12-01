@@ -299,9 +299,6 @@ function parseRequestContext(
         },
       };
     }
-    default: {
-      return;
-    }
   }
 }
 

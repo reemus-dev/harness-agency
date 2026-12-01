@@ -203,27 +203,22 @@ export class SubagentSession {
 
     let endEvent: ControlEndEvent;
 
-    switch (stopReason) {
-      case "error": {
-        endEvent = createControlEndEvent({
-          result: "failed",
-          reason: "agent_failed",
-          errorMessage: assistant?.errorMessage,
-          stopReason,
-        });
-        break;
-      }
-      default: {
-        endEvent = createControlEndEvent({
-          result: "completed",
-          reason: "agent_completed",
-          stopReason,
-          resultText: assistant
-            ? readAssistantText(assistant.content)
-            : undefined,
-        });
-        break;
-      }
+    if (stopReason === "error") {
+      endEvent = createControlEndEvent({
+        result: "failed",
+        reason: "agent_failed",
+        errorMessage: assistant?.errorMessage,
+        stopReason,
+      });
+    } else {
+      endEvent = createControlEndEvent({
+        result: "completed",
+        reason: "agent_completed",
+        stopReason,
+        resultText: assistant
+          ? readAssistantText(assistant.content)
+          : undefined,
+      });
     }
 
     this.emitEndEvent(endEvent);
@@ -233,11 +228,11 @@ export class SubagentSession {
    * Records the prompt render failure for terminal classification at
    * `agent_settled`.
    */
-  onRenderFailure(errorMessage: string) {
+  onRenderFailure(message: string) {
     if (this.state.type !== "active") return;
     this.state = {
       type: "active",
-      condition: {type: "render_failed", errorMessage},
+      condition: {type: "render_failed", errorMessage: message},
     };
   }
 

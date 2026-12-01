@@ -71,19 +71,21 @@ function catalogAgent(params: {
   };
 }
 
+function dir(scope: "global" | "project") {
+  return {
+    scope,
+    path: `/${scope}/.agents/agency`,
+    agentsPath: `/${scope}/.agents/agency/agents`,
+    templatesPath: `/${scope}/.agents/agency/templates`,
+  };
+}
+
 function fakeConfig(
   overrides: {
     agents?: readonly Agent[];
     invalidAgents?: readonly InvalidAgent[];
   } = {},
 ): AgencyConfig {
-  const dir = (scope: "global" | "project") => ({
-    scope,
-    path: `/${scope}/.agents/agency`,
-    agentsPath: `/${scope}/.agents/agency/agents`,
-    templatesPath: `/${scope}/.agents/agency/templates`,
-  });
-
   return {
     settings: {},
     agents: overrides.agents ?? [],

@@ -100,6 +100,4 @@ function readLatestEntry<T>(
     const parsed = schema.safeParse(entry.data);
     if (parsed.success) return parsed.data;
   }
-
-  return;
 }

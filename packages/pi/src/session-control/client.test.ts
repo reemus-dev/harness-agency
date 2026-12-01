@@ -67,7 +67,7 @@ describe("control client", () => {
       ControlSocketClient.connect(await tempSocketPath(), {
         timeoutMs: 50,
       }),
-    ).rejects.toThrow(/Timed out waiting for control socket/);
+    ).rejects.toThrow(/Timed out waiting for control socket/u);
 
     const controller = new AbortController();
     const connecting = ControlSocketClient.connect(await tempSocketPath(), {
@@ -247,7 +247,7 @@ describe("control client", () => {
       timeoutMs: 500,
     });
     await expect(client.status({timeoutMs: 50})).rejects.toThrow(
-      /Timed out waiting for control reply/,
+      /Timed out waiting for control reply/u,
     );
     await sleep(200);
 
@@ -280,10 +280,10 @@ describe("control client", () => {
     });
 
     await expect(client.status()).rejects.toThrow(
-      /Invalid control socket message/,
+      /Invalid control socket message/u,
     );
     await expect(client.status()).rejects.toThrow(
-      /Invalid control socket message/,
+      /Invalid control socket message/u,
     );
     await expectClosed(closed.promise, "invalid message");
   });

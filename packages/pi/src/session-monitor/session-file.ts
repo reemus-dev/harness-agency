@@ -154,7 +154,7 @@ export class SessionFileMonitor {
   private startDirectoryWatch() {
     try {
       this.watcher = watch(this.targetDir, (event, fileName) => {
-        if (fileName && fileName.toString() !== this.targetFileName) return;
+        if (fileName && fileName !== this.targetFileName) return;
         if (event !== "change" && event !== "rename") return;
         void this.readNow().catch(() => {});
       });

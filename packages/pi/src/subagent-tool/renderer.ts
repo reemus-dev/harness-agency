@@ -42,7 +42,9 @@ const TOOL_STYLES: Record<SubagentToolCall["state"], DisplayStyle> = {
 };
 
 function previewText(text: string, width = PREVIEW_WIDTH): string {
-  const cleaned = stripVTControlCharacters(text).replace(/\s+/g, " ").trim();
+  const cleaned = stripVTControlCharacters(text)
+    .replaceAll(/\s+/gu, " ")
+    .trim();
 
   // Truncation adds ANSI resets that would clear the surrounding tool background.
   return stripVTControlCharacters(truncateToWidth(cleaned, width));
@@ -79,14 +81,14 @@ function createHeading(options: {
   const statusStyle = STATUS_STYLES[status] ?? STARTING_STYLE;
   const agentId =
     details && "agentId" in details ? details.agentId : options.agentId;
-  const variant =
-    details && "variant" in details
-      ? details.variant
-      : options.continuationId
-        ? undefined
-        : options.variant;
+  let variant: string | undefined;
+  if (details && "variant" in details) {
+    variant = details.variant;
+  } else if (!options.continuationId) {
+    variant = options.variant;
+  }
   const toolCalls =
-    getToolActivity(details).toolCalls || options.toolCalls || 0;
+    getToolActivity(details).toolCalls || (options.toolCalls ?? 0);
 
   const bullet = theme.fg("muted", "•");
   const toolTitle = theme.fg("toolTitle", theme.bold("subagent"));

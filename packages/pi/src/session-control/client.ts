@@ -128,7 +128,7 @@ export class ControlSocketClient {
         return status.endEvent;
       }
 
-      if (this.endEvent) return this.endEvent;
+      if (this.endEvent !== undefined) return this.endEvent;
 
       return await new Promise<ControlEndEvent>((resolve, reject) => {
         const cleanup = () => {

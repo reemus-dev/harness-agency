@@ -116,9 +116,6 @@ function parseMessage(value: unknown): MonitoredMessage | undefined {
     case "toolResult": {
       return parseToolResultMessage(value);
     }
-    default: {
-      return;
-    }
   }
 }
 

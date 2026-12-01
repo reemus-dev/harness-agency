@@ -50,7 +50,7 @@ export async function allocateModelTarget(
     rootDir: stateDir,
   });
 
-  return await limiter.run({signal}, async () => {
+  return limiter.run({signal}, async () => {
     const state = await readState(statePath);
     const cursor = getCursor(state, variant);
     const index = cursor % models.length;

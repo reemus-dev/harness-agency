@@ -110,7 +110,8 @@ export function parsePiArgs(piArgs: readonly string[]): Args {
   const reserved = RESERVED_PI_OPTIONS.filter(
     (option) => parsed[option] !== undefined,
   ).map(
-    (option) => `--${option.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
+    (option) =>
+      `--${option.replaceAll(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)}`,
   );
   if (reserved.length > 0) {
     problems.push(`Agency controls ${reserved.join(", ")} for subagents`);
@@ -140,8 +141,8 @@ const AGENCY_ENV_PREFIX = "AGENCY_";
 
 const SUBAGENT_TEMP_DIR = "subagents";
 const CONTINUATION_ID_RANDOM_BYTES = 8;
-export const CONTINUATION_ID_PATTERN = /^[0-9a-f]{16}$/;
-const PROMPT_FILE_PATTERN = /^prompt-(\d+)\.md$/;
+export const CONTINUATION_ID_PATTERN = /^[0-9a-f]{16}$/u;
+const PROMPT_FILE_PATTERN = /^prompt-(\d+)\.md$/u;
 const STATE_FILENAME = "state.json";
 const DIR_MODE = 0o700;
 const DATA_FILE_MODE = 0o600;
@@ -366,7 +367,7 @@ export function slugifyCwd(cwd: string): string {
 
 /** Pi's exact session-file timestamp stem: ISO with `:`/`.` → `-`. */
 export function sessionStem(iso: string): string {
-  return iso.replace(/[:.]/g, "-");
+  return iso.replaceAll(/[:.]/gu, "-");
 }
 
 /**
@@ -382,7 +383,7 @@ async function ensureSubagentTempDir(): Promise<string> {
 }
 
 function assertPathSegment(name: string, value: string): void {
-  if (value === "" || value === "." || value === ".." || /[/\\]/.test(value)) {
+  if (value === "" || value === "." || value === ".." || /[/\\]/u.test(value)) {
     throw new TypeError(
       `${name} must be a single path segment, got "${value}"`,
     );
