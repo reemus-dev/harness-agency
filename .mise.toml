@@ -15,8 +15,8 @@ run = "npm ci"
 # ── Checks ──────────────────────────────────────────────────────────────────
 
 [tasks.check]
-description = "Typecheck, lint, check formatting and test without modifying files"
-depends = ["typecheck", "lint", "format:check", "test"]
+description = "Typecheck, lint, check formatting, test and check the built packages"
+depends = ["typecheck", "lint", "format:check", "test", "check:packed"]
 
 [tasks.typecheck]
 description = "Typecheck the TypeScript"
@@ -43,6 +43,11 @@ run = "oxfmt --check"
 [tasks.build]
 description = "Build the Pi extension, the CLI and the Claude mod's render script"
 run = "npm run build --workspaces --if-present"
+
+[tasks."check:packed"]
+description = "Check what each package would publish, and that its built files run"
+depends = ["build"]
+run = "node scripts/check-packed.ts"
 
 # ── Tests ───────────────────────────────────────────────────────────────────
 
