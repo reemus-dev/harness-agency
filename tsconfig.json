@@ -2,9 +2,9 @@
   "include": ["**/*.ts"],
   "exclude": [
     "node_modules",
-    "packages/claude/hooks",
-    "packages/claude/tests",
-    "packages/claude/.claude-plugin"
+    "harness/claude/hooks",
+    "harness/claude/tests",
+    "harness/claude/.claude-plugin"
   ],
   "compilerOptions": {
     "types": ["node"],

@@ -6,8 +6,8 @@ import {readFileSync} from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const PI_DIR = path.join(ROOT, "packages/pi");
-const CLAUDE_DIR = path.join(ROOT, "packages/claude");
+const PI_DIR = path.join(ROOT, "harness/pi");
+const CLAUDE_DIR = path.join(ROOT, "harness/claude");
 const FIXTURE_MARKER = "AGENCY-FIXTURE-7Q2";
 const EXECUTABLE = 0o111;
 

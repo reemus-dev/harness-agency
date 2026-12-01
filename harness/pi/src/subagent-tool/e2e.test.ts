@@ -1,4 +1,4 @@
-// Opt-in: AGENCY_E2E=1 vitest run packages/pi/src/subagent-tool/e2e.test.ts
+// Opt-in: AGENCY_E2E=1 vitest run harness/pi/src/subagent-tool/e2e.test.ts
 import {
   mkdir,
   mkdtemp,

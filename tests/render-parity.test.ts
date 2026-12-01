@@ -1,14 +1,13 @@
 import path from "node:path";
 import {expect, test} from "vitest";
-import type {Api, Model} from "@earendil-works/pi-ai";
 import {
   createPromptRenderer,
   loadAgencyConfig,
 } from "@reemus/harness-agency-core";
-import {renderClaudePrompt} from "../packages/claude/src/prompt.js";
-import {buildTemplateVars} from "../packages/pi/src/prompt/template-vars.js";
+import {renderClaudePrompt} from "../harness/claude/src/prompt.js";
+import {buildTemplateVars} from "../harness/pi/src/prompt/template-vars.js";
 
-const FIXTURE = path.resolve(import.meta.dirname, "../packages/claude/fixture");
+const FIXTURE = path.resolve(import.meta.dirname, "../harness/claude/fixture");
 const MODEL_ID = "parity-model";
 
 // One agent definition must render the same text in every harness, as long as
@@ -51,7 +50,11 @@ async function renderWithPiVariables() {
   });
 }
 
-function model(id: string): Model<Api> {
+type PiModel = NonNullable<
+  Parameters<typeof buildTemplateVars>[0]["selectedModel"]
+>;
+
+function model(id: string): PiModel {
   return {
     id,
     provider: "test",

@@ -13,10 +13,10 @@ loads those definitions and renders the prompt for the harness you run.
 ```text
    agent files and settings.yaml
                 │
-         packages/core
+              core
    loads config, renders prompts
         ┌───────┴────────┐
-  packages/pi      packages/claude
+   harness/pi      harness/claude
   Pi extension     Claude Code mod
   pi-agency CLI
 ```
@@ -28,8 +28,8 @@ loads those definitions and renders the prompt for the harness you run.
 | `@reemus/harness-agency-core` | Private. The config loader and prompt renderer, built into both packages above                                              |
 
 The Pi extension's full reference is in
-[`packages/pi/README.md`](packages/pi/README.md): configuration layout,
-settings, templates, commands, subagents, and the CLI.
+[`harness/pi/README.md`](harness/pi/README.md): configuration layout, settings,
+templates, commands, subagents, and the CLI.
 
 ## Requirements
 

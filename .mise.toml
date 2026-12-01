@@ -22,12 +22,12 @@ depends = ["typecheck", "lint", "format:check", "test", "check:packed"]
 description = "Typecheck the TypeScript"
 # The mod's hooks run without Node, so they have their own config. It reads the
 # API types that `mise run claude:types` writes.
-run = ["tsc", "tsc -p packages/claude"]
+run = ["tsc", "tsc -p harness/claude"]
 
 [tasks."claude:types"]
-description = "Have Claude Code write its mod API types into packages/claude"
+description = "Have Claude Code write its mod API types into harness/claude"
 # Loading the mod writes the types. /cost answers without a model call.
-run = "claude -p /cost --plugin-dir packages/claude >/dev/null"
+run = "claude -p /cost --plugin-dir harness/claude >/dev/null"
 env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
 
 [tasks.lint]
@@ -54,7 +54,7 @@ run = "node scripts/check-packed.ts"
 [tasks.test]
 description = "Run the tests"
 # The mod's hook tests run in Claude Code's mod runtime, not in Node.
-run = ["vitest run", "claude plugin test packages/claude"]
+run = ["vitest run", "claude plugin test harness/claude"]
 
 # ── Fixes ───────────────────────────────────────────────────────────────────
 

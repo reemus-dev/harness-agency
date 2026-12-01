@@ -3,15 +3,15 @@
 Agency gives coding agents swappable agent definitions and subagents. This npm
 workspace holds three packages:
 
-| Package                       | Folder            | Holds                                                        |
-| ----------------------------- | ----------------- | ------------------------------------------------------------ |
-| `@reemus/pi-agency`           | `packages/pi`     | the Pi extension in `src/` and the `pi-agency` CLI in `cli/` |
-| `@reemus/claude-agency`       | `packages/claude` | the Claude Code mod                                          |
-| `@reemus/harness-agency-core` | `packages/core`   | everything that needs no harness. Private, never published   |
+| Package                       | Folder           | Holds                                                        |
+| ----------------------------- | ---------------- | ------------------------------------------------------------ |
+| `@reemus/pi-agency`           | `harness/pi`     | the Pi extension in `src/` and the `pi-agency` CLI in `cli/` |
+| `@reemus/claude-agency`       | `harness/claude` | the Claude Code mod                                          |
+| `@reemus/harness-agency-core` | `core`           | everything that needs no harness. Private, never published   |
 
 ## Where code goes
 
-`packages/core` imports no harness package, and a lint rule enforces that:
+`core` imports no harness package, and a lint rule enforces that:
 
 - `config/` loads settings and agent definitions
 - `prompt/` renders an agent's prompt from variables the harness supplies
@@ -21,8 +21,8 @@ Harness packages import the first two from `@reemus/harness-agency-core` and a
 helper from `@reemus/harness-agency-core/utils/<module>`. A helper stays in a
 harness package only when it needs that harness's types or packages.
 
-Each harness builds its own template variables: `packages/pi/src/prompt/` for
-Pi, `packages/claude/src/render.ts` for Claude Code.
+Each harness builds its own template variables: `harness/pi/src/prompt/` for Pi,
+`harness/claude/src/prompt.ts` for Claude Code.
 
 ## Design constraints
 
@@ -37,19 +37,19 @@ Each part's runtime decides what its code may use:
 - The mod API is early access and may change between Claude Code releases
   without notice.
 - The mod loads Agency only from the folder its `root` option names. In this
-  repo that is `packages/claude/fixture`.
+  repo that is `harness/claude/fixture`.
 
 ## Builds
 
 Both published packages ship built JavaScript. `mise run build` writes each
 package's `dist/` with the core and every dependency inlined:
 
-| Package           | Output                               | May import                    |
-| ----------------- | ------------------------------------ | ----------------------------- |
-| `packages/pi`     | `dist/extension.mjs`, `dist/cli.mjs` | Pi's packages, Node built-ins |
-| `packages/claude` | `dist/render.mjs`                    | Node built-ins                |
+| Package          | Output                               | May import                    |
+| ---------------- | ------------------------------------ | ----------------------------- |
+| `harness/pi`     | `dist/extension.mjs`, `dist/cli.mjs` | Pi's packages, Node built-ins |
+| `harness/claude` | `dist/render.mjs`                    | Node built-ins                |
 
-- `packages/pi/package.json` points Pi and the `pi-agency` bin at `dist/`, so
+- `harness/pi/package.json` points Pi and the `pi-agency` bin at `dist/`, so
   build before you run Pi or the CLI against a change. Tests run the source.
 - Neither output ships Pi's packages. They are optional peers, so npm installs
   no copy beside Agency. A copy there would bind the extension to it in place of
@@ -57,7 +57,7 @@ package's `dist/` with the core and every dependency inlined:
 - Pi supplies its own packages to the extension. The CLI's entry, `cli/bin.ts`,
   finds the Pi that `pi` on `PATH` runs and resolves them from there.
 - The built CLI and the mod's script support Node 24 and newer.
-- `packages/pi/src/package-dir.ts` is the one place that names the package
+- `harness/pi/src/package-dir.ts` is the one place that names the package
   folder. It relies on source and build output both sitting one level below that
   folder.
 
@@ -85,7 +85,7 @@ Tests sit beside their source, with two exceptions:
 
 - `tests/` holds tests that span packages, such as the check that Pi and Claude
   Code render one agent to the same prompt.
-- `packages/claude/tests/` holds the mod's hook tests. They run under
+- `harness/claude/tests/` holds the mod's hook tests. They run under
   `claude plugin test`, in the mod runtime, and stand in for the engine and the
   render script.
 
@@ -96,11 +96,11 @@ The end-to-end suites start real Pi sessions in Rex or Herdr tabs and call a
 model. They run only when asked:
 
 ```sh
-mise run build && AGENCY_E2E=1 vitest run packages/pi/cli/e2e.test.ts packages/pi/src/subagent-tool/e2e.test.ts
+mise run build && AGENCY_E2E=1 vitest run harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts
 ```
 
 Try the mod without installing it. The settings pass its `root` option:
 
 ```sh
-claude --plugin-dir packages/claude --settings '{"pluginConfigs":{"agency":{"options":{"root":"'"$PWD"'/packages/claude/fixture"}}}}'
+claude --plugin-dir harness/claude --settings '{"pluginConfigs":{"agency":{"options":{"root":"'"$PWD"'/harness/claude/fixture"}}}}'
 ```

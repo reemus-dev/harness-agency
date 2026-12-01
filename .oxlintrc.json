@@ -96,12 +96,12 @@
     },
     {
       // Pi loads an extension from its module's default export.
-      "files": ["packages/pi/src/index.ts"],
+      "files": ["harness/pi/src/index.ts"],
       "rules": {"import/no-default-export": "off"}
     },
     {
       // The core serves every harness, so it depends on none of them.
-      "files": ["packages/core/**"],
+      "files": ["core/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -142,68 +142,68 @@
     // Structure.
     {
       "files": [
-        "packages/core/src/prompt/sources.ts",
-        "packages/pi/src/subagent-tool/extension-selection.ts",
-        "packages/pi/src/subagent-tool/renderer.ts",
-        "packages/pi/src/subagent-tool/tool.ts"
+        "core/src/prompt/sources.ts",
+        "harness/pi/src/subagent-tool/extension-selection.ts",
+        "harness/pi/src/subagent-tool/renderer.ts",
+        "harness/pi/src/subagent-tool/tool.ts"
       ],
       "rules": {"complexity": "off"}
     },
     {
-      "files": ["packages/pi/src/session/resolution.ts"],
+      "files": ["harness/pi/src/session/resolution.ts"],
       "rules": {"max-depth": "off"}
     },
     // Type safety.
     {
-      "files": ["packages/pi/cli/cli.ts"],
+      "files": ["harness/pi/cli/cli.ts"],
       "rules": {"typescript/no-explicit-any": "off"}
     },
     {
       "files": [
-        "packages/pi/cli/output.ts",
-        "packages/pi/src/session/inspection/request-capture.ts"
+        "harness/pi/cli/output.ts",
+        "harness/pi/src/session/inspection/request-capture.ts"
       ],
       "rules": {"typescript/no-unsafe-argument": "off"}
     },
     {
       "files": [
-        "packages/core/src/config/load.ts",
-        "packages/core/src/prompt/sources.ts",
-        "packages/pi/src/launchers/herdr/client.ts",
-        "packages/pi/src/session/inspection/request-capture.ts"
+        "core/src/config/load.ts",
+        "core/src/prompt/sources.ts",
+        "harness/pi/src/launchers/herdr/client.ts",
+        "harness/pi/src/session/inspection/request-capture.ts"
       ],
       "rules": {"typescript/no-unsafe-assignment": "off"}
     },
     {
-      "files": ["packages/core/src/prompt/sources.ts"],
+      "files": ["core/src/prompt/sources.ts"],
       "rules": {"typescript/no-unsafe-return": "off"}
     },
     {
       "files": [
-        "packages/pi/cli/cli.ts",
-        "packages/pi/src/pi-internals.ts",
-        "packages/pi/src/subagent-tool/extension-selection.ts",
-        "packages/core/src/utils/concurrency.ts",
-        "packages/core/src/utils/errors.ts",
-        "packages/core/src/utils/filesystem.ts",
-        "packages/core/src/utils/text.ts"
+        "harness/pi/cli/cli.ts",
+        "harness/pi/src/pi-internals.ts",
+        "harness/pi/src/subagent-tool/extension-selection.ts",
+        "core/src/utils/concurrency.ts",
+        "core/src/utils/errors.ts",
+        "core/src/utils/filesystem.ts",
+        "core/src/utils/text.ts"
       ],
       "rules": {"typescript/no-unsafe-type-assertion": "off"}
     },
     {
       "files": [
-        "packages/core/src/prompt/renderer.ts",
-        "packages/pi/src/index.ts",
-        "packages/pi/src/session/cmds/resources.ts",
-        "packages/pi/src/session/cmds/system-prompt.ts",
-        "packages/pi/src/subagent-tool/extension-selection.ts"
+        "core/src/prompt/renderer.ts",
+        "harness/pi/src/index.ts",
+        "harness/pi/src/session/cmds/resources.ts",
+        "harness/pi/src/session/cmds/system-prompt.ts",
+        "harness/pi/src/subagent-tool/extension-selection.ts"
       ],
       "rules": {"typescript/require-await": "off"}
     },
     {
       "files": [
-        "packages/core/src/prompt/section.ts",
-        "packages/pi/src/launchers/herdr/client.ts"
+        "core/src/prompt/section.ts",
+        "harness/pi/src/launchers/herdr/client.ts"
       ],
       "rules": {"typescript/strict-void-return": "off"}
     }

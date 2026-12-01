@@ -39,7 +39,7 @@ mise run build
 Start Claude Code with the mod loaded for one session, pointed at the fixture:
 
 ```sh
-claude --plugin-dir packages/claude --settings '{"pluginConfigs":{"agency":{"options":{"root":"'"$PWD"'/packages/claude/fixture"}}}}'
+claude --plugin-dir harness/claude --settings '{"pluginConfigs":{"agency":{"options":{"root":"'"$PWD"'/harness/claude/fixture"}}}}'
 ```
 
 Ask for the Agency fixture marker. The fixture agent tells Claude to answer

@@ -1,4 +1,4 @@
-// Opt-in, against the built CLI: mise run build && AGENCY_E2E=1 vitest run packages/pi/cli/e2e.test.ts
+// Opt-in, against the built CLI: mise run build && AGENCY_E2E=1 vitest run harness/pi/cli/e2e.test.ts
 import {execFile} from "node:child_process";
 import {
   mkdir,

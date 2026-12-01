@@ -3,7 +3,8 @@
   "private": true,
   "license": "MIT",
   "workspaces": [
-    "packages/*"
+    "core",
+    "harness/*"
   ],
   "type": "module",
   "devDependencies": {
