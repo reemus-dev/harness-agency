@@ -17,6 +17,9 @@ export const register: Register = (on, options) => {
   if (!root) return;
 
   on("prompt.compose", async ($, e, next) => {
+    // The agent's prompt is for the main agent, not for a teammate it spawns.
+    if (e.traits.includes("teammate")) return next(e);
+
     const composed = await next(e);
 
     let rendered: RenderedPrompt;

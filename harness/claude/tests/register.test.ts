@@ -99,10 +99,34 @@ test(
   },
 );
 
+test(
+  "a teammate's prompt is left as composed, without a render",
+  {options: OPTIONS},
+  async ($, on) => {
+    let runs = 0;
+    on("prompt.compose", () => ({sections: ENGINE_SECTIONS}));
+    on("process.run", () => {
+      runs += 1;
+      return exited(0, {});
+    });
+
+    const composed = await $.prompt.compose({...COMPOSE, traits: ["teammate"]});
+
+    expect(composed.sections).toEqual(ENGINE_SECTIONS);
+    expect(runs).toBe(0);
+  },
+);
+
 test("without a root the mod runs nothing and changes nothing", async ($, on) => {
+  let runs = 0;
   on("prompt.compose", () => ({sections: ENGINE_SECTIONS}));
+  on("process.run", () => {
+    runs += 1;
+    return exited(0, {});
+  });
 
   const composed = await $.prompt.compose(COMPOSE);
 
   expect(composed.sections).toEqual(ENGINE_SECTIONS);
+  expect(runs).toBe(0);
 });
