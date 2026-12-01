@@ -1,6 +1,7 @@
 {
   "name": "@reemus/harness-agency",
   "private": true,
+  "license": "MIT",
   "workspaces": [
     "packages/*"
   ],

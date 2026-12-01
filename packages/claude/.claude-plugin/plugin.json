@@ -2,6 +2,7 @@
   "name": "agency",
   "version": "0.0.0",
   "description": "Adds the active Agency agent's prompt to Claude Code's system prompt",
+  "license": "MIT",
   "userConfig": {
     "root": {
       "type": "string",

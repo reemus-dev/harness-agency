@@ -51,8 +51,12 @@ package's `dist/` with the core and every dependency inlined:
 
 - `packages/pi/package.json` points Pi and the `pi-agency` bin at `dist/`, so
   build before you run Pi or the CLI against a change. Tests run the source.
-- Pi supplies its own packages to the extension. The CLI reads them from the
-  peer copies npm installs beside it.
+- Neither output ships Pi's packages. They are optional peers, so npm installs
+  no copy beside Agency. A copy there would bind the extension to it in place of
+  the running Pi.
+- Pi supplies its own packages to the extension. The CLI's entry, `cli/bin.ts`,
+  finds the Pi that `pi` on `PATH` runs and resolves them from there.
+- The built CLI and the mod's script support Node 24 and newer.
 - `packages/pi/src/package-dir.ts` is the one place that names the package
   folder. It relies on source and build output both sitting one level below that
   folder.

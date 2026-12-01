@@ -25,8 +25,8 @@ system prompt as Claude Code composed it.
 
 ## Requirements
 
-Node.js must be available on `PATH`. The mod runs its renderer as a Node script,
-because a mod itself cannot read files or load packages.
+Node.js 24 or newer must be available on `PATH`. The mod runs its renderer as a
+Node script, because a mod itself cannot read files or load packages.
 
 ## Try it
 
@@ -50,3 +50,7 @@ Ask for the Agency fixture marker. The fixture agent tells Claude to answer
 | Option | Meaning                                                                                               |
 | ------ | ----------------------------------------------------------------------------------------------------- |
 | `root` | Absolute path to the folder Agency loads from. It has no default, and the mod does nothing without it |
+
+## License
+
+[MIT](LICENSE)

@@ -66,7 +66,7 @@ function checkPi() {
 
   const unexpected = files.filter(
     (file) =>
-      !["package.json", "README.md"].includes(file.path) &&
+      !["package.json", "README.md", "LICENSE"].includes(file.path) &&
       !/^dist\/[^/]+\.mjs$/u.test(file.path),
   );
   if (unexpected.length > 0) {
@@ -99,6 +99,7 @@ function checkClaude() {
   const files = packedFiles(CLAUDE_DIR);
   const expected = [
     ".claude-plugin/plugin.json",
+    "LICENSE",
     "README.md",
     "dist/render.mjs",
     "hooks/hooks.json",

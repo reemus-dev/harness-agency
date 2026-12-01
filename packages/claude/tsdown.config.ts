@@ -6,6 +6,7 @@ export default defineConfig({
   entry: "src/render.ts",
   format: "esm",
   platform: "node",
+  target: "node24",
   outDir: "dist",
   dts: false,
   deps: {alwaysBundle: [/.*/u], onlyBundle: false, onlyImport: []},

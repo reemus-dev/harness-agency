@@ -34,8 +34,9 @@ settings, templates, commands, subagents, and the CLI.
 ## Requirements
 
 - [mise](https://mise.jdx.dev) to install the pinned Node and npm
-- [Pi](https://pi.dev) for the extension and the CLI
-- Claude Code for the mod, with Node.js available on `PATH`
+- [Pi](https://pi.dev) for the extension and the CLI. The CLI uses the Pi that
+  `pi` on `PATH` runs, and needs Node.js 24 or newer
+- Claude Code for the mod, with Node.js 24 or newer on `PATH`
 
 ## Development
 
@@ -60,3 +61,7 @@ mise run check
 ```
 
 [`AGENTS.md`](AGENTS.md) describes where code goes and what each runtime allows.
+
+## License
+
+[MIT](LICENSE)

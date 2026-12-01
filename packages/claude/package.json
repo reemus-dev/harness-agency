@@ -2,6 +2,7 @@
   "name": "@reemus/claude-agency",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "files": [
     ".claude-plugin/plugin.json",
     "hooks/hooks.json",
@@ -15,5 +16,8 @@
   "devDependencies": {
     "@reemus/harness-agency-core": "*",
     "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
