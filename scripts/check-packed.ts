@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import {tmpdir} from "node:os";
 import path from "node:path";
@@ -114,24 +115,52 @@ function checkPi(temp: string) {
     expectPacked(files, extension);
   }
 
-  // The unpacked CLI has no Pi beside it, so it runs only if it finds the Pi
-  // that `pi` on PATH leads to.
+  // Unpacked outside the checkout, the CLI has no Pi beside it. With none on
+  // PATH either, it still runs every command that needs no Pi.
+  const cliPath = path.join(dir, bin);
+  const help = spawnSync(process.execPath, [cliPath, "--help"], {
+    encoding: "utf8",
+    env: {...process.env, PATH: ""},
+  });
+  if (help.status !== 0) {
+    fail(`pi: the packed CLI did not run without Pi: ${help.stderr}`);
+  }
+
+  // A launch with extra Pi flags asks the pi on PATH, which loads the packed
+  // helper. Pi's parser rejects a flag that Agency controls, so nothing starts.
+  const home = path.join(temp, "home");
+  const agencyDir = path.join(home, ".agents", "agency");
+  mkdirSync(path.join(agencyDir, "agents"), {recursive: true});
+  writeFileSync(
+    path.join(agencyDir, "settings.yaml"),
+    "agents:\n  probe:\n    mode: subagent\n    models: [{model: default, thinking: default}]\n",
+  );
+  writeFileSync(path.join(agencyDir, "agents", "probe.md"), "Probe\n");
   const piBin = path.join(temp, "bin");
   mkdirSync(piBin);
   symlinkSync(WORKSPACE_PI, path.join(piBin, "pi"));
-  const runCli = (PATH: string) =>
-    spawnSync(process.execPath, [path.join(dir, bin), "--help"], {
-      encoding: "utf8",
-      env: {...process.env, PATH, PI_PACKAGE_DIR: ""},
-    });
 
-  const found = runCli(piBin);
-  if (found.status !== 0) {
-    fail(`pi: the packed CLI did not run with pi on PATH: ${found.stderr}`);
-  }
-  const missing = runCli("");
-  if (missing.status === 0 || !missing.stderr.includes("could not find Pi")) {
-    fail("pi: the packed CLI did not report that Pi is missing");
+  const launch = spawnSync(
+    process.execPath,
+    [cliPath, "start", "probe", "prompt", "--", "--session", "other.jsonl"],
+    {
+      cwd: home,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: home,
+        // Pi's own command needs node for its shebang.
+        PATH: [piBin, path.dirname(process.execPath)].join(path.delimiter),
+      },
+    },
+  );
+  if (
+    launch.status !== 1 ||
+    !launch.stderr.includes("Agency controls --session")
+  ) {
+    fail(
+      `pi: the packed CLI did not get Pi's answer on extra flags: ${launch.stderr}`,
+    );
   }
 }
 

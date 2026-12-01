@@ -8,9 +8,9 @@ import {agencyLocksDirectory} from "../../src/constants.js";
 import {selectLauncher} from "../../src/launchers/registry.js";
 import {PACKAGE_DIR} from "../../src/package-dir.js";
 import {allocateModelTarget} from "../../src/subagent-tool/model-pool.js";
-import {parsePiArgs} from "../../src/subagent-tool/spawn.js";
 import {Subagent} from "../../src/subagent-tool/subagent.js";
 import {readPrompt, report, splitPiArgs, writeJsonLine} from "../output.js";
+import {piPreflight, type Preflight} from "../pi-preflight.js";
 import {CLI_GROUP, findRun, type RunRecord, writeRunRecord} from "../runs.js";
 import {loadSubagent} from "./agents.js";
 
@@ -62,7 +62,7 @@ export const startCommand = defineCommand({
       const models = selectModelPool(agent, args.variant);
       // Validate before the pool advances its round-robin cursor.
       const {piArgs} = splitPiArgs(process.argv.slice(2));
-      const flags = parsePiArgs(piArgs);
+      const preflight = await preflightFor(cwd, agent, piArgs);
       const prompt = await readPrompt(args.prompt);
 
       const modelTarget = await allocateModelTarget({
@@ -80,8 +80,9 @@ export const startCommand = defineCommand({
         variant: args.variant,
         modelTarget,
         piArgs,
-        model: flags.model ?? modelTarget.model,
-        thinking: flags.thinking ?? modelTarget.thinking,
+        preflight,
+        model: preflight.model ?? modelTarget.model,
+        thinking: preflight.thinking ?? modelTarget.thinking,
       });
       printReceipt(record, args.json);
     }),
@@ -104,8 +105,9 @@ export const continueCommand = defineCommand({
   run: ({args}) =>
     report(async () => {
       const {record: found} = await findRun(args.id);
+      const agent = await loadSubagent(found.cwd, found.agentId);
       const {piArgs} = splitPiArgs(process.argv.slice(2));
-      const flags = parsePiArgs(piArgs);
+      const preflight = await preflightFor(found.cwd, agent, piArgs);
       const prompt = await readPrompt(args.prompt);
 
       // Two continues of one ID would both pass the collected check and
@@ -129,14 +131,15 @@ export const continueCommand = defineCommand({
         // only applies to new runs.
         return launch({
           cwd: record.cwd,
-          agent: await loadSubagent(record.cwd, record.agentId),
+          agent,
           prompt,
           name: record.name,
           continuationId: record.id,
           variant: record.variant,
           piArgs,
-          model: flags.model ?? record.model,
-          thinking: flags.thinking ?? record.thinking,
+          preflight,
+          model: preflight.model ?? record.model,
+          thinking: preflight.thinking ?? record.thinking,
         });
       });
       printReceipt(next, args.json);
@@ -162,6 +165,16 @@ function selectModelPool(
   );
 }
 
+function preflightFor(cwd: string, agent: Agent, piArgs: readonly string[]) {
+  return piPreflight({
+    cwd,
+    agencyExtensionPath: PACKAGE_DIR,
+    selection: agent.settings.extensions,
+    flags: agent.settings.flags,
+    piArgs: [...piArgs],
+  });
+}
+
 type LaunchParams = {
   cwd: string;
   agent: Agent;
@@ -171,6 +184,7 @@ type LaunchParams = {
   variant?: string;
   modelTarget?: AgentModelTarget;
   piArgs: readonly string[];
+  preflight: Preflight;
   model?: string;
   thinking?: string;
 };
@@ -195,7 +209,7 @@ async function launch(params: LaunchParams): Promise<RunRecord> {
       continuationId: params.continuationId,
       variant: params.variant,
       modelTarget: params.modelTarget,
-      agencyExtensionPath: PACKAGE_DIR,
+      extensions: params.preflight.extensions,
       homedir: os.homedir(),
       group: CLI_GROUP,
       callerEnv: process.env,

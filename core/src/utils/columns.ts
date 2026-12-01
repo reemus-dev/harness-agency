@@ -1,4 +1,4 @@
-import {visibleWidth} from "@earendil-works/pi-tui";
+import stringWidth from "string-width";
 
 export type ColumnAlignment = "left" | "right";
 
@@ -31,7 +31,7 @@ export function formatColumnLine(
   const gap = opts.gap ?? DEFAULT_GAP;
   const line = cells
     .map((cell, index) =>
-      padCell(cell, widths[index] ?? visibleWidth(cell), {
+      padCell(cell, widths[index] ?? stringWidth(cell), {
         align: opts.columns?.[index]?.align,
       }),
     )
@@ -53,7 +53,7 @@ function resolveColumnWidths(
     const configuredWidth = columns[index]?.width;
     if (configuredWidth !== undefined) return configuredWidth;
 
-    return Math.max(0, ...rows.map((row) => visibleWidth(row[index] ?? "")));
+    return Math.max(0, ...rows.map((row) => stringWidth(row[index] ?? "")));
   });
 }
 
@@ -62,7 +62,7 @@ function padCell(
   width: number,
   opts: {align?: ColumnAlignment},
 ): string {
-  const padding = Math.max(0, width - visibleWidth(value));
+  const padding = Math.max(0, width - stringWidth(value));
   const spaces = " ".repeat(padding);
 
   return opts.align === "right" ? `${spaces}${value}` : `${value}${spaces}`;

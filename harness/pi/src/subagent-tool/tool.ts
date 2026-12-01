@@ -5,6 +5,7 @@ import type {AgentModelTarget} from "@reemus/harness-agency-core";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
 import {selectLauncher} from "../launchers/registry.js";
 import type {AgentRuntime} from "../session/runtime.js";
+import {resolveExtensionSelection} from "./extension-selection.js";
 import {
   allocateModelTarget,
   type AllocateModelTargetParams,
@@ -256,6 +257,14 @@ export function createSubagentTool(options: SubagentToolOptions): {
       const group = `${sessionStem(sessionTimestamp)}_${sessionId}`;
 
       try {
+        // Before the pool advances its round-robin cursor.
+        const extensions = await resolveExtensionSelection({
+          cwd: ctx.cwd,
+          agencyExtensionPath: options.agencyExtensionPath,
+          selection: agent.settings.extensions,
+          flags: agent.settings.flags,
+        });
+
         modelTarget = continuationId
           ? undefined
           : await allocateTarget({
@@ -271,7 +280,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
           agent: agent,
           prompt: params.prompt,
           name: params.name ?? agent.id,
-          agencyExtensionPath: options.agencyExtensionPath,
+          extensions,
           homedir,
           continuationId,
           modelTarget,

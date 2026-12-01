@@ -34,8 +34,8 @@ templates, commands, subagents, and the CLI.
 ## Requirements
 
 - [mise](https://mise.jdx.dev) to install the pinned Node and npm
-- [Pi](https://pi.dev) for the extension and the CLI. The CLI uses the Pi that
-  `pi` on `PATH` runs, and needs Node.js 24 or newer
+- [Pi](https://pi.dev) for the extension and the CLI. The CLI runs the `pi` on
+  `PATH`, and needs Node.js 24 or newer
 - Claude Code for the mod, with Node.js 24 or newer on `PATH`
 
 ## Development

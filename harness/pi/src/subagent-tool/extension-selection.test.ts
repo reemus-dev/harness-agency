@@ -224,6 +224,71 @@ test("passes Pi extension source selectors through unchanged", async () => {
   });
 });
 
+test("disables discovery and loads Agency first for an empty explicit selection", async () => {
+  await expect(
+    resolveExtensionSelection({
+      cwd: "/tmp/project",
+      agencyExtensionPath: "/tmp/agency.ts",
+      selection: {base: "none"},
+      flags: [],
+    }),
+  ).resolves.toEqual({argv: ["--no-extensions", "-e", "/tmp/agency.ts"]});
+});
+
+test("omits duplicate includes and a second Agency path", async () => {
+  await expect(
+    resolveExtensionSelection({
+      cwd: "/tmp/project",
+      agencyExtensionPath: "/tmp/agency.ts",
+      selection: {
+        base: "none",
+        include: [
+          "./tools.ts",
+          "/tmp/permissions.ts",
+          "/tmp/agency.ts",
+          "./tools.ts",
+        ],
+      },
+      flags: [],
+    }),
+  ).resolves.toEqual({
+    argv: [
+      "--no-extensions",
+      "-e",
+      "/tmp/agency.ts",
+      "-e",
+      "./tools.ts",
+      "-e",
+      "/tmp/permissions.ts",
+    ],
+  });
+});
+
+test("adds nothing for default discovery", async () => {
+  await expect(
+    resolveExtensionSelection({
+      cwd: "/tmp/project",
+      agencyExtensionPath: "/tmp/agency.ts",
+      selection: {base: "default"},
+      flags: [],
+    }),
+  ).resolves.toEqual({argv: []});
+});
+
+test.each(["-e", "--extension", "--no-extensions", "-ne"])(
+  "rejects conflicting extension flag %s",
+  async (flag) => {
+    await expect(
+      resolveExtensionSelection({
+        cwd: "/tmp/project",
+        agencyExtensionPath: "/tmp/agency.ts",
+        selection: {base: "none"},
+        flags: [flag],
+      }),
+    ).rejects.toThrow("Configure child extensions through extensions");
+  },
+);
+
 test("excludes every resource from a versioned npm package without executing it", async () => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "ag-npm-")));
   roots.push(root);

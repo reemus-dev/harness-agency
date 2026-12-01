@@ -1,15 +1,15 @@
 import {writeFile} from "node:fs/promises";
 import path from "node:path";
-import {
-  type AgentToolResult,
-  DEFAULT_MAX_BYTES,
-  DEFAULT_MAX_LINES,
-} from "@earendil-works/pi-coding-agent";
+import type {AgentToolResult} from "@earendil-works/pi-coding-agent";
 import type {AgentModelTarget} from "@reemus/harness-agency-core";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
 import type {ControlStatus} from "../session-control/protocol.js";
-import type {Subagent, SubagentResult} from "./subagent.js";
+import {
+  isResponseTooLarge,
+  type Subagent,
+  type SubagentResult,
+} from "./subagent.js";
 
 export type SubagentToolCall = {
   name: string;
@@ -243,9 +243,6 @@ export async function createCompletedSubagentResult(
     result.resultText?.trim() ||
     `Subagent ${subagent.agent.id} completed without a response`;
 
-  const responseLines = response.split("\n").length;
-  const responseBytes = Buffer.byteLength(response, "utf8");
-
   const details: Extract<SubagentToolDetails, {status: "completed"}> = {
     status: "completed",
     agentId: subagent.agent.id,
@@ -258,7 +255,7 @@ export async function createCompletedSubagentResult(
   };
 
   // Too large to include in tool result, write to file
-  if (responseLines > DEFAULT_MAX_LINES || responseBytes > DEFAULT_MAX_BYTES) {
+  if (isResponseTooLarge(response)) {
     const responsePath = path.join(
       subagent.details.dir,
       `response-${subagent.details.invocation}.md`,

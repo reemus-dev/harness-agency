@@ -1,0 +1,61 @@
+import type {AgentSettings} from "@reemus/harness-agency-core";
+
+export type ExtensionSelectionParams = {
+  cwd: string;
+  agencyExtensionPath: string;
+  selection: AgentSettings["extensions"];
+  /** The agent's own Pi flags. */
+  flags: readonly string[];
+};
+
+/** The Pi arguments that give a child its extensions. */
+export type ExtensionArgs = {
+  argv: string[];
+  /** Pins the project trust decision that the selection was made under. */
+  trustFlag?: string;
+};
+
+/**
+ * Whether a selection removes extensions. Pi has no flag for that, so only Pi's
+ * own discovery can turn it into arguments.
+ */
+export function excludesExtensions(
+  selection: AgentSettings["extensions"],
+): boolean {
+  return (selection.exclude?.length ?? 0) > 0;
+}
+
+/** The arguments for a selection that removes nothing, which needs no Pi. */
+export function extensionArgsWithoutExclusions(
+  params: ExtensionSelectionParams,
+): ExtensionArgs {
+  const {agencyExtensionPath, selection, flags} = params;
+  const explicit =
+    selection.base === "none" || (selection.include?.length ?? 0) > 0;
+  if (!explicit) return {argv: []};
+
+  assertNoExtensionFlags(flags);
+
+  const extensionSources = new Set([agencyExtensionPath]);
+  for (const source of selection.include ?? []) extensionSources.add(source);
+  return {
+    argv: [
+      ...(selection.base === "none" ? ["--no-extensions"] : []),
+      ...extensionSources.values().flatMap((source) => ["-e", source]),
+    ],
+  };
+}
+
+export function assertNoExtensionFlags(flags: readonly string[]) {
+  if (
+    flags.some(
+      (flag) =>
+        ["-e", "--extension", "-ne", "--no-extensions"].includes(flag) ||
+        flag.startsWith("--extension="),
+    )
+  ) {
+    throw new TypeError(
+      "Configure child extensions through extensions, not extension CLI flags, when selecting resources.",
+    );
+  }
+}

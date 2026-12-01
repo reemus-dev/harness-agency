@@ -1,21 +1,41 @@
-import {defineConfig} from "tsdown";
+import {defineConfig, type UserConfig} from "tsdown";
 
 const PI_PACKAGES = [/^@earendil-works\//u, "typebox"];
 
-// Pi supplies its own packages to an extension, and the CLI resolves them from
-// the Pi on PATH. The build inlines everything else, the private core
-// included, so the output may import only those packages and Node built-ins.
-export default defineConfig({
-  entry: {extension: "src/index.ts", cli: "cli/bin.ts"},
+const SHARED: UserConfig = {
   format: "esm",
   platform: "node",
   target: "node24",
   outDir: "dist",
   dts: false,
-  deps: {
-    neverBundle: PI_PACKAGES,
-    alwaysBundle: [/.*/u],
-    onlyBundle: false,
-    onlyImport: PI_PACKAGES,
+};
+
+// Every build inlines its dependencies, the private core included.
+export default defineConfig([
+  {
+    // Pi runs these two and supplies its own packages, so they may import
+    // those packages and Node built-ins. `preflight` is the helper that the
+    // CLI has the `pi` on PATH run.
+    ...SHARED,
+    entry: {extension: "src/index.ts", preflight: "cli/pi-preflight-helper.ts"},
+    deps: {
+      neverBundle: PI_PACKAGES,
+      alwaysBundle: [/.*/u],
+      onlyBundle: false,
+      onlyImport: PI_PACKAGES,
+    },
   },
-});
+  {
+    // The CLI runs in plain Node with no Pi beside it, so it may import only
+    // Node built-ins. A Pi import anywhere in its module graph fails the build.
+    ...SHARED,
+    clean: false,
+    entry: {cli: "cli/cli.ts"},
+    deps: {
+      neverBundle: PI_PACKAGES,
+      alwaysBundle: [/.*/u],
+      onlyBundle: false,
+      onlyImport: [],
+    },
+  },
+]);

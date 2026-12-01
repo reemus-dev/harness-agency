@@ -1,8 +1,8 @@
 import path from "node:path";
 import {defineCommand} from "citty";
+import {formatColumnLines} from "@reemus/harness-agency-core/utils/columns";
 import type {ControlActivity} from "../../src/session-control/protocol.js";
 import {toSubagentResult} from "../../src/subagent-tool/subagent.js";
-import {formatColumnLines} from "../columns.js";
 import {clip, formatAge, report, tildify, writeJsonLine} from "../output.js";
 import {
   findRun,

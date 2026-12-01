@@ -328,7 +328,7 @@ function createParams(launcher: SubagentLauncher) {
     name: agent.id,
     prompt: "Review this",
     launcher,
-    agencyExtensionPath: "/tmp/agency.ts",
+    extensions: {argv: []},
     homedir: "/tmp/home",
     sessionId: "parent-session",
     group: "parent-group",

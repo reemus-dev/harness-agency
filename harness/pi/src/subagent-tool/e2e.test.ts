@@ -14,6 +14,7 @@ import {afterEach, describe, expect, test} from "vitest";
 import {stringify as stringifyYaml} from "yaml";
 import type {Agent} from "@reemus/harness-agency-core";
 import {selectLauncher} from "../launchers/registry.js";
+import {resolveExtensionSelection} from "./extension-selection.js";
 import {Subagent} from "./subagent.js";
 
 const RUN_E2E = process.env.AGENCY_E2E === "1";
@@ -55,7 +56,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         agent: smoke.agent,
         prompt: "This prompt must not reach a model.",
         cwd: smoke.cwd,
-        agencyExtensionPath: AGENCY_EXTENSION_PATH,
+        extensions: await extensionsFor(smoke),
         name: smoke.name,
         homedir: smoke.homedir,
         sessionId: smoke.sessionId,
@@ -86,7 +87,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         modelTarget: smoke.agent.settings.models[0],
         prompt: completionPrompt(),
         cwd: smoke.cwd,
-        agencyExtensionPath: AGENCY_EXTENSION_PATH,
+        extensions: await extensionsFor(smoke),
         name: smoke.name,
         homedir: smoke.homedir,
         sessionId: smoke.sessionId,
@@ -140,7 +141,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         modelTarget: smoke.agent.settings.models[0],
         prompt: `Remember this exact value for a follow-up turn: ${memory}\nReply with only: remembered`,
         cwd: smoke.cwd,
-        agencyExtensionPath: AGENCY_EXTENSION_PATH,
+        extensions: await extensionsFor(smoke),
         name: smoke.name,
         homedir: smoke.homedir,
         sessionId: smoke.sessionId,
@@ -162,7 +163,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
           "Reply with only the exact value I asked you to remember in the previous turn.",
         continuationId: first.details.continuationId,
         cwd: smoke.cwd,
-        agencyExtensionPath: AGENCY_EXTENSION_PATH,
+        extensions: await extensionsFor(smoke),
         name: smoke.name,
         homedir: smoke.homedir,
         sessionId: smoke.sessionId,
@@ -203,7 +204,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         modelTarget: smoke.agent.settings.models[0],
         prompt: abortPrompt(),
         cwd: smoke.cwd,
-        agencyExtensionPath: AGENCY_EXTENSION_PATH,
+        extensions: await extensionsFor(smoke),
         name: smoke.name,
         homedir: smoke.homedir,
         sessionId: smoke.sessionId,
@@ -361,4 +362,13 @@ async function waitFor<T>(
   throw new Error(
     `Timed out waiting for ${description} after ${options.timeoutMs}ms`,
   );
+}
+
+function extensionsFor(smoke: {cwd: string; agent: Agent}) {
+  return resolveExtensionSelection({
+    cwd: smoke.cwd,
+    agencyExtensionPath: AGENCY_EXTENSION_PATH,
+    selection: smoke.agent.settings.extensions,
+    flags: smoke.agent.settings.flags,
+  });
 }

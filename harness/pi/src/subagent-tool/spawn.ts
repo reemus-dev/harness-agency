@@ -2,7 +2,6 @@ import {randomBytes} from "node:crypto";
 import {mkdir, readdir, stat, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {z} from "zod";
-import {type Args, parseArgs} from "@earendil-works/pi-coding-agent";
 import type {Agent, AgentModelTarget} from "@reemus/harness-agency-core";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
@@ -15,14 +14,15 @@ import {
   ensureAgencyTempDirectory,
   slugifyAbsolutePath,
 } from "../constants.js";
-import {resolveExtensionSelection} from "./extension-selection.js";
+import type {ExtensionArgs} from "./extension-args.js";
 
 export type SubagentSpawnParams = {
   cwd: string;
   agent: Agent;
   prompt: string;
   continuationId?: string;
-  agencyExtensionPath: string;
+  /** The child's extension arguments, worked out from the agent's settings. */
+  extensions: ExtensionArgs;
   homedir: string;
   /** Run directory group under the cwd slug, one path segment. */
   group: string;
@@ -36,7 +36,7 @@ export type SubagentSpawnParams = {
   callerEnv?: Readonly<Record<string, string | undefined>>;
   /**
    * Extra Pi flags for this invocation, placed after the agent's flags so they
-   * win. Validated by {@link parsePiArgs}.
+   * win. The caller has checked them with Pi's parser.
    */
   piArgs?: readonly string[];
 };
@@ -77,55 +77,6 @@ export class SubagentContinuationError extends Error {
   }
 }
 
-/**
- * Pi options that would move the child off its run's session or out of the
- * interactive tab Agency controls.
- */
-const RESERVED_PI_OPTIONS = [
-  "session",
-  "sessionId",
-  "sessionDir",
-  "noSession",
-  "continue",
-  "resume",
-  "fork",
-  "mode",
-  "print",
-  "export",
-  "help",
-  "version",
-  "listModels",
-] as const satisfies readonly (keyof Args)[];
-
-/**
- * Parses extra Pi flags with Pi's own parser, rejecting diagnostics, reserved
- * options, and prompt arguments (the prompt is Agency's final `@file`).
- */
-export function parsePiArgs(piArgs: readonly string[]): Args {
-  const parsed = parseArgs([...piArgs]);
-  // Pi only warns about invalid values and then ignores the flag, so a
-  // warning still means the caller's intent would be dropped.
-  const problems = parsed.diagnostics.map((diagnostic) => diagnostic.message);
-
-  const reserved = RESERVED_PI_OPTIONS.filter(
-    (option) => parsed[option] !== undefined,
-  ).map(
-    (option) =>
-      `--${option.replaceAll(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)}`,
-  );
-  if (reserved.length > 0) {
-    problems.push(`Agency controls ${reserved.join(", ")} for subagents`);
-  }
-  if (parsed.messages.length > 0 || parsed.fileArgs.length > 0) {
-    problems.push("Prompt arguments are not accepted; pass the prompt itself");
-  }
-
-  if (problems.length > 0) {
-    throw new TypeError(`Invalid Pi flags: ${problems.join("; ")}`);
-  }
-  return parsed;
-}
-
 export class SubagentPreparationError extends Error {
   constructor(
     cause: unknown,
@@ -161,15 +112,13 @@ export async function prepareSubagentSpawn(
   params: SubagentSpawnParams,
 ): Promise<PreparedSubagentSpawn> {
   assertAbsolutePath("cwd", params.cwd);
-  assertAbsolutePath("agencyExtensionPath", params.agencyExtensionPath);
   assertPathSegment("group", params.group);
-  if (params.piArgs) parsePiArgs(params.piArgs);
 
   const details = await createSpawnDetails(params);
 
   try {
     const state = await loadOrCreateContinuationState(params, details.dir);
-    const command = await buildSpawnCommand(params, details, state.env);
+    const command = buildSpawnCommand(params, details, state.env);
 
     await writeFile(details.promptPath, params.prompt, {
       encoding: "utf8",
@@ -183,18 +132,13 @@ export async function prepareSubagentSpawn(
   }
 }
 
-async function buildSpawnCommand(
+function buildSpawnCommand(
   input: SubagentSpawnParams,
   run: SubagentSpawnDetails,
   targetEnv: Record<string, string>,
-): Promise<SubagentSpawnCommand> {
+): SubagentSpawnCommand {
   const modelTarget = input.continuationId ? undefined : input.modelTarget;
-  const extensions = await resolveExtensionSelection({
-    cwd: input.cwd,
-    agencyExtensionPath: input.agencyExtensionPath,
-    selection: input.agent.settings.extensions,
-    flags: input.agent.settings.flags,
-  });
+  const {extensions} = input;
 
   const env: Record<string, string> = {
     ...input.agent.settings.env,

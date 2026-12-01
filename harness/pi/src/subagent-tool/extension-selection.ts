@@ -14,6 +14,13 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type {builtInExtensions as BuiltInExtensions} from "@earendil-works/pi-coding-agent/dist/extensions/index.js";
 import type {AgentSettings} from "@reemus/harness-agency-core";
+import {
+  assertNoExtensionFlags,
+  excludesExtensions,
+  type ExtensionArgs,
+  extensionArgsWithoutExclusions,
+  type ExtensionSelectionParams,
+} from "./extension-args.js";
 
 const RESOURCE_KEYS = ["extensions", "skills", "prompts", "themes"] as const;
 type ResourceKey = (typeof RESOURCE_KEYS)[number];
@@ -32,32 +39,15 @@ const UNSUPPORTED_REMOTE_EXCLUSION = /^(?:git:|github:|https?:|ssh:)/iu;
  * Builds child resource arguments. Exclusions require discovery in the primary
  * environment and a pinned trust decision, without executing extensions.
  */
-export async function resolveExtensionSelection(params: {
-  cwd: string;
-  agencyExtensionPath: string;
-  selection: AgentSettings["extensions"];
-  flags: readonly string[];
-}): Promise<{argv: string[]; trustFlag?: string}> {
+export async function resolveExtensionSelection(
+  params: ExtensionSelectionParams,
+): Promise<ExtensionArgs> {
   const {cwd, agencyExtensionPath, selection, flags} = params;
-  const filtered = (selection.exclude?.length ?? 0) > 0;
-  const explicit =
-    filtered ||
-    selection.base === "none" ||
-    (selection.include?.length ?? 0) > 0;
-  if (!explicit) return {argv: []};
+  if (!excludesExtensions(selection)) {
+    return extensionArgsWithoutExclusions(params);
+  }
 
   assertNoExtensionFlags(flags);
-
-  if (!filtered) {
-    const extensionSources = new Set([agencyExtensionPath]);
-    for (const source of selection.include ?? []) extensionSources.add(source);
-    return {
-      argv: [
-        ...(selection.base === "none" ? ["--no-extensions"] : []),
-        ...extensionSources.values().flatMap((source) => ["-e", source]),
-      ],
-    };
-  }
 
   const agentDir = getAgentDir();
   const settingsManager = SettingsManager.create(cwd, agentDir, {
@@ -309,20 +299,6 @@ function npmPackageName(source: string): string | undefined {
   const spec = source.slice("npm:".length).trim();
   const match = spec.match(/^(@?[^@]+(?:\/[^@]+)?)(?:@.+)?$/u);
   return match?.[1];
-}
-
-function assertNoExtensionFlags(flags: readonly string[]) {
-  if (
-    flags.some(
-      (flag) =>
-        ["-e", "--extension", "-ne", "--no-extensions"].includes(flag) ||
-        flag.startsWith("--extension="),
-    )
-  ) {
-    throw new TypeError(
-      "Configure child extensions through extensions, not extension CLI flags, when selecting resources.",
-    );
-  }
 }
 
 function assertNoExplicitResourceFlags(flags: readonly string[]) {

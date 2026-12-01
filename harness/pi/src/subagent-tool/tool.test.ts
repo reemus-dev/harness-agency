@@ -193,7 +193,9 @@ describe("subagent tool continuation guard", () => {
       undefined,
       context,
     );
-    expect(createSubagent).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => {
+      expect(createSubagent).toHaveBeenCalledTimes(2);
+    });
     rejectSpawn?.(startupError(3));
     await expect(afterFailure).resolves.toMatchObject({
       details: {status: "error"},

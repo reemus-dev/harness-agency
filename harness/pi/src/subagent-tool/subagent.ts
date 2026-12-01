@@ -23,6 +23,20 @@ import {
 /** Backstop deadline for a live child that never binds its control socket. */
 const STARTUP_TIMEOUT_MS = 30_000;
 
+const RESPONSE_MAX_LINES = 2000;
+const RESPONSE_MAX_BYTES = 50 * 1024;
+
+/**
+ * Whether a response is too large to hand back inline. It then goes to a file
+ * that the caller can read.
+ */
+export function isResponseTooLarge(response: string): boolean {
+  return (
+    response.split("\n").length > RESPONSE_MAX_LINES ||
+    Buffer.byteLength(response, "utf8") > RESPONSE_MAX_BYTES
+  );
+}
+
 export type SubagentControlSocket = Pick<
   ControlSocketClient,
   "abort" | "close" | "status" | "waitForEnd"

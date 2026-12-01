@@ -1,12 +1,11 @@
 import {writeFile} from "node:fs/promises";
 import path from "node:path";
 import {defineCommand} from "citty";
-import {
-  DEFAULT_MAX_BYTES,
-  DEFAULT_MAX_LINES,
-} from "@earendil-works/pi-coding-agent";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
-import {toSubagentResult} from "../../src/subagent-tool/subagent.js";
+import {
+  isResponseTooLarge,
+  toSubagentResult,
+} from "../../src/subagent-tool/subagent.js";
 import {report, writeJsonLine} from "../output.js";
 import {
   closeRun,
@@ -168,20 +167,13 @@ async function toOutcome(run: Run, end: RunEnd): Promise<WaitOutcome> {
 
   const response =
     result.resultText?.trim() || "Subagent completed without a response";
-  if (!isTooLarge(response)) {
+  if (!isResponseTooLarge(response)) {
     return {...base, status: "completed", response};
   }
 
   const responsePath = path.join(run.dir, `response-${record.invocation}.md`);
   await writeFile(responsePath, response, "utf8");
   return {...base, status: "completed", responsePath};
-}
-
-function isTooLarge(text: string): boolean {
-  return (
-    text.split("\n").length > DEFAULT_MAX_LINES ||
-    Buffer.byteLength(text, "utf8") > DEFAULT_MAX_BYTES
-  );
 }
 
 function printOutcome(outcome: WaitOutcome, json: boolean | undefined) {

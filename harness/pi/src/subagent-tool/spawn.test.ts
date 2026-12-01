@@ -11,7 +11,6 @@ import {
   agencySessionsRoot,
 } from "../constants.js";
 import {
-  parsePiArgs,
   type PreparedSubagentSpawn,
   prepareSubagentSpawn,
   sessionStem,
@@ -58,8 +57,9 @@ const baseAgent: Agent = {
  * Caller-supplied spawn params with the session/home fields optional. The
  * helper fills them with stable test defaults.
  */
-type SpawnInput = Omit<SubagentSpawnParams, "homedir" | "sessionId" | "group"> &
-  Partial<Pick<SubagentSpawnParams, "homedir" | "sessionId" | "group">>;
+type SpawnDefaults = "homedir" | "sessionId" | "group" | "extensions";
+type SpawnInput = Omit<SubagentSpawnParams, SpawnDefaults> &
+  Partial<Pick<SubagentSpawnParams, SpawnDefaults>>;
 
 afterEach(async () => {
   const dirs = [...runDirs];
@@ -71,35 +71,15 @@ afterEach(async () => {
 });
 
 describe("prepareSubagentSpawn", () => {
-  test.each(["all", "default"] as const)(
-    "adds explicit paths to %s discovery without disabling it",
-    async (base) => {
-      const {command} = await prepareSpawn({
-        agent: agent({extensions: {base, include: ["./extra.ts"]}}),
-        prompt: "Run",
-        cwd: CWD,
-        agencyExtensionPath: AGENCY_EXTENSION_PATH,
-      });
-      expect(command.command).toBe("pi");
-      expect(command.argv.slice(0, 4)).toEqual([
-        "-e",
-        AGENCY_EXTENSION_PATH,
-        "-e",
-        "./extra.ts",
-      ]);
-      expect(command.argv).not.toContain("--no-extensions");
-    },
-  );
-
-  test("resolves exclusions before preparing a direct Pi launch", async () => {
+  test("puts the extension arguments first and their trust flag before the prompt", async () => {
     const {command, details} = await prepareSpawn({
-      agent: agent({
-        extensions: {base: "none", exclude: ["./unwanted.ts"]},
-        flags: ["--no-approve"],
-      }),
+      agent: agent({flags: ["--no-approve"]}),
+      extensions: {
+        argv: ["--no-extensions", "-e", AGENCY_EXTENSION_PATH],
+        trustFlag: "--no-approve",
+      },
       prompt: "Run",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
     expect(command.command).toBe("pi");
     expect(command.argv).toEqual([
@@ -114,26 +94,12 @@ describe("prepareSubagentSpawn", () => {
     ]);
   });
 
-  test.each(["-e", "--extension", "--no-extensions", "-ne"])(
-    "rejects conflicting extension flag %s",
-    async (flag) => {
-      await expect(
-        prepareSpawn({
-          agent: agent({extensions: {base: "none"}, flags: [flag]}),
-          prompt: "Run",
-          cwd: CWD,
-          agencyExtensionPath: AGENCY_EXTENSION_PATH,
-        }),
-      ).rejects.toThrow("Configure child extensions through extensions");
-    },
-  );
   test("uses default extension discovery for default extension mode", async () => {
     const prompt = "Find the parser";
     const prepared = await prepareSpawn({
       agent: agent({extensions: {base: "default"}}),
       prompt,
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
     const {command, details} = prepared;
 
@@ -164,7 +130,6 @@ describe("prepareSubagentSpawn", () => {
       },
       prompt,
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(command.argv).toEqual([
@@ -186,13 +151,11 @@ describe("prepareSubagentSpawn", () => {
       agent: baseAgent,
       prompt: firstPrompt,
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
     const second = await prepareSpawn({
       agent: baseAgent,
       prompt: secondPrompt,
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(first.command.argv).toContain(`@${first.details.promptPath}`);
@@ -247,7 +210,6 @@ describe("prepareSubagentSpawn", () => {
       },
       prompt: "First prompt",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
     expect(first.command.argv).toEqual([
       "--session",
@@ -290,7 +252,6 @@ describe("prepareSubagentSpawn", () => {
       prompt: "Second prompt",
       continuationId: first.details.continuationId,
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(second.command.argv).toEqual([
@@ -323,7 +284,6 @@ describe("prepareSubagentSpawn", () => {
       agent: baseAgent,
       prompt: "First prompt",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
     await writeFile(first.details.sessionPath, "{}\n", "utf8");
     await writeFile(path.join(first.details.dir, "prompt-4.md"), "old", "utf8");
@@ -333,7 +293,6 @@ describe("prepareSubagentSpawn", () => {
       prompt: "Fifth prompt",
       continuationId: first.details.continuationId,
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(continued.details.invocation).toBe(5);
@@ -345,7 +304,6 @@ describe("prepareSubagentSpawn", () => {
       agent: baseAgent,
       prompt: "First prompt",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
     await writeFile(first.details.sessionPath, "{}\n", "utf8");
     await chmod(first.details.dir, 0o500);
@@ -357,7 +315,7 @@ describe("prepareSubagentSpawn", () => {
           prompt: "Second prompt",
           continuationId: first.details.continuationId,
           cwd: CWD,
-          agencyExtensionPath: AGENCY_EXTENSION_PATH,
+          extensions: {argv: []},
           homedir: HOMEDIR,
           sessionId: SESSION_ID,
           group: GROUP,
@@ -379,7 +337,7 @@ describe("prepareSubagentSpawn", () => {
       agent: baseAgent,
       prompt: "Continue",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
+      extensions: {argv: []},
     };
 
     await expect(
@@ -401,60 +359,6 @@ describe("prepareSubagentSpawn", () => {
         group: GROUP,
       }),
     ).rejects.toThrow("Subagent continuation not found");
-  });
-
-  test("disables discovery and loads Agency first for empty explicit extension mode", async () => {
-    const prompt = "Run isolated";
-    const {command, details} = await prepareSpawn({
-      agent: agent({extensions: {base: "none"}}),
-      prompt,
-      cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
-    });
-
-    expect(command.argv).toEqual([
-      "--no-extensions",
-      "-e",
-      AGENCY_EXTENSION_PATH,
-      "--session",
-      details.sessionPath,
-      `@${details.promptPath}`,
-    ]);
-  });
-
-  test("passes extension selectors through and omits duplicate Agency paths", async () => {
-    const absoluteExtension = path.join(ROOT, "extensions", "permissions.ts");
-    const relativeExtension = "./extensions/tools.ts";
-    const prompt = "Use extra extensions";
-    const {command, details} = await prepareSpawn({
-      agent: agent({
-        extensions: {
-          base: "none",
-          include: [
-            relativeExtension,
-            absoluteExtension,
-            AGENCY_EXTENSION_PATH,
-            relativeExtension,
-          ],
-        },
-      }),
-      prompt,
-      cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
-    });
-
-    expect(command.argv).toEqual([
-      "--no-extensions",
-      "-e",
-      AGENCY_EXTENSION_PATH,
-      "-e",
-      relativeExtension,
-      "-e",
-      absoluteExtension,
-      "--session",
-      details.sessionPath,
-      `@${details.promptPath}`,
-    ]);
   });
 
   test("target env overrides base env and Agency env overrides both", async () => {
@@ -479,7 +383,6 @@ describe("prepareSubagentSpawn", () => {
       },
       prompt: "Check env",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(command.env).toEqual({
@@ -514,7 +417,6 @@ describe("prepareSubagentSpawn", () => {
       },
       prompt: "Check caller env",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(command.env).toEqual({
@@ -545,7 +447,6 @@ describe("prepareSubagentSpawn", () => {
       piArgs,
       prompt: "Override runtime",
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(command.argv.slice(-piArgs.length - 1)).toEqual([
@@ -554,22 +455,12 @@ describe("prepareSubagentSpawn", () => {
     ]);
   });
 
-  test.each([
-    [["--session", "other.jsonl"], "Agency controls --session"],
-    [["--mode", "json", "-p"], "Agency controls --mode, --print"],
-    [["extra prompt"], "Prompt arguments are not accepted"],
-    [["--thinking", "bogus"], 'Invalid thinking level "bogus"'],
-  ])("rejects Pi flags %j", (piArgs, message) => {
-    expect(() => parsePiArgs(piArgs)).toThrow(message);
-  });
-
   test("keeps agent flags before final prompt file", async () => {
     const prompt = "Final prompt";
     const {command, details} = await prepareSpawn({
       agent: agent({flags: ["--model", "openai/gpt-5", "--no-skills"]}),
       prompt,
       cwd: CWD,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
     });
 
     expect(command.command).toBe("pi");
@@ -584,22 +475,14 @@ describe("prepareSubagentSpawn", () => {
     expect(Array.isArray(command.argv)).toBe(true);
   });
 
-  test.each([
-    ["cwd", "relative-cwd"],
-    ["agencyExtensionPath", "relative-extension.ts"],
-  ] as const)("rejects relative %s", async (field, value) => {
+  test("rejects a relative cwd", async () => {
     await expect(
-      prepareSubagentSpawn({
+      prepareSpawn({
         agent: baseAgent,
         prompt: "Invalid path",
-        cwd: CWD,
-        agencyExtensionPath: AGENCY_EXTENSION_PATH,
-        homedir: HOMEDIR,
-        sessionId: SESSION_ID,
-        group: GROUP,
-        [field]: value,
+        cwd: "relative-cwd",
       }),
-    ).rejects.toThrow(`${field} must be an absolute path`);
+    ).rejects.toThrow("cwd must be an absolute path");
   });
 });
 
@@ -608,6 +491,7 @@ async function prepareSpawn(input: SpawnInput): Promise<PreparedSubagentSpawn> {
     homedir: HOMEDIR,
     sessionId: SESSION_ID,
     group: GROUP,
+    extensions: {argv: []},
     ...input,
   });
   runDirs.add(prepared.details.dir);

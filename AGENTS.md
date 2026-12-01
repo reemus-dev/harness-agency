@@ -32,8 +32,13 @@ Each part's runtime decides what its code may use:
 | --------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Pi extension    | Pi's process: Node, or Bun when Pi is installed with Bun     | uses Node APIs only, never `Bun.*`                                                                  |
 | Claude Code mod | Claude Code's sandbox: no Node, no DOM, I/O only through `$` | imports nothing from the other parts, and runs shared code as a Node script through `$.process.run` |
-| CLI             | Node, from its shebang                                       | ships as JavaScript, since Node won't strip types under `node_modules`                              |
+| CLI             | Node, from its shebang, with no Pi beside it                 | imports nothing from Pi, and ships as JavaScript, since Node won't strip types under `node_modules` |
 
+- The CLI reaches Pi only by running the `pi` on `PATH`. Children start that
+  way. For the two jobs that need Pi's own code, checking extra Pi flags and
+  applying extension exclusions, `cli/pi-preflight.ts` has that `pi` load
+  `cli/pi-preflight-helper.ts` as its only extension and answer. A module the
+  CLI imports must therefore not import Pi, and the build fails if one does.
 - The mod API is early access and may change between Claude Code releases
   without notice.
 - The mod loads Agency only from the folder its `root` option names. That
@@ -45,18 +50,18 @@ Each part's runtime decides what its code may use:
 Both published packages ship built JavaScript. `mise run build` writes each
 package's `dist/` with the core and every dependency inlined:
 
-| Package          | Output                               | May import                    |
-| ---------------- | ------------------------------------ | ----------------------------- |
-| `harness/pi`     | `dist/extension.mjs`, `dist/cli.mjs` | Pi's packages, Node built-ins |
-| `harness/claude` | `dist/render.mjs`                    | Node built-ins                |
+| Package          | Output                                     | May import                    |
+| ---------------- | ------------------------------------------ | ----------------------------- |
+| `harness/pi`     | `dist/extension.mjs`, `dist/preflight.mjs` | Pi's packages, Node built-ins |
+| `harness/pi`     | `dist/cli.mjs`                             | Node built-ins                |
+| `harness/claude` | `dist/render.mjs`                          | Node built-ins                |
 
 - `harness/pi/package.json` points Pi and the `pi-agency` bin at `dist/`, so
   build before you run Pi or the CLI against a change. Tests run the source.
 - Neither output ships Pi's packages. They are optional peers, so npm installs
   no copy beside Agency. A copy there would bind the extension to it in place of
   the running Pi.
-- Pi supplies its own packages to the extension. The CLI's entry, `cli/bin.ts`,
-  finds the Pi that `pi` on `PATH` runs and resolves them from there.
+- Pi supplies its own packages to the extension and to the preflight helper.
 - The built CLI and the mod's script support Node 24 and newer.
 - `harness/pi/src/package-dir.ts` is the one place that names the package
   folder. It relies on source and build output both sitting one level below that

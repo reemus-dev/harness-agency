@@ -96,7 +96,10 @@
     },
     {
       // Pi loads an extension from its module's default export.
-      "files": ["harness/pi/src/index.ts"],
+      "files": [
+        "harness/pi/src/index.ts",
+        "harness/pi/cli/pi-preflight-helper.ts"
+      ],
       "rules": {"import/no-default-export": "off"}
     },
     {

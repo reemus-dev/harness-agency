@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import {formatColumnLine, formatColumnLines} from "./columns.js";
 
-describe("TUI column formatting", () => {
+describe("column formatting", () => {
   it("pads rows to shared column widths", () => {
     expect(
       formatColumnLines([
