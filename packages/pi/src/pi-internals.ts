@@ -1,3 +1,6 @@
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import {getPackageDir} from "@earendil-works/pi-coding-agent";
 import type {
   buildSystemPrompt as BuildSystemPrompt,
   buildSystemPromptSections as BuildSystemPromptSections,
@@ -6,12 +9,10 @@ import type {
 } from "@earendil-works/pi-coding-agent/dist/core/system-prompt.js";
 
 // Pi's builder is private. A file URL bypasses package exports and
-// extension-loader aliases while keeping the installed package's implementation.
+// extension-loader aliases while keeping the running Pi's implementation.
 const systemPrompt = (await import(
-  new URL(
-    "core/system-prompt.js",
-    import.meta.resolve("@earendil-works/pi-coding-agent"),
-  ).href
+  pathToFileURL(path.join(getPackageDir(), "dist", "core", "system-prompt.js"))
+    .href
 )) as {
   buildSystemPrompt: typeof BuildSystemPrompt;
   buildSystemPromptSections: typeof BuildSystemPromptSections;

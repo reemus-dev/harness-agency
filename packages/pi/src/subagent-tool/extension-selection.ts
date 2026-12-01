@@ -1,10 +1,11 @@
 import {realpath, stat} from "node:fs/promises";
 import {homedir} from "node:os";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath, pathToFileURL} from "node:url";
 import {
   DefaultPackageManager,
   getAgentDir,
+  getPackageDir,
   hasTrustRequiringProjectResources,
   parseArgs,
   ProjectTrustStore,
@@ -78,10 +79,8 @@ export async function resolveExtensionSelection(params: {
   // The inventory is private. A file URL bypasses package exports and Pi's
   // extension-loader aliases without invoking any extension factories.
   const {builtInExtensions} = (await import(
-    new URL(
-      "extensions/index.js",
-      import.meta.resolve("@earendil-works/pi-coding-agent"),
-    ).href
+    pathToFileURL(path.join(getPackageDir(), "dist", "extensions", "index.js"))
+      .href
   )) as {builtInExtensions: typeof BuiltInExtensions};
   const manager = new DefaultPackageManager({
     cwd,
