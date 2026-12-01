@@ -41,13 +41,18 @@
     ],
     "max-lines": [
       "warn",
-      {"max": 500, "skipBlankLines": true, "skipComments": true}
+      {"max": 1000, "skipBlankLines": true, "skipComments": true}
     ],
     "max-lines-per-function": [
       "warn",
-      {"max": 150, "skipBlankLines": true, "skipComments": true}
+      {"max": 300, "skipBlankLines": true, "skipComments": true}
     ],
     "complexity": "warn",
+    "import/max-dependencies": ["warn", {"max": 20}],
+    // A class often shares its file with the error class it throws.
+    "max-classes-per-file": "off",
+    // Awaits in a loop run in order on purpose.
+    "no-await-in-loop": "off",
     // An exhaustive switch names its never guard `_exhaustive`.
     "no-underscore-dangle": ["warn", {"allow": ["_exhaustive"]}],
 
@@ -94,6 +99,18 @@
       "files": ["packages/pi/src/index.ts"],
       "rules": {"import/no-default-export": "off"}
     },
+    {
+      // Test bodies are long by nature, and fakes and fixtures need loose typing.
+      "files": ["**/*.test.ts"],
+      "rules": {
+        "max-lines-per-function": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-class-instance-assignment": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/require-await": "off",
+        "typescript/strict-void-return": "off"
+      }
+    },
 
     // Files that predate these rules, one rule per block.
     // [UNTIL] Each file is fixed or its rule is relaxed.
@@ -108,81 +125,8 @@
       "rules": {"complexity": "off"}
     },
     {
-      "files": [
-        "packages/pi/src/agent/prompt-sources.ts",
-        "packages/pi/src/launchers/rex/client.ts",
-        "packages/pi/src/subagent-tool/spawn.ts",
-        "packages/pi/src/subagent-tool/subagent.ts"
-      ],
-      "rules": {"max-classes-per-file": "off"}
-    },
-    {
       "files": ["packages/pi/src/session/resolution.ts"],
       "rules": {"max-depth": "off"}
-    },
-    {
-      "files": [
-        "packages/pi/src/agent/config.test.ts",
-        "packages/pi/src/agent/prompt.test.ts",
-        "packages/pi/src/session/inspection/context-report.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
-        "packages/pi/src/subagent-tool/spawn.test.ts"
-      ],
-      "rules": {"max-lines": "off"}
-    },
-    {
-      "files": [
-        "packages/pi/src/agent/config.test.ts",
-        "packages/pi/src/agent/prompt.test.ts",
-        "packages/pi/src/launchers/herdr/launcher.unit.test.ts",
-        "packages/pi/src/modes/subagent-session.test.ts",
-        "packages/pi/src/session-control/client.test.ts",
-        "packages/pi/src/session-control/protocol.test.ts",
-        "packages/pi/src/session-control/server.test.ts",
-        "packages/pi/src/session-monitor/state.test.ts",
-        "packages/pi/src/session/inspection/context-report.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
-        "packages/pi/src/subagent-tool/e2e.test.ts",
-        "packages/pi/src/subagent-tool/spawn.test.ts",
-        "packages/pi/src/subagent-tool/subagent.test.ts",
-        "packages/pi/src/subagent-tool/tool.test.ts",
-        "packages/pi/src/subagent-tool/tool.ts"
-      ],
-      "rules": {"max-lines-per-function": "off"}
-    },
-    {
-      "files": [
-        "packages/pi/cli/cmds/start.ts",
-        "packages/pi/cli/e2e.test.ts",
-        "packages/pi/cli/runs.ts",
-        "packages/pi/src/agent/prompt.ts",
-        "packages/pi/src/index.ts",
-        "packages/pi/src/session/runtime.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
-        "packages/pi/src/subagent-tool/tool.ts"
-      ],
-      "rules": {"import/max-dependencies": "off"}
-    },
-    // Sequential awaits.
-    {
-      "files": [
-        "packages/pi/cli/e2e.test.ts",
-        "packages/pi/cli/runs.ts",
-        "packages/pi/src/agent/config.ts",
-        "packages/pi/src/agent/prompt.test.ts",
-        "packages/pi/src/agent/prompt.ts",
-        "packages/pi/src/modes/subagent-session.test.ts",
-        "packages/pi/src/session-control/client.ts",
-        "packages/pi/src/session-control/server.test.ts",
-        "packages/pi/src/session-monitor/session-file.test.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
-        "packages/pi/src/subagent-tool/e2e.test.ts",
-        "packages/pi/src/subagent-tool/extension-selection.test.ts",
-        "packages/pi/src/subagent-tool/extension-selection.ts",
-        "packages/pi/src/subagent-tool/prune.ts",
-        "packages/pi/src/utils/concurrency.ts"
-      ],
-      "rules": {"no-await-in-loop": "off"}
     },
     // Type safety.
     {
@@ -200,19 +144,8 @@
       "files": [
         "packages/pi/src/agent/config.ts",
         "packages/pi/src/agent/prompt-sources.ts",
-        "packages/pi/src/launchers/contract.test.ts",
         "packages/pi/src/launchers/herdr/client.ts",
-        "packages/pi/src/modes/subagent-activation.test.ts",
-        "packages/pi/src/session-control/protocol.test.ts",
-        "packages/pi/src/session-control/server.test.ts",
-        "packages/pi/src/session/cmds/resources.test.ts",
-        "packages/pi/src/session/inspection/request-capture.ts",
-        "packages/pi/src/session/mode.test.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
-        "packages/pi/src/subagent-tool/e2e.test.ts",
-        "packages/pi/src/subagent-tool/subagent.test.ts",
-        "packages/pi/src/subagent-tool/tool-result.test.ts",
-        "packages/pi/src/subagent-tool/tool.test.ts"
+        "packages/pi/src/session/inspection/request-capture.ts"
       ],
       "rules": {"typescript/no-unsafe-assignment": "off"}
     },
@@ -223,23 +156,8 @@
     {
       "files": [
         "packages/pi/cli/cli.ts",
-        "packages/pi/cli/e2e.test.ts",
-        "packages/pi/src/agent/prompt.test.ts",
-        "packages/pi/src/launchers/contract.test.ts",
-        "packages/pi/src/launchers/herdr/launcher.unit.test.ts",
-        "packages/pi/src/modes/primary-activation.test.ts",
-        "packages/pi/src/modes/subagent-session.test.ts",
         "packages/pi/src/pi-internals.ts",
-        "packages/pi/src/session/cmds/resources.test.ts",
-        "packages/pi/src/session/model-thinking.test.ts",
-        "packages/pi/src/session/runtime.test.ts",
-        "packages/pi/src/session/session.test.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
         "packages/pi/src/subagent-tool/extension-selection.ts",
-        "packages/pi/src/subagent-tool/subagent.test.ts",
-        "packages/pi/src/subagent-tool/tool-result.test.ts",
-        "packages/pi/src/subagent-tool/tool.test.ts",
-        "packages/pi/src/utils/concurrency.test.ts",
         "packages/pi/src/utils/concurrency.ts",
         "packages/pi/src/utils/errors.ts",
         "packages/pi/src/utils/filesystem.ts",
@@ -248,36 +166,19 @@
       "rules": {"typescript/no-unsafe-type-assertion": "off"}
     },
     {
-      "files": ["packages/pi/src/subagent-tool/tool-result.test.ts"],
-      "rules": {"typescript/no-unsafe-class-instance-assignment": "off"}
-    },
-    {
       "files": [
         "packages/pi/src/agent/prompt.ts",
         "packages/pi/src/index.ts",
-        "packages/pi/src/session-control/server.test.ts",
         "packages/pi/src/session/cmds/resources.ts",
         "packages/pi/src/session/cmds/system-prompt.ts",
-        "packages/pi/src/session/model-thinking.test.ts",
-        "packages/pi/src/session/runtime.test.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
-        "packages/pi/src/subagent-tool/extension-selection.ts",
-        "packages/pi/src/subagent-tool/tool.test.ts",
-        "packages/pi/src/utils/concurrency.test.ts"
+        "packages/pi/src/subagent-tool/extension-selection.ts"
       ],
       "rules": {"typescript/require-await": "off"}
     },
     {
       "files": [
         "packages/pi/src/agent/prompt-section.ts",
-        "packages/pi/src/launchers/contract.test.ts",
-        "packages/pi/src/launchers/herdr/client.ts",
-        "packages/pi/src/session-control/client.test.ts",
-        "packages/pi/src/session-monitor/session-file.test.ts",
-        "packages/pi/src/session/model-thinking.test.ts",
-        "packages/pi/src/session/runtime.test.ts",
-        "packages/pi/src/session/system-prompt.test.ts",
-        "packages/pi/src/subagent-tool/tool.test.ts"
+        "packages/pi/src/launchers/herdr/client.ts"
       ],
       "rules": {"typescript/strict-void-return": "off"}
     }
