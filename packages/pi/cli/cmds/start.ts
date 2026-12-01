@@ -6,14 +6,13 @@ import {createFileSlotLimiter} from "@reemus/harness-agency-core/utils/concurren
 import {unindent} from "@reemus/harness-agency-core/utils/text";
 import {agencyLocksDirectory} from "../../src/constants.js";
 import {selectLauncher} from "../../src/launchers/registry.js";
+import {PACKAGE_DIR} from "../../src/package-dir.js";
 import {allocateModelTarget} from "../../src/subagent-tool/model-pool.js";
 import {parsePiArgs} from "../../src/subagent-tool/spawn.js";
 import {Subagent} from "../../src/subagent-tool/subagent.js";
 import {readPrompt, report, splitPiArgs, writeJsonLine} from "../output.js";
 import {CLI_GROUP, findRun, type RunRecord, writeRunRecord} from "../runs.js";
 import {loadSubagent} from "./agents.js";
-
-const AGENCY_EXTENSION_PATH = path.resolve(import.meta.dirname, "../..");
 
 const PROMPT_ARG = {
   type: "positional",
@@ -196,7 +195,7 @@ async function launch(params: LaunchParams): Promise<RunRecord> {
       continuationId: params.continuationId,
       variant: params.variant,
       modelTarget: params.modelTarget,
-      agencyExtensionPath: AGENCY_EXTENSION_PATH,
+      agencyExtensionPath: PACKAGE_DIR,
       homedir: os.homedir(),
       group: CLI_GROUP,
       callerEnv: process.env,

@@ -1,4 +1,4 @@
-// Opt-in: AGENCY_E2E=1 vitest run packages/pi/cli/e2e.test.ts
+// Opt-in, against the built CLI: mise run build && AGENCY_E2E=1 vitest run packages/pi/cli/e2e.test.ts
 import {execFile} from "node:child_process";
 import {
   mkdir,
@@ -17,10 +17,11 @@ import type {AgentSettings} from "@reemus/harness-agency-core";
 import {agencySessionsRoot, slugifyAbsolutePath} from "../src/constants.js";
 import type {LaunchRef} from "../src/launchers/refs.js";
 import {closeLaunch} from "../src/launchers/registry.js";
+import {PACKAGE_DIR} from "../src/package-dir.js";
 
 const RUN_E2E = process.env.AGENCY_E2E === "1";
 
-const CLI_PATH = path.resolve(import.meta.dirname, "../bin/pi-agency");
+const CLI_PATH = path.join(PACKAGE_DIR, "dist/cli.mjs");
 const MODEL_ID = "opencode-go/deepseek-v4.1-flash";
 const SMOKE_FILE_SENTINEL = "AGENCY_CLI_E2E_SENTINEL_3b91d4";
 const TEST_TIMEOUT_MS = 360_000;

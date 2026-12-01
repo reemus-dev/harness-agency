@@ -1,4 +1,3 @@
-import path from "node:path";
 import type {
   ExtensionAPI,
   ExtensionContext,
@@ -10,6 +9,7 @@ import {agencySessionsRoot} from "./constants.js";
 import {createPrimaryMode} from "./modes/primary-activation.js";
 import {createSubagentMode} from "./modes/subagent-activation.js";
 import {SubagentSession} from "./modes/subagent-session.js";
+import {PACKAGE_DIR} from "./package-dir.js";
 import {orderPromptSections} from "./prompt/layout.js";
 import {registerContextCommand} from "./session/cmds/context.js";
 import {RELOAD_COMMAND_NAME} from "./session/cmds/names.js";
@@ -181,7 +181,7 @@ function registerLifecycle(
 ) {
   const subagentTool = createSubagentTool({
     getRuntime: () => runtime,
-    agencyExtensionPath: path.resolve(import.meta.dirname, ".."),
+    agencyExtensionPath: PACKAGE_DIR,
   });
 
   let sectionOrder: readonly string[] = [];

@@ -41,9 +41,8 @@ run = "oxfmt --check"
 # ── Build ───────────────────────────────────────────────────────────────────
 
 [tasks.build]
-description = "Bundle the Claude mod's render script into packages/claude/dist"
-dir = "packages/claude"
-run = "tsdown"
+description = "Build the Pi extension, the CLI and the Claude mod's render script"
+run = "npm run build --workspaces --if-present"
 
 # ── Tests ───────────────────────────────────────────────────────────────────
 

@@ -2,6 +2,12 @@
   "name": "@reemus/claude-agency",
   "version": "0.0.0",
   "private": true,
+  "files": [
+    ".claude-plugin/plugin.json",
+    "hooks/hooks.json",
+    "hooks/register.ts",
+    "dist"
+  ],
   "type": "module",
   "scripts": {
     "build": "tsdown"
