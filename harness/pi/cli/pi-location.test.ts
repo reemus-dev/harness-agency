@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
+import {pathToFileURL} from "node:url";
 import {afterEach, describe, expect, test} from "vitest";
 import {findPiPackageDir} from "./pi-location.js";
 
@@ -45,6 +46,21 @@ describe("findPiPackageDir", () => {
     await executable(path.join(bin, "pi"));
 
     expect(findPiPackageDir({PATH: bin})).toBe(store);
+  });
+
+  test("follows the Pi installer's launcher to its active release", async () => {
+    const root = await tempRoot();
+    const agentDir = path.join(root, "agent");
+    await executable(path.join(agentDir, "bin/pi"));
+    const releases = path.join(agentDir, "install/releases");
+    await linkedRelease(path.join(releases, "1.0.0"));
+    const active = await linkedRelease(path.join(releases, "1.1.0"));
+    await writeFile(path.join(agentDir, "install/current-version"), "1.1.0\n");
+    const bin = path.join(root, "bin");
+    await mkdir(bin);
+    await symlink(path.join(agentDir, "bin/pi"), path.join(bin, "pi"));
+
+    expect(findPiPackageDir({PATH: bin})).toBe(active);
   });
 
   test("skips a shim that leads to no Pi package", async () => {
@@ -89,6 +105,19 @@ describe("findPiPackageDir", () => {
     ).toBe(onPath);
   });
 
+  test("reads PI_PACKAGE_DIR as Pi does: a file URL or a home-relative path", async () => {
+    const root = await tempRoot();
+    const pi = await piPackage(path.join(root, "node_modules", PI_PACKAGE));
+
+    expect(findPiPackageDir({PI_PACKAGE_DIR: pathToFileURL(pi).href})).toBe(pi);
+    expect(
+      findPiPackageDir({
+        HOME: root,
+        PI_PACKAGE_DIR: `~/${path.relative(root, pi)}`,
+      }),
+    ).toBe(pi);
+  });
+
   test("finds nothing without a pi on PATH", () => {
     expect(findPiPackageDir({PATH: ""})).toBeUndefined();
     expect(findPiPackageDir({})).toBeUndefined();
@@ -116,6 +145,17 @@ async function piPackage(dir: string): Promise<string> {
   await writeFile(path.join(dir, "dist/index.js"), "export {};\n");
   await executable(path.join(dir, "dist/cli.js"));
   return dir;
+}
+
+/** Writes a release the way npm installs one: the command links into Pi. */
+async function linkedRelease(dir: string): Promise<string> {
+  const pi = await piPackage(path.join(dir, "node_modules", PI_PACKAGE));
+  await mkdir(path.join(dir, "node_modules/.bin"));
+  await symlink(
+    path.join(pi, "dist/cli.js"),
+    path.join(dir, "node_modules/.bin/pi"),
+  );
+  return pi;
 }
 
 async function executable(file: string): Promise<void> {
