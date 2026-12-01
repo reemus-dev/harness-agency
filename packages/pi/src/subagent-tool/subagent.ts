@@ -1,6 +1,11 @@
 import {readFile} from "node:fs/promises";
 import {stripVTControlCharacters} from "node:util";
-import type {Agent, AgentModelTarget} from "../agent/types.js";
+import {
+  type Agent,
+  type AgentModelTarget,
+  errorMessage,
+  unindent,
+} from "@reemus/harness-agency-core";
 import type {
   SubagentLauncher,
   SubagentLaunchHandle,
@@ -11,8 +16,6 @@ import {
   ControlSocketClient,
 } from "../session-control/client.js";
 import type {ControlEndEvent} from "../session-control/protocol.js";
-import {errorMessage} from "../utils/errors.js";
-import {unindent} from "../utils/text.js";
 import {
   prepareSubagentSpawn,
   type SubagentSpawnCommand,

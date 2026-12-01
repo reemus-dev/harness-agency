@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import {mkdir, rename, rm, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {z} from "zod";
-import type {AgentModelTarget} from "../agent/types.js";
+import type {AgentModelTarget} from "@reemus/harness-agency-core";
 import {agencyStateRoot, slugifyAbsolutePath} from "../constants.js";
 import {createFileSlotLimiter} from "../utils/concurrency.js";
 import {readJsonFileIfExists} from "../utils/filesystem.js";

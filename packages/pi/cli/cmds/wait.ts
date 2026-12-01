@@ -5,8 +5,8 @@ import {
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_LINES,
 } from "@earendil-works/pi-coding-agent";
+import {errorMessage} from "@reemus/harness-agency-core";
 import {toSubagentResult} from "../../src/subagent-tool/subagent.js";
-import {errorMessage} from "../../src/utils/errors.js";
 import {report, writeJsonLine} from "../output.js";
 import {
   closeRun,

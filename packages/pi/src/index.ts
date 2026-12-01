@@ -4,8 +4,11 @@ import type {
   ExtensionContext,
   SessionStartEvent,
 } from "@earendil-works/pi-coding-agent";
+import {
+  type AgentPromptSources,
+  errorMessage,
+} from "@reemus/harness-agency-core";
 import {orderPromptSections} from "./agent/prompt-layout.js";
-import type {AgentPromptSources} from "./agent/prompt.js";
 import {agencySessionsRoot} from "./constants.js";
 import {createPrimaryMode} from "./modes/primary-activation.js";
 import {createSubagentMode} from "./modes/subagent-activation.js";
@@ -27,7 +30,6 @@ import {
   createSubagentTool,
   type SubagentToolDefinition,
 } from "./subagent-tool/tool.js";
-import {errorMessage} from "./utils/errors.js";
 
 /** Tracks if an error occurred during system prompt rendering. */
 let systemPromptRenderingFailed = false;

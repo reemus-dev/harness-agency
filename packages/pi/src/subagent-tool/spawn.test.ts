@@ -1,7 +1,7 @@
 import {chmod, readFile, rm, stat, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import type {Agent} from "../agent/types.js";
+import type {Agent} from "@reemus/harness-agency-core";
 import {
   AGENCY_AGENT_ID_ENV,
   AGENCY_CONTROL_SOCKET_ENV,

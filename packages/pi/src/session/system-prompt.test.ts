@@ -28,12 +28,12 @@ import type {
   Skill,
   ToolCallEvent,
 } from "@earendil-works/pi-coding-agent";
-import {loadAgencyConfig} from "../agent/config.js";
 import {
   type AgencyConfig,
   type Agent,
   AgentSettingsSchema,
-} from "../agent/types.js";
+  loadAgencyConfig,
+} from "@reemus/harness-agency-core";
 import {AGENCY_AGENT_ID_ENV, AGENCY_SUBAGENT_ID_ENV} from "../constants.js";
 import activate from "../index.js";
 import {createSubagentMode} from "../modes/subagent-activation.js";
@@ -53,7 +53,10 @@ import {measurePromptResources} from "./inspection/context-report.js";
 import {readRequestContext} from "./inspection/context-request.js";
 import {AgentRuntime} from "./runtime.js";
 
-vi.mock("../agent/config.js", () => ({loadAgencyConfig: vi.fn()}));
+vi.mock("@reemus/harness-agency-core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@reemus/harness-agency-core")>()),
+  loadAgencyConfig: vi.fn(),
+}));
 vi.mock("../subagent-tool/prune.js", () => ({
   pruneAgencySessions: vi.fn(async () => {}),
 }));

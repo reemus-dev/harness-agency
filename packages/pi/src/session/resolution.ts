@@ -3,7 +3,10 @@ import picomatch from "picomatch";
 import type {ThinkingLevel} from "@earendil-works/pi-agent-core";
 import type {Api, Model} from "@earendil-works/pi-ai";
 import type {Skill, ToolInfo} from "@earendil-works/pi-coding-agent";
-import type {AgentModelTarget, AgentSettings} from "../agent/types.js";
+import type {
+  AgentModelTarget,
+  AgentSettings,
+} from "@reemus/harness-agency-core";
 
 type UnmatchedToolsWarning = {
   kind: "unmatched-tools";

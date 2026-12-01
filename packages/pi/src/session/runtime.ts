@@ -6,14 +6,15 @@ import type {
   ExtensionContext,
   NormalizedBuildSystemPromptOptions,
 } from "@earendil-works/pi-coding-agent";
-import {loadAgencyConfig} from "../agent/config.js";
 import {
+  type AgencyConfig,
+  type Agent,
   type AgentPromptSources,
   createPromptRenderer,
+  loadAgencyConfig,
   type PromptRenderer,
-} from "../agent/prompt.js";
+} from "@reemus/harness-agency-core";
 import {buildTemplateVars} from "../agent/template-vars.js";
-import type {AgencyConfig, Agent} from "../agent/types.js";
 import {normalizeBuildSystemPromptOptions} from "../pi-internals.js";
 import {warn} from "../warnings.js";
 import type {AgencyMode, AgencyModeConfig} from "./mode.js";

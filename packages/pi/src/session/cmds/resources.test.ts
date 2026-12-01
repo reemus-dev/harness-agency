@@ -5,7 +5,10 @@ import type {
   ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import {stripTerminalSequences, visibleWidth} from "@earendil-works/pi-tui";
-import {type AgentSettings, AgentSettingsSchema} from "../../agent/types.js";
+import {
+  type AgentSettings,
+  AgentSettingsSchema,
+} from "@reemus/harness-agency-core";
 import type {AgentRuntime} from "../runtime.js";
 import {RESOURCES_COMMAND_NAME} from "./names.js";
 import {registerResourcesCommand} from "./resources.js";

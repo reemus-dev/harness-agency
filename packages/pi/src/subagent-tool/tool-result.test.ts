@@ -6,7 +6,7 @@ import {
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_LINES,
 } from "@earendil-works/pi-coding-agent";
-import type {Agent} from "../agent/types.js";
+import type {Agent} from "@reemus/harness-agency-core";
 import type {Subagent} from "./subagent.js";
 import {
   createCompletedSubagentResult,

@@ -4,7 +4,7 @@ import type {
   ExtensionAPI,
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import {PiThinkingSchema} from "../agent/types.js";
+import {PiThinkingSchema} from "@reemus/harness-agency-core";
 import {readPiAgentDefaults} from "../utils/pi-settings.js";
 import {warn} from "../warnings.js";
 

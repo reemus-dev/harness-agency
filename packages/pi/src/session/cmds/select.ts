@@ -2,7 +2,7 @@ import type {
   ExtensionAPI,
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type {AgencyConfig, Agent} from "../../agent/types.js";
+import type {AgencyConfig, Agent} from "@reemus/harness-agency-core";
 import {agentLabel} from "../../agent/utils.js";
 import type {AgentRuntime} from "../runtime.js";
 import {SET_AGENT_COMMAND_NAME} from "./names.js";

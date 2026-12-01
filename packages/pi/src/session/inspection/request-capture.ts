@@ -2,7 +2,7 @@ import type {
   ExtensionAPI,
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
-import {errorMessage} from "../../utils/errors.js";
+import {errorMessage} from "@reemus/harness-agency-core";
 import {readRequestContext} from "./context-request.js";
 
 const BOOTSTRAP_PROMPT =

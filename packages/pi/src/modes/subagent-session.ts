@@ -1,6 +1,7 @@
 import {renameSync, rmSync, writeFileSync} from "node:fs";
 import type {AgentMessage} from "@earendil-works/pi-agent-core";
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
+import {errorMessage} from "@reemus/harness-agency-core";
 import {
   type ControlActivity,
   type ControlEndEvent,
@@ -8,7 +9,6 @@ import {
   createControlEndEvent,
 } from "../session-control/protocol.js";
 import {ControlSocketServer} from "../session-control/server.js";
-import {errorMessage} from "../utils/errors.js";
 
 /** Construction inputs for a subagent-scoped Pi session wrapper. */
 export type SubagentSessionOptions =

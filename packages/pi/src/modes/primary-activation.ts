@@ -4,7 +4,7 @@ import {
   type ExtensionContext,
   type SessionStartEvent,
 } from "@earendil-works/pi-coding-agent";
-import {PiThinkingSchema} from "../agent/types.js";
+import {PiThinkingSchema} from "@reemus/harness-agency-core";
 import type {
   AgencyMode,
   AgencyPrimaryModeConfig,

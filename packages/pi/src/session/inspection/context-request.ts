@@ -1,5 +1,5 @@
 import {z} from "zod";
-import type {PromptSource} from "../../agent/prompt.js";
+import type {PromptSource} from "@reemus/harness-agency-core";
 
 const ParametersSchema = z.record(z.string(), z.unknown());
 const NamedToolSchema = z.looseObject({name: z.string().min(1)});

@@ -1,5 +1,5 @@
 import os from "node:os";
-import {errorMessage} from "../src/utils/errors.js";
+import {errorMessage} from "@reemus/harness-agency-core";
 
 /** Runs a command body, reporting failures as `error: <message>`. */
 export async function report(body: () => Promise<void>) {

@@ -3,7 +3,11 @@ import {mkdir, readdir, stat, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {z} from "zod";
 import {type Args, parseArgs} from "@earendil-works/pi-coding-agent";
-import type {Agent, AgentModelTarget} from "../agent/types.js";
+import {
+  type Agent,
+  type AgentModelTarget,
+  errorMessage,
+} from "@reemus/harness-agency-core";
 import {
   AGENCY_CONTROL_SOCKET_ENV,
   AGENCY_END_FILE_ENV,
@@ -13,7 +17,6 @@ import {
   ensureAgencyTempDirectory,
   slugifyAbsolutePath,
 } from "../constants.js";
-import {errorMessage} from "../utils/errors.js";
 import {readJsonFileIfExists} from "../utils/filesystem.js";
 import {resolveExtensionSelection} from "./extension-selection.js";
 

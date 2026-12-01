@@ -1,6 +1,10 @@
 import {describe, expect, test} from "vitest";
-import type {AgencyConfig, Agent, InvalidAgent} from "../agent/types.js";
-import {AgentSettingsSchema} from "../agent/types.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  AgentSettingsSchema,
+  type InvalidAgent,
+} from "@reemus/harness-agency-core";
 import {resolveSubagentModeAgent} from "./subagent-activation.js";
 
 describe("resolveSubagentAgent", () => {

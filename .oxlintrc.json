@@ -100,6 +100,31 @@
       "rules": {"import/no-default-export": "off"}
     },
     {
+      // The core serves every harness, so it depends on none of them.
+      "files": ["packages/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@earendil-works/*",
+                  "@reemus/pi-agency",
+                  "@reemus/pi-agency/*",
+                  "@reemus/claude-agency",
+                  "@reemus/claude-agency/*",
+                  "**/pi/**",
+                  "**/claude/**"
+                ],
+                "message": "The core must not import a harness or a harness package."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Test bodies are long by nature, and fakes and fixtures need loose typing.
       "files": ["**/*.test.ts"],
       "rules": {
@@ -117,7 +142,7 @@
     // Structure.
     {
       "files": [
-        "packages/pi/src/agent/prompt-sources.ts",
+        "packages/core/src/prompt-sources.ts",
         "packages/pi/src/subagent-tool/extension-selection.ts",
         "packages/pi/src/subagent-tool/renderer.ts",
         "packages/pi/src/subagent-tool/tool.ts"
@@ -142,15 +167,15 @@
     },
     {
       "files": [
-        "packages/pi/src/agent/config.ts",
-        "packages/pi/src/agent/prompt-sources.ts",
+        "packages/core/src/config.ts",
+        "packages/core/src/prompt-sources.ts",
         "packages/pi/src/launchers/herdr/client.ts",
         "packages/pi/src/session/inspection/request-capture.ts"
       ],
       "rules": {"typescript/no-unsafe-assignment": "off"}
     },
     {
-      "files": ["packages/pi/src/agent/prompt-sources.ts"],
+      "files": ["packages/core/src/prompt-sources.ts"],
       "rules": {"typescript/no-unsafe-return": "off"}
     },
     {
@@ -159,15 +184,15 @@
         "packages/pi/src/pi-internals.ts",
         "packages/pi/src/subagent-tool/extension-selection.ts",
         "packages/pi/src/utils/concurrency.ts",
-        "packages/pi/src/utils/errors.ts",
+        "packages/core/src/utils/errors.ts",
         "packages/pi/src/utils/filesystem.ts",
-        "packages/pi/src/utils/text.ts"
+        "packages/core/src/utils/text.ts"
       ],
       "rules": {"typescript/no-unsafe-type-assertion": "off"}
     },
     {
       "files": [
-        "packages/pi/src/agent/prompt.ts",
+        "packages/core/src/prompt.ts",
         "packages/pi/src/index.ts",
         "packages/pi/src/session/cmds/resources.ts",
         "packages/pi/src/session/cmds/system-prompt.ts",
@@ -177,7 +202,7 @@
     },
     {
       "files": [
-        "packages/pi/src/agent/prompt-section.ts",
+        "packages/core/src/prompt-section.ts",
         "packages/pi/src/launchers/herdr/client.ts"
       ],
       "rules": {"typescript/strict-void-return": "off"}

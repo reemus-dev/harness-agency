@@ -3,18 +3,15 @@ import {existsSync, readFileSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 import {Liquid} from "liquidjs";
-import {errorMessage} from "../utils/errors.js";
-import {readdirIfExists} from "../utils/filesystem.js";
 import {
   type PromptRenderState,
   registerPromptSection,
 } from "./prompt-section.js";
-import type {PromptSource} from "./prompt-sources.js";
-import {trackPromptSources} from "./prompt-sources.js";
+import {type PromptSource, trackPromptSources} from "./prompt-sources.js";
 import {stripPrettierDirectives} from "./prompt-text.js";
 import type {AgencyConfig, Agent} from "./types.js";
-
-export type {PromptSource} from "./prompt-sources.js";
+import {errorMessage} from "./utils/errors.js";
+import {readdirIfExists} from "./utils/filesystem.js";
 
 const TEMPLATE_EXT = ".md";
 

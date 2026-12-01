@@ -2,7 +2,7 @@ import {mkdtemp, readFile, rm, stat} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import type {AgentModelTarget} from "../agent/types.js";
+import type {AgentModelTarget} from "@reemus/harness-agency-core";
 import {allocateModelTarget, modelPoolStatePath} from "./model-pool.js";
 
 const tempDirs: string[] = [];

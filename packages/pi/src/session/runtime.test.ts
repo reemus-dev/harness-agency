@@ -6,19 +6,21 @@ import type {
   ExtensionContext,
   ToolInfo,
 } from "@earendil-works/pi-coding-agent";
-import {loadAgencyConfig} from "../agent/config.js";
-import type {AgencyConfig, Agent} from "../agent/types.js";
-import {AgentSettingsSchema} from "../agent/types.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  AgentSettingsSchema,
+  loadAgencyConfig,
+} from "@reemus/harness-agency-core";
 import type {AgencyMode} from "./mode.js";
 import {AgentRuntime} from "./runtime.js";
 
 vi.mock("../utils/pi-settings.js", () => ({
   readPiAgentDefaults: vi.fn(async () => {}),
 }));
-vi.mock("../agent/config.js", () => ({loadAgencyConfig: vi.fn()}));
-vi.mock("../utils/filesystem.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../utils/filesystem.js")>()),
-  readdirIfExists: vi.fn(async () => []),
+vi.mock("@reemus/harness-agency-core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@reemus/harness-agency-core")>()),
+  loadAgencyConfig: vi.fn(),
 }));
 
 describe("AgentRuntime", () => {

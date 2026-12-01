@@ -4,8 +4,11 @@ import type {
   ExtensionContext,
   SessionEntry,
 } from "@earendil-works/pi-coding-agent";
-import type {AgencyConfig, Agent} from "../agent/types.js";
-import {AgentSettingsSchema} from "../agent/types.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  AgentSettingsSchema,
+} from "@reemus/harness-agency-core";
 import type {AgentRuntime} from "../session/runtime.js";
 import {createPrimaryMode} from "./primary-activation.js";
 

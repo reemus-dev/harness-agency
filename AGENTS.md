@@ -6,6 +6,9 @@ workspace, open source, ships three parts:
 - a Pi extension and the `pi-agency` CLI, together in `packages/pi`
 - a Claude Code mod
 
+`packages/core` holds what every harness shares: settings schemas, config
+loading, and the prompt renderer. It is private and imports no harness.
+
 ## Design constraints
 
 Each part's runtime decides what its code may use:

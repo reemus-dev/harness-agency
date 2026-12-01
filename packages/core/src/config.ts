@@ -3,10 +3,7 @@ import path from "node:path";
 import {filterAsync, sortBy} from "es-toolkit";
 import {parse as parseYaml} from "yaml";
 import {z} from "zod";
-import {globalAgencyDir} from "../constants.js";
-import {errorMessage} from "../utils/errors.js";
-import {pathExists} from "../utils/filesystem.js";
-import {unindent} from "../utils/text.js";
+import {globalAgencyDir} from "./dirs.js";
 import type {
   AgencyConfig,
   AgencyConfigDir,
@@ -16,6 +13,9 @@ import type {
   InvalidAgent,
 } from "./types.js";
 import {AgencySettingsFileSchema, AgentSettingsSchema} from "./types.js";
+import {errorMessage} from "./utils/errors.js";
+import {pathExists} from "./utils/filesystem.js";
+import {unindent} from "./utils/text.js";
 
 const SETTINGS_FILENAMES = ["settings.yaml", "settings.yml"] as const;
 const AGENT_DEF_EXT = ".md";

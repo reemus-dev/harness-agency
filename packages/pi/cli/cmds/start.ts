@@ -1,14 +1,17 @@
 import os from "node:os";
 import path from "node:path";
 import {defineCommand} from "citty";
-import type {Agent, AgentModelTarget} from "../../src/agent/types.js";
+import {
+  type Agent,
+  type AgentModelTarget,
+  unindent,
+} from "@reemus/harness-agency-core";
 import {agencyLocksDirectory} from "../../src/constants.js";
 import {selectLauncher} from "../../src/launchers/registry.js";
 import {allocateModelTarget} from "../../src/subagent-tool/model-pool.js";
 import {parsePiArgs} from "../../src/subagent-tool/spawn.js";
 import {Subagent} from "../../src/subagent-tool/subagent.js";
 import {createFileSlotLimiter} from "../../src/utils/concurrency.js";
-import {unindent} from "../../src/utils/text.js";
 import {readPrompt, report, splitPiArgs, writeJsonLine} from "../output.js";
 import {CLI_GROUP, findRun, type RunRecord, writeRunRecord} from "../runs.js";
 import {loadSubagent} from "./agents.js";

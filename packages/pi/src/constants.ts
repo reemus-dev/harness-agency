@@ -9,6 +9,7 @@
 import {mkdir, realpath} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import {globalAgencyDir} from "@reemus/harness-agency-core";
 
 /** Custom session entry tag for the persisted Agency selection. */
 export const ACTIVE_AGENT_SELECTION_ENTRY_TYPE = "agency:active-agent";
@@ -44,15 +45,8 @@ export const AGENCY_END_FILE_ENV = "AGENCY_END_FILE";
 // Shared so config-loading, spawn, and prune all resolve the same
 // paths. A divergent copy would split where data is written vs. read.
 
-const AGENTS_DIR = ".agents";
-const AGENCY_DIR = "agency";
 const SESSIONS_DIR = "sessions";
 const STATE_DIR = "state";
-
-/** Global Agency config + data root: `~/.agents/agency`. */
-export function globalAgencyDir(homedir: string = os.homedir()): string {
-  return path.join(homedir, AGENTS_DIR, AGENCY_DIR);
-}
 
 /** Durable subagent session store: `~/.agents/agency/sessions`. */
 export function agencySessionsRoot(homedir: string = os.homedir()): string {

@@ -9,7 +9,7 @@ import {
   visibleWidth,
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
-import type {PromptSource} from "../../agent/prompt.js";
+import type {PromptSource} from "@reemus/harness-agency-core";
 
 export type ContextCost = {
   label: string;

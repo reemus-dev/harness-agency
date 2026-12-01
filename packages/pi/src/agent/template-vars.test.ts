@@ -8,15 +8,15 @@ import type {
   Skill,
   ToolInfo,
 } from "@earendil-works/pi-coding-agent";
-import {createPromptRenderer} from "./prompt.js";
-import {buildTemplateVars} from "./template-vars.js";
 import {
   type AgencyConfig,
   type AgencyConfigDir,
   type AgencyConfigScope,
   type Agent,
   AgentSettingsSchema,
-} from "./types.js";
+  createPromptRenderer,
+} from "@reemus/harness-agency-core";
+import {buildTemplateVars} from "./template-vars.js";
 
 const tempDirs: string[] = [];
 

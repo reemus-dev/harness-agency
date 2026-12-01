@@ -8,7 +8,7 @@ import {
   runMain,
   type RunMainOptions,
 } from "citty";
-import {unindent} from "../src/utils/text.js";
+import {unindent} from "@reemus/harness-agency-core";
 import {agentCommand, agentsCommand} from "./cmds/agents.js";
 import {listCommand, statusCommand} from "./cmds/list.js";
 import {continueCommand, startCommand} from "./cmds/start.js";

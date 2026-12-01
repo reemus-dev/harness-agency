@@ -1,5 +1,5 @@
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
-import type {AgencyConfig, Agent} from "../agent/types.js";
+import type {AgencyConfig, Agent} from "@reemus/harness-agency-core";
 import type {
   AgencyMode,
   AgencyReapplyResult,

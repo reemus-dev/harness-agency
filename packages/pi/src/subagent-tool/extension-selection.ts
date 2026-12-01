@@ -13,7 +13,7 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import type {builtInExtensions as BuiltInExtensions} from "@earendil-works/pi-coding-agent/dist/extensions/index.js";
-import type {AgentSettings} from "../agent/types.js";
+import type {AgentSettings} from "@reemus/harness-agency-core";
 
 const RESOURCE_KEYS = ["extensions", "skills", "prompts", "themes"] as const;
 type ResourceKey = (typeof RESOURCE_KEYS)[number];

@@ -12,7 +12,7 @@ import path from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
 import {afterEach, describe, expect, test} from "vitest";
 import {stringify as stringifyYaml} from "yaml";
-import type {Agent} from "../agent/types.js";
+import type {Agent} from "@reemus/harness-agency-core";
 import {selectLauncher} from "../launchers/registry.js";
 import {Subagent} from "./subagent.js";
 

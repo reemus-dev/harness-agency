@@ -1,6 +1,6 @@
 import {lstat, unlink} from "node:fs/promises";
 import net from "node:net";
-import {errorMessage} from "../utils/errors.js";
+import {errorMessage} from "@reemus/harness-agency-core";
 import {
   type ControlDecodeResult,
   type ControlEndEvent,
