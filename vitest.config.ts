@@ -5,6 +5,7 @@ export default defineConfig({
     environment: "node",
     pool: "forks",
     include: ["**/*.test.ts"],
-    exclude: ["**/node_modules/**", "**/dist/**"],
+    // The mod's tests run under `claude plugin test`, in the mod runtime.
+    exclude: ["**/node_modules/**", "**/dist/**", "packages/claude/tests/**"],
   },
 });

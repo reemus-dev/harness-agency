@@ -53,7 +53,8 @@ run = "node scripts/check-packed.ts"
 
 [tasks.test]
 description = "Run the tests"
-run = "vitest run"
+# The mod's hook tests run in Claude Code's mod runtime, not in Node.
+run = ["vitest run", "claude plugin test packages/claude"]
 
 # ── Fixes ───────────────────────────────────────────────────────────────────
 

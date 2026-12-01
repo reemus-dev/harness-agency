@@ -1,0 +1,67 @@
+import path from "node:path";
+import {expect, test} from "vitest";
+import type {Api, Model} from "@earendil-works/pi-ai";
+import {
+  createPromptRenderer,
+  loadAgencyConfig,
+} from "@reemus/harness-agency-core";
+import {renderClaudePrompt} from "../packages/claude/src/prompt.js";
+import {buildTemplateVars} from "../packages/pi/src/prompt/template-vars.js";
+
+const FIXTURE = path.resolve(import.meta.dirname, "../packages/claude/fixture");
+const MODEL_ID = "parity-model";
+
+// One agent definition must render the same text in every harness, as long as
+// it reads only variables that every harness provides.
+test("Pi and Claude Code render the fixture agent to the same prompt", async () => {
+  const claude = await renderClaudePrompt({root: FIXTURE, model: MODEL_ID});
+  const pi = await renderWithPiVariables();
+
+  expect(claude).toEqual(pi);
+  expect(claude.preamble).toContain(`working in ${process.cwd()} on`);
+  expect(claude.preamble).toContain("AGENCY-FIXTURE-7Q2");
+  expect(claude.preamble).toContain("This note comes from the project scope.");
+  expect(claude.sections.environment).toMatch(
+    /^- Model: parity-model\n- Date: \d{4}-\d{2}-\d{2}$/u,
+  );
+});
+
+async function renderWithPiVariables() {
+  const config = await loadAgencyConfig({
+    homedir: path.join(FIXTURE, "home"),
+    cwd: path.join(FIXTURE, "project"),
+  });
+  const agent = config.agents.find(
+    ({id}) => id === config.settings.defaultAgent,
+  );
+  if (!agent) throw new Error("The fixture has no default agent");
+
+  const renderPrompt = await createPromptRenderer(config);
+  return renderPrompt({
+    agent,
+    vars: buildTemplateVars({
+      systemPromptOptions: {cwd: process.cwd()},
+      subagents: [],
+      selectedModel: model(MODEL_ID),
+      parentSessionId: null,
+      selectedTools: [],
+      selectedSkills: [],
+      allTools: [],
+    }),
+  });
+}
+
+function model(id: string): Model<Api> {
+  return {
+    id,
+    provider: "test",
+    name: id,
+    api: "test-api",
+    baseUrl: "https://example.test",
+    reasoning: false,
+    input: ["text"],
+    cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0},
+    contextWindow: 100_000,
+    maxTokens: 8000,
+  };
+}

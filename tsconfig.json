@@ -3,6 +3,7 @@
   "exclude": [
     "node_modules",
     "packages/claude/hooks",
+    "packages/claude/tests",
     "packages/claude/.claude-plugin"
   ],
   "compilerOptions": {

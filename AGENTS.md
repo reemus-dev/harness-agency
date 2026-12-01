@@ -81,6 +81,14 @@ publish:
 mise run check
 ```
 
+Tests sit beside their source, with two exceptions:
+
+- `tests/` holds tests that span packages, such as the check that Pi and Claude
+  Code render one agent to the same prompt.
+- `packages/claude/tests/` holds the mod's hook tests. They run under
+  `claude plugin test`, in the mod runtime, and stand in for the engine and the
+  render script.
+
 `mise run fix` applies oxlint's safe fixes and formats. npm installs exact
 versions published at least 3 days ago, set in `.npmrc`.
 
