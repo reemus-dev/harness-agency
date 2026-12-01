@@ -989,10 +989,9 @@ Behavior:
   the agent for the current invocation and may differ from earlier invocations.
 - **Result.** Running and terminal details include `agentId`, `continuationId`,
   `invocation`, and `sessionPath`. New conversations also report their selected
-  variant, model, and thinking level when applicable. Output over Pi's
-  `DEFAULT_MAX_BYTES` / `DEFAULT_MAX_LINES` is written to
-  `response-<invocation>.md`. Smaller output remains in the tool result and Pi
-  session.
+  variant, model, and thinking level when applicable. Output over 50 KB or 2000
+  lines is written to `response-<invocation>.md`. Smaller output remains in the
+  tool result and Pi session.
 - **Storage.** Continuation directories retain the existing
   `<cwd>/<parent-session>/<continuationId>` hierarchy. Prompts are stored as
   `prompt-1.md`, `prompt-2.md`, and so on beside the shared `session.jsonl`, and

@@ -23,8 +23,8 @@ import {
 /** Backstop deadline for a live child that never binds its control socket. */
 const STARTUP_TIMEOUT_MS = 30_000;
 
-const RESPONSE_MAX_LINES = 2000;
-const RESPONSE_MAX_BYTES = 50 * 1024;
+export const RESPONSE_MAX_LINES = 2000;
+export const RESPONSE_MAX_BYTES = 50 * 1024;
 
 /**
  * Whether a response is too large to hand back inline. It then goes to a file

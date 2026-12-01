@@ -2,12 +2,12 @@ import {mkdir, mkdtemp, readFile, realpath, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import {
-  DEFAULT_MAX_BYTES,
-  DEFAULT_MAX_LINES,
-} from "@earendil-works/pi-coding-agent";
 import type {Agent} from "@reemus/harness-agency-core";
-import type {Subagent} from "./subagent.js";
+import {
+  RESPONSE_MAX_BYTES,
+  RESPONSE_MAX_LINES,
+  type Subagent,
+} from "./subagent.js";
 import {
   createCompletedSubagentResult,
   createRunningSubagentToolResult,
@@ -73,11 +73,11 @@ describe("subagent tool results", () => {
     {
       limit: "lines",
       response: Array.from(
-        {length: DEFAULT_MAX_LINES + 1},
+        {length: RESPONSE_MAX_LINES + 1},
         (_, index) => `line ${index}`,
       ).join("\n"),
     },
-    {limit: "bytes", response: "x".repeat(DEFAULT_MAX_BYTES + 1)},
+    {limit: "bytes", response: "x".repeat(RESPONSE_MAX_BYTES + 1)},
   ])(
     "writes output exceeding $limit to the numbered response file",
     async ({response}) => {
