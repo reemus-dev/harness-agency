@@ -144,7 +144,8 @@ export function registerSystemPromptCommands(
       sendPreviewMsg(pi, {
         format,
         label: agentLabel(agent),
-        prompt: buildOrderedSystemPrompt(
+        prompt: await buildOrderedSystemPrompt(
+          ctx,
           preview.systemPromptOptions,
           preview.sectionOrder,
         ),

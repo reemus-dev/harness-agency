@@ -14,7 +14,7 @@ import {
   loadAgencyConfig,
   type PromptRenderer,
 } from "@reemus/harness-agency-core";
-import {normalizeBuildSystemPromptOptions} from "../pi-internals.js";
+import {normalizePromptOptions} from "../prompt/pi-prompt.js";
 import {buildTemplateVars} from "../prompt/template-vars.js";
 import {warn} from "../warnings.js";
 import type {AgencyMode, AgencyModeConfig} from "./mode.js";
@@ -277,7 +277,8 @@ export class AgentRuntime {
     warnings: readonly ResolutionWarning[];
   }> {
     const {ctx, agent, onRendered} = params;
-    const systemPromptOptions = normalizeBuildSystemPromptOptions(
+    const systemPromptOptions = await normalizePromptOptions(
+      ctx,
       params.systemPromptOptions,
     );
 

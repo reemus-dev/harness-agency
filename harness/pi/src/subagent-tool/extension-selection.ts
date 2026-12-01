@@ -1,18 +1,16 @@
 import {realpath, stat} from "node:fs/promises";
 import {homedir} from "node:os";
 import path from "node:path";
-import {fileURLToPath, pathToFileURL} from "node:url";
+import {fileURLToPath} from "node:url";
 import {
   DefaultPackageManager,
   getAgentDir,
-  getPackageDir,
   hasTrustRequiringProjectResources,
   parseArgs,
   ProjectTrustStore,
   type ResolvedPaths,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import type {builtInExtensions as BuiltInExtensions} from "@earendil-works/pi-coding-agent/dist/extensions/index.js";
 import type {AgentSettings} from "@reemus/harness-agency-core";
 import {
   assertNoExtensionFlags,
@@ -31,6 +29,16 @@ const RESOURCE_FLAGS: Record<ResourceKey, string> = {
   prompts: "--prompt-template",
   themes: "--theme",
 };
+
+// [UNTIL] Pi exports the names of its built-in extensions. These are the ones
+// its settings documentation lists. Discovery reports a built-in only when it
+// is named here, so a child with exclusions loads no built-in this list lacks.
+export const BUILTIN_EXTENSIONS = [
+  "llama.cpp",
+  "codemode",
+  "tool-search",
+  "mcp",
+];
 
 const REMOTE_SOURCE = /^(?:npm:|git:|github:|https?:|ssh:)/iu;
 const UNSUPPORTED_REMOTE_EXCLUSION = /^(?:git:|github:|https?:|ssh:)/iu;
@@ -66,21 +74,11 @@ export async function resolveExtensionSelection(
   settingsManager.setProjectTrusted(trusted);
   await settingsManager.reload();
 
-  // The inventory is private. A file URL bypasses package exports and Pi's
-  // extension-loader aliases without invoking any extension factories.
-  const {builtInExtensions} = (await import(
-    pathToFileURL(path.join(getPackageDir(), "dist", "extensions", "index.js"))
-      .href
-  )) as {builtInExtensions: typeof BuiltInExtensions};
   const manager = new DefaultPackageManager({
     cwd,
     agentDir,
     settingsManager,
-    builtinExtensions: builtInExtensions.flatMap((extension) =>
-      typeof extension !== "function" && extension.builtin
-        ? [extension.name]
-        : [],
-    ),
+    builtinExtensions: BUILTIN_EXTENSIONS,
   });
   const offline = flags.includes("--offline");
   if (

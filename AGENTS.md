@@ -30,10 +30,15 @@ Each part's runtime decides what its code may use:
 
 | Part            | Runs in                                                      | So the code                                                                                         |
 | --------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Pi extension    | Pi's process: Node, or Bun when Pi is installed with Bun     | uses Node APIs only, never `Bun.*`                                                                  |
+| Pi extension    | Pi's process: Node or Bun. A compiled Pi runs on Bun         | uses Node APIs only, never `Bun.*`, and imports Pi only by package name                             |
 | Claude Code mod | Claude Code's sandbox: no Node, no DOM, I/O only through `$` | imports nothing from the other parts, and runs shared code as a Node script through `$.process.run` |
 | CLI             | Node, from its shebang, with no Pi beside it                 | imports nothing from Pi, and ships as JavaScript, since Node won't strip types under `node_modules` |
 
+- A compiled Pi keeps its code inside its executable, so the extension and the
+  preflight helper import Pi only by package name, never a file from Pi's
+  install folder. Where Pi exports nothing for a job, they go through what it
+  does export: `harness/pi/src/prompt/pi-prompt.ts` has Pi's runner render a
+  prompt. Tests may read Pi's files, since the installed package has them.
 - The CLI reaches Pi only by running the `pi` on `PATH`. Children start that
   way. For the two jobs that need Pi's own code, checking extra Pi flags and
   applying extension exclusions, `cli/pi-preflight.ts` has that `pi` load

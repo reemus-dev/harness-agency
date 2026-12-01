@@ -9,16 +9,18 @@ import {
 } from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
+import {pathToFileURL} from "node:url";
 import {afterEach, expect, test, vi} from "vitest";
-import {ProjectTrustStore} from "@earendil-works/pi-coding-agent";
-import {resolveExtensionSelection} from "./extension-selection.js";
+import {
+  getPackageDir,
+  ProjectTrustStore,
+} from "@earendil-works/pi-coding-agent";
+import {
+  BUILTIN_EXTENSIONS,
+  resolveExtensionSelection,
+} from "./extension-selection.js";
 
-const BUILTIN_PATHS = [
-  "builtin:llama.cpp",
-  "builtin:codemode",
-  "builtin:tool-search",
-  "builtin:mcp",
-];
+const BUILTIN_PATHS = BUILTIN_EXTENSIONS.map((name) => `builtin:${name}`);
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -200,6 +202,22 @@ test.each([
     }
   },
 );
+
+test("names the built-in extensions of the installed Pi", async () => {
+  // The installed package holds Pi's own list on disk but does not export it.
+  const {builtInExtensions} = (await import(
+    pathToFileURL(path.join(getPackageDir(), "dist", "extensions", "index.js"))
+      .href
+  )) as typeof import("@earendil-works/pi-coding-agent/dist/extensions/index.js");
+
+  expect(BUILTIN_EXTENSIONS).toEqual(
+    builtInExtensions.flatMap((extension) =>
+      typeof extension !== "function" && extension.builtin
+        ? [extension.name]
+        : [],
+    ),
+  );
+});
 
 test("passes Pi extension source selectors through unchanged", async () => {
   const sources = [

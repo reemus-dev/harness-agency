@@ -213,7 +213,7 @@ async function previewContext(
     sectionOrder = preview.sectionOrder;
   }
 
-  const prompt = buildOrderedSystemPrompt(options, sectionOrder);
+  const prompt = await buildOrderedSystemPrompt(ctx, options, sectionOrder);
 
   const active = new Set(pi.getActiveTools());
   const children = pi

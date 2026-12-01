@@ -1,6 +1,7 @@
 import {mkdir, mkdtemp, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
+import {pathToFileURL} from "node:url";
 import {Type} from "typebox";
 import {afterEach, expect, test, vi} from "vitest";
 import {
@@ -13,6 +14,7 @@ import {
   type SystemMessage,
 } from "@earendil-works/pi-ai";
 import {convertResponsesMessages} from "@earendil-works/pi-ai/api/openai-responses-shared";
+import {getPackageDir} from "@earendil-works/pi-coding-agent";
 import type {
   AgentEndEvent,
   AgentStartEvent,
@@ -38,12 +40,6 @@ import {AGENCY_AGENT_ID_ENV, AGENCY_SUBAGENT_ID_ENV} from "../constants.js";
 import activate from "../index.js";
 import {createSubagentMode} from "../modes/subagent-activation.js";
 import {
-  buildSystemPrompt,
-  buildSystemPromptSections,
-  diffSystemPromptSections,
-  normalizeBuildSystemPromptOptions,
-} from "../pi-internals.js";
-import {
   CONTEXT_COMMAND_NAME,
   SYSTEM_PROMPT_COMMAND_NAME,
   SYSTEM_PROMPT_CURRENT_COMMAND_NAME,
@@ -52,6 +48,18 @@ import {
 import {measurePromptResources} from "./inspection/context-report.js";
 import {readRequestContext} from "./inspection/context-request.js";
 import {AgentRuntime} from "./runtime.js";
+
+// The fake Pi below builds prompts with Pi's own builder. The installed package
+// holds it on disk but does not export it.
+const {
+  buildSystemPrompt,
+  buildSystemPromptSections,
+  diffSystemPromptSections,
+  normalizeBuildSystemPromptOptions,
+} = (await import(
+  pathToFileURL(path.join(getPackageDir(), "dist", "core", "system-prompt.js"))
+    .href
+)) as typeof import("@earendil-works/pi-coding-agent/dist/core/system-prompt.js");
 
 vi.mock("@reemus/harness-agency-core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@reemus/harness-agency-core")>()),
