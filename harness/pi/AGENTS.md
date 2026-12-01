@@ -16,9 +16,6 @@ build on top of the agent definitions.
 - `src/modes/` — per-mode session lifecycle. One mode per `<mode>-`prefixed file
   (`primary-activation.ts`, `subagent-activation.ts`, `subagent-session.ts`).
   Subagent owns fatal startup policy + control socket wiring
-- `src/session-monitor/` — dormant parent-side session-file monitor: JSONL
-  parsing, live tailing, and coarse child state projection. See
-  `src/session-monitor/__dormant__`.
 - `src/session-control/` — child-hosted Unix control socket: NDJSON protocol,
   server, and parent-side client (Pi-agnostic transport)
 - `src/subagent-tool/` — parent-side orchestration: spawn preparation and the

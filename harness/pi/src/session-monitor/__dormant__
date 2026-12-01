@@ -1,8 +1,0 @@
-Dormant code marker.
-
-This directory is intentionally not wired into Agency runtime behavior today.
-It is retained because the tested session-file parser, tailer, and state projection
-are likely useful for future in-UI child status work.
-
-Keep this marker while runtime code does not import session-monitor. Remove it
-when the monitor is wired back into active behavior.
