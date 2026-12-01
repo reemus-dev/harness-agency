@@ -2,6 +2,8 @@
 _.path = ["{{config_root}}/node_modules/.bin"]
 
 [tools]
+# Listed before node so it takes precedence over the npm 11 that Node bundles.
+"aqua:npm/cli" = "12.2.3"
 node = "26.13.1"
 
 # ── Setup ───────────────────────────────────────────────────────────────────
