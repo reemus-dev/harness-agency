@@ -16,12 +16,13 @@ Pi session's base instructions and optionally adjust tools, model, thinking
 level, and skills.
 
 Agency also supports **subagents**: the same definitions activated in a
-standalone child session (`pi --subagent <agent>`), plus a `subagent` tool that
-lets a primary session spawn one and collect its result. The `pi-agency` CLI
-starts and collects the same children from any shell, such as Claude Code or a
-plain terminal. A subagent is a runtime topology, not a separate prompt format.
-Child sessions expose a control socket for status, abort, and completion. Live
-in-UI child status is the remaining piece — see `future.md`.
+standalone child session (`pi` started with `AGENCY_SUBAGENT_ID` set to the
+agent's id), plus a `subagent` tool that lets a primary session spawn one and
+collect its result. The `pi-agency` CLI starts and collects the same children
+from any shell, such as Claude Code or a plain terminal. A subagent is a runtime
+topology, not a separate prompt format. Child sessions expose a control socket
+for status, abort, and completion. Live in-UI child status is the remaining
+piece — see `future.md`.
 
 ## Configuration layout
 
@@ -312,8 +313,8 @@ rendering rejects empty base instructions.
 
 - `subagent` hides the agent from `/ag-set` in primary sessions and from
   `defaultAgent` startup selection — it exists only to run as a subagent.
-- `primary` is rejected by `--subagent` and hidden from `/ag-set` in subagent
-  sessions.
+- `primary` is rejected by `AGENCY_SUBAGENT_ID` and hidden from `/ag-set` in
+  subagent sessions.
 - `all` allows both.
 
 `mode` is required. Omitting it makes the agent invalid unless it is inherited
@@ -359,7 +360,7 @@ and codemode calls. Agency reapplies the current definition's flags on every
 continuation. Do not repeat these names in tool selectors: they are absent from
 the registry and would produce unmatched-selector warnings. Primary sessions use
 their existing permission configuration. Definition flags apply only to
-Agency-spawned children, not manual `pi --subagent` launches.
+Agency-spawned children, not manual `AGENCY_SUBAGENT_ID` launches.
 
 ### Skills and extensions
 
@@ -608,6 +609,10 @@ Prompt templates receive these variables:
 
 | Variable                  | Meaning                                                                                                                 |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `harness`                 | `pi`. `claude` when Claude Code renders the agent.                                                                      |
+| `harnessName`             | `Pi`.                                                                                                                   |
+| `isPi`                    | True.                                                                                                                   |
+| `isClaude`                | False.                                                                                                                  |
 | `cwd`                     | Current working directory.                                                                                              |
 | `date`                    | Current date as `YYYY-MM-DD`.                                                                                           |
 | `platform`                | Node platform.                                                                                                          |
@@ -821,14 +826,14 @@ model. If the Default Pi model cannot be restored, Agency warns.
 ## Subagent mode
 
 ```bash
-pi --subagent <agent-id>
+AGENCY_SUBAGENT_ID=scout pi
 ```
 
-The `--subagent` flag switches the session into subagent mode: Agency resolves
-the referenced definition at session start and activates it exactly as a
-primary-session selection would (system prompt, model, thinking, tools, skills).
-The flag accepts an agent id, resolved against the normal global + project
-catalogs.
+The `AGENCY_SUBAGENT_ID` environment variable switches the session into subagent
+mode. Agency resolves the definition with that id at session start, against the
+normal global + project catalogs, and applies its system prompt, tools, and
+skills as a primary-session selection would. Model and thinking stay as Pi
+starts with them, because only a child that Agency starts gets a model target.
 
 Activation hooks `session_start`, so it applies in interactive TUI sessions and
 headless `--mode json`/`-p` print runs alike.
@@ -840,7 +845,7 @@ the project cwd whose `.agents/agency` config they use.
 ### Control socket
 
 ```bash
-AGENCY_CONTROL_SOCKET=/tmp/agency-child.sock pi --subagent scout
+AGENCY_CONTROL_SOCKET=/tmp/agency-child.sock AGENCY_SUBAGENT_ID=scout pi
 ```
 
 When `AGENCY_CONTROL_SOCKET` is set in subagent mode, Agency starts a
@@ -895,8 +900,8 @@ Unix socket paths may be unlinked and rebound. Existing non-socket paths are
 rejected and preserved. On shutdown, Agency closes clients, closes the server,
 and unlinks only the socket path it successfully bound.
 
-Manual `pi --subagent <agent>` launches do not need `AGENCY_CONTROL_SOCKET`.
-They simply run without a control channel.
+Manual `AGENCY_SUBAGENT_ID` launches do not need `AGENCY_CONTROL_SOCKET`. They
+simply run without a control channel.
 
 ### End file
 
@@ -929,10 +934,10 @@ never fatal.
 Activating a subagent records the selection (agent id) in the session, so child
 sessions are self-describing:
 
-- `pi --session <file>` without the flag restores the agent by id from the
-  catalogs.
-- `pi --session <file> --subagent <agent>` re-activates explicitly. Repeated
-  resumes append no duplicate selection entries.
+- `pi --session "$file"` without the variable opens a primary session, which
+  restores the saved agent by id from the catalogs.
+- `AGENCY_SUBAGENT_ID=scout pi --session "$file"` re-activates subagent mode.
+  Repeated resumes append no duplicate selection entries.
 
 ### Commands in subagent sessions
 
@@ -1010,7 +1015,7 @@ Behavior:
 - **Failure.** A child-side abort surfaces as `failed` / `agent_aborted`. Parent
   abort (Escape) or socket loss ends the call with an error and tears the child
   down.
-- **Parent-only.** Not registered in `--subagent` sessions — recursion is off.
+- **Parent-only.** Not registered in subagent sessions — recursion is off.
 - **Cleanup.** On session shutdown, running children are killed and sockets
   closed. Continuation dirs persist for post-mortem and age-based pruning.
 

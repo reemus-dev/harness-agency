@@ -1,8 +1,9 @@
 # Known Issues
 
-Findings from a full review of the extension. We are aware of these issues, but
-they don't seem high value enough or worthwhile actually addressing. They are
-recorded here so they aren't re-discovered and re-litigated in future reviews.
+Findings from a full review of the extension. The first section must be fixed
+before the first publish. We are aware of the rest, but they don't seem high
+value enough or worthwhile actually addressing. They are recorded here so they
+aren't re-discovered and re-litigated in future reviews.
 
 ## Fix before the first publish
 

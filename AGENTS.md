@@ -23,8 +23,8 @@ harness package only when it needs that harness's types or packages.
 
 Each harness declares its own settings keys, `harness/pi/src/config.ts` and
 `harness/claude/src/config.ts`, and the core loads them from their prefixed
-form. Each adds its own template variables to the shared ones:
-`harness/pi/src/prompt/` for Pi, `harness/claude/src/prompt.ts` for Claude Code.
+form. The core builds the template variables every harness shares. Pi adds its
+own in `harness/pi/src/prompt/`, and Claude Code adds none.
 
 [`docs/reference.md`](docs/reference.md) lists every settings key, variable,
 tag, and command against each harness. Update it with any change to one.

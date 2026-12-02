@@ -1,10 +1,11 @@
 # Agency reference
 
 What Agency supports on each harness: every settings key, template variable,
-template tag, command, and environment variable.
+template tag, command, tool, and environment variable.
 
-One agent file can serve both harnesses. A feature marked "no" for a harness is
-accepted there and has no effect, unless its row says otherwise.
+One agent file can serve both harnesses. A settings key or tag marked "no" for a
+harness is accepted there and has no effect. A variable, command, or tool marked
+"no" does not exist there.
 
 For Pi's behaviour in depth, see [the Pi README](../harness/pi/README.md). For
 the Claude Code mod, see [its README](../harness/claude/README.md).
@@ -16,7 +17,8 @@ the Claude Code mod, see [its README](../harness/claude/README.md).
 | `~/.agents/agency`, or the one `AGENCY_DIR` names | Global `settings.yaml`, `agents/`, and `templates/`. On Pi, also sessions and state |
 | `.agents/agency` in the project                   | Project `settings.yaml`, `agents/`, and `templates/`                                |
 
-Project settings, agents, and templates replace global ones of the same name.
+A project's settings key, agent file, or template replaces the global one of the
+same name.
 
 ## Settings
 
@@ -24,7 +26,9 @@ A key that belongs to one harness carries that harness's prefix, `pi.` or
 `claude.`. A key without a prefix means the same on every harness.
 
 Each harness skips the other harness's keys without checking them. Any other key
-it does not know is an error, such as `models` without its prefix.
+it does not know is an error, such as `models` without its prefix. Invalid YAML,
+or an error at the top level of either file, stops Agency from loading any
+settings. An error in an agent's merged settings leaves only that agent out.
 
 ### Top-level keys
 
@@ -39,28 +43,33 @@ it does not know is an error, such as `models` without its prefix.
 | `pi.skills`              | yes | no          | The default for each agent's `pi.skills`                      |
 | `claude.excludeSections` | no  | yes         | The default for each agent's `claude.excludeSections`         |
 
+A harness's own `defaultAgent` wins wherever it is written, so a global
+`pi.defaultAgent` beats a project's `defaultAgent` on Pi. On Pi,
+`AGENCY_AGENT_ID` and an agent chosen with `/ag-set` come before either.
+
 ### Agent keys
 
 These sit under `agents.<id>`.
 
-| Key                      | Pi  | Claude Code | Meaning                                                                                                          |
-| ------------------------ | --- | ----------- | ---------------------------------------------------------------------------------------------------------------- |
-| `name`                   | yes | yes         | Display name. Claude Code shows it in the status line                                                            |
-| `description`            | yes | no          | What the agent is for. Pi shows it to an agent that can spawn this one                                           |
-| `mode`                   | yes | partly      | `primary`, `subagent`, or `all`. Claude Code has no subagents, so there a `subagent` agent cannot be the default |
-| `harnesses`              | yes | yes         | The harnesses the agent is for. A harness outside the list does not see the agent. Absent means every harness    |
-| `metadata`               | yes | yes         | Free-form data that Agency does not read                                                                         |
-| `pi.models`              | yes | no          | Model targets. Required on Pi                                                                                    |
-| `pi.variants`            | yes | no          | Named alternative model targets                                                                                  |
-| `pi.tools`               | yes | no          | Tools to add to or remove from the active set                                                                    |
-| `pi.skills`              | yes | no          | Skill selection                                                                                                  |
-| `pi.extensions`          | yes | no          | Extension selection for a subagent                                                                               |
-| `pi.flags`               | yes | no          | Extra `pi` flags for a subagent                                                                                  |
-| `pi.env`                 | yes | no          | Environment variables for a subagent                                                                             |
-| `claude.excludeSections` | no  | yes         | Ids of Claude Code's prompt sections to drop. `"*"` drops every section. A `claude_section` tag still places one |
+| Key                      | Pi  | Claude Code | Meaning                                                                                                                                      |
+| ------------------------ | --- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | yes | yes         | Display name. Claude Code shows it in the status line                                                                                        |
+| `description`            | yes | no          | What the agent is for. Pi shows it to an agent that can spawn this one                                                                       |
+| `mode`                   | yes | partly      | Required. `primary`, `subagent`, or `all`. Agency does not act on Claude Code's subagents, so there a `subagent` agent cannot be the default |
+| `harnesses`              | yes | yes         | The harnesses the agent is for. A harness outside the list does not see the agent. Absent means every harness                                |
+| `metadata`               | yes | yes         | Free-form data that Agency does not read                                                                                                     |
+| `pi.models`              | yes | no          | Model targets. Required on Pi                                                                                                                |
+| `pi.variants`            | yes | no          | Named alternative model targets                                                                                                              |
+| `pi.tools`               | yes | no          | Tools to add to or remove from the active set                                                                                                |
+| `pi.skills`              | yes | no          | Skill selection                                                                                                                              |
+| `pi.extensions`          | yes | no          | Extension selection for a subagent                                                                                                           |
+| `pi.flags`               | yes | no          | Extra `pi` flags for a subagent                                                                                                              |
+| `pi.env`                 | yes | no          | Environment variables for a subagent                                                                                                         |
+| `claude.excludeSections` | no  | yes         | Ids of Claude Code's prompt sections to drop. `"*"` drops every section. A `claude_section` tag still places one                             |
 
 Settings merge by whole value: an agent's key replaces the top-level default,
-and a project's key replaces the global one.
+and a project's key replaces the global one. The Pi README gives the shape of
+each `pi.` value.
 
 ## Template variables
 
@@ -91,17 +100,23 @@ are strict. Put a Pi variable inside `{{% if isPi %}}`.
 
 Liquid's own tags work on both harnesses.
 
-| Tag                                 | Pi                                                              | Claude Code                                                                       |
-| ----------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `{{% render "name" %}}`             | Renders a partial from `templates/`, or a file by absolute path | The same                                                                          |
-| `{{% section "name" %}}`            | Replaces or places the section of Pi's prompt with that name    | Becomes a prompt section with the id `agency:<name>`, at its place                |
-| `{{% claude_section "id" %}}`       | Renders nothing                                                 | Puts that section of Claude Code's prompt here, even an excluded one              |
-| `{{% claude_sections_remaining %}}` | Renders nothing                                                 | Puts here every section that is neither placed nor excluded. At most once         |
-| `{{% claude_cache_boundary %}}`     | Renders nothing                                                 | Ends the part of the prompt that Claude Code caches across sessions. At most once |
+| Tag                                           | Pi                                                                                                            | Claude Code                                                                                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{{% render "name" %}}`                       | Renders a partial from `templates/`, or a file by absolute path                                               | The same                                                                                                                                                                  |
+| `{{% section "name" %}}`…`{{% endsection %}}` | Replaces or places the section of Pi's prompt with that name. An empty one keeps Pi's text and sets its place | Becomes a prompt section with the id `agency:<name>`, at its place. An empty one is left out                                                                              |
+| `{{% claude_section "id" %}}`                 | Renders nothing                                                                                               | Puts that section of Claude Code's prompt here, even an excluded one. An id Claude Code did not give is skipped, and `/ag-prompt` lists it. The same id twice is an error |
+| `{{% claude_sections_remaining %}}`           | Renders nothing                                                                                               | Puts here every section that is neither placed nor excluded. At most once                                                                                                 |
+| `{{% claude_cache_boundary %}}`               | Renders nothing                                                                                               | Ends the part of the prompt that Claude Code caches across sessions. At most once                                                                                         |
 
 On Claude Code, the three `claude_` tags cannot sit inside a `section`, a
 `capture`, or another block that holds its output. An agent file without them is
 added after Claude Code's own sections.
+
+A section name is a quoted lowercase identifier other than `preamble`: letters,
+digits, `_`, and `-`, starting with a letter. Sections do not nest.
+
+On Pi an agent file needs text of its own outside its sections. On Claude Code a
+file may hold tags alone.
 
 What a file leaves unsaid has a default:
 
@@ -113,23 +128,26 @@ What a file leaves unsaid has a default:
   them unplaced. It ends at the first of the agent's own text or the first
   section Claude Code does not cache.
 
-## Commands
+## Commands and tools
 
-| Command                                 | Pi  | Claude Code | Does                                                                                                                                                   |
-| --------------------------------------- | --- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/ag-prompt`                            | yes | yes         | Pi: previews the prompt an agent would render. Claude Code: compares the prompt the session sent with a fresh render, and lists Claude Code's sections |
-| `/ag-prompt-current`, `/ag-prompt-last` | yes | no          | Show the system prompt Pi captured                                                                                                                     |
-| `/ag-set`                               | yes | no          | Selects an agent for the session                                                                                                                       |
-| `/ag-reload`                            | yes | no          | Reloads settings, agents, and templates                                                                                                                |
-| `/ag-resources`, `/ag-context`          | yes | no          | Show the session's resources and baseline context costs                                                                                                |
-| `pi-agency` CLI                         | yes | no          | Starts and collects Pi subagents from a shell                                                                                                          |
+| Command                        | Pi  | Claude Code | Does                                                                                                                                                   |
+| ------------------------------ | --- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/ag-prompt`                   | yes | yes         | Pi: previews the prompt an agent would render. Claude Code: compares the prompt the session sent with a fresh render, and lists Claude Code's sections |
+| `/ag-prompt-last`              | yes | no          | Shows the system prompt Pi last captured                                                                                                               |
+| `/ag-prompt-current`           | yes | no          | Captures the system prompt as it is now. It asks first, because the capture runs a model turn                                                          |
+| `/ag-set`                      | yes | no          | Selects an agent for the session                                                                                                                       |
+| `/ag-reload`                   | yes | no          | Reloads settings, agents, and templates                                                                                                                |
+| `/ag-resources`, `/ag-context` | yes | no          | Show the session's resources and baseline context costs                                                                                                |
+| `subagent` tool                | yes | no          | Lets a primary agent start a subagent and collect its result                                                                                           |
+| `pi-agency` CLI                | yes | no          | Starts and collects Pi subagents from a shell: `agents`, `agent`, `start`, `continue`, `list`, `status`, `wait`, and `stop`                            |
 
 On Claude Code an edit reaches the prompt in a new session, or after `/clear` or
 `/compact`.
 
 ## Environment variables
 
-| Variable          | Pi  | Claude Code | Meaning                                                        |
-| ----------------- | --- | ----------- | -------------------------------------------------------------- |
-| `AGENCY_DIR`      | yes | yes         | The global Agency folder, in place of `~/.agents/agency`       |
-| `AGENCY_AGENT_ID` | yes | no          | The agent a primary Pi session starts with, for that run alone |
+| Variable             | Pi  | Claude Code | Meaning                                                                            |
+| -------------------- | --- | ----------- | ---------------------------------------------------------------------------------- |
+| `AGENCY_DIR`         | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                           |
+| `AGENCY_AGENT_ID`    | yes | no          | The agent a primary Pi session starts with, for that run alone                     |
+| `AGENCY_SUBAGENT_ID` | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts |

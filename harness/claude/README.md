@@ -54,14 +54,22 @@ and says whether they differ. It prints:
   change between releases, so read them here before you name one in a tag or in
   `claude.excludeSections`
 - each name in a tag or in `claude.excludeSections` that matched no section
-- the text of the sent prompt, section by section, and of the fresh render when
-  the two differ. Claude Code draws the first 100,000 characters of one row and
-  says how many it left out
+- the prompt's text, which depends on what the session sent:
+  - When the sent prompt holds the fresh render, one view shows it section by
+    section, then any text that follows the sections. Claude Code adds text
+    there as it sends, and so does an edit that removed the end of the agent.
+  - When the two differ, the sent prompt comes as the blocks Claude Code
+    recorded, which carry no section ids, and the fresh render follows.
+  - Before the first request, and in a session that keeps no transcript, only
+    the fresh render is shown.
+
+Claude Code draws the first 100,000 characters of one row and says how many it
+left out.
 
 In the fullscreen terminal layout and in the desktop app, the prompt's text
 starts closed. Click `▸ Prompt text` to open it, and `▾ System prompt` to close
 the whole report to one line. The terminal's main screen reports no click, so
-the report prints there in full.
+the report starts open there.
 
 ## Requirements
 
@@ -77,10 +85,12 @@ Build the mod from the repository root:
 mise run build
 ```
 
-Start Claude Code with the mod loaded for one session, pointed at the fixture:
+Start Claude Code in the fixture's project, with the mod loaded for one session
+and the fixture as the global Agency folder:
 
 ```sh
-AGENCY_DIR="$PWD/harness/claude/fixture/agency" claude --plugin-dir harness/claude
+cd harness/claude/fixture/project
+AGENCY_DIR="$PWD/../agency" claude --plugin-dir "$PWD/../.."
 ```
 
 Ask for the Agency fixture marker. The fixture agent tells Claude to answer
