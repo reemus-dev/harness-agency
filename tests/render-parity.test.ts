@@ -1,3 +1,4 @@
+import os from "node:os";
 import path from "node:path";
 import {expect, test} from "vitest";
 import {
@@ -11,14 +12,26 @@ import {buildTemplateVars} from "../harness/pi/src/prompt/template-vars.js";
 const FIXTURE = path.resolve(import.meta.dirname, "../harness/claude/fixture");
 const MODEL_ID = "parity-model";
 
+const CLAUDE_HARNESS_LINE = "Harness: claude, Claude Code, false, true";
+const PI_HARNESS_LINE = "Harness: pi, Pi, true, false";
+
 // One agent definition must render the same text in every harness, as long as
-// it reads only variables that every harness provides.
+// it reads only the shared variables. Those that name the harness differ.
 test("Pi and Claude Code render the fixture agent to the same prompt", async () => {
   const claude = await renderClaudePrompt({root: FIXTURE, model: MODEL_ID});
   const pi = await renderWithPiVariables();
 
-  expect(claude).toEqual(pi);
+  expect(claude.preamble).toContain(CLAUDE_HARNESS_LINE);
+  expect(pi.preamble).toContain(PI_HARNESS_LINE);
+  expect({
+    ...claude,
+    preamble: claude.preamble.replace(CLAUDE_HARNESS_LINE, PI_HARNESS_LINE),
+  }).toEqual(pi);
+
   expect(claude.preamble).toContain(`working in ${process.cwd()} on`);
+  expect(claude.preamble).toContain(
+    `You run as ${os.userInfo().username}, whose home is ${os.homedir()}.`,
+  );
   expect(claude.preamble).toContain("AGENCY-FIXTURE-7Q2");
   expect(claude.preamble).toContain("This note comes from the project scope.");
   expect(claude.sections.environment).toMatch(

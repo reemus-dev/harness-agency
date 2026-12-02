@@ -1,6 +1,7 @@
 import type {AsyncLocalStorage} from "node:async_hooks";
 import {
   type Context,
+  type Emitter,
   type Liquid,
   type Parser,
   Tag,
@@ -9,6 +10,7 @@ import {
   type TopLevelToken,
   toPromise,
 } from "liquidjs";
+import {type LayoutState, placePart} from "./layout.js";
 import type {PromptSource, trackPromptSources} from "./sources.js";
 import {trimPromptBlankLines} from "./text.js";
 
@@ -18,6 +20,8 @@ export type PromptRenderState = {
   sources: Record<string, PromptSource>;
   trackSources: boolean;
   inSection: boolean;
+  /** Set for a layout render, which keeps each section at its place. */
+  layout?: LayoutState;
 };
 
 export function registerPromptSection(
@@ -62,7 +66,7 @@ export function registerPromptSection(
         stream.start();
       }
 
-      override async render(ctx: Context) {
+      override async render(ctx: Context, emitter: Emitter) {
         const state = renders.getStore();
         if (!state) {
           throw new TypeError("Section rendered outside an agent prompt");
@@ -105,6 +109,11 @@ export function registerPromptSection(
           }
         } finally {
           state.inSection = false;
+        }
+
+        if (state.layout) {
+          const text = state.sections.get(name) ?? "";
+          placePart(state.layout, emitter, {kind: "section", name, text});
         }
       }
     },

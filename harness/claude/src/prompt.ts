@@ -1,12 +1,11 @@
-import os from "node:os";
 import path from "node:path";
 import {z} from "zod";
 import {
   type AgentPromptOutput,
+  buildSharedTemplateVars,
   createPromptRenderer,
   loadAgencyConfig,
 } from "@reemus/harness-agency-core";
-import {formatLocalDate} from "@reemus/harness-agency-core/utils/date";
 import {ClaudeHarnessSchemas} from "./config.js";
 
 export const RenderInputSchema = z.strictObject({
@@ -42,11 +41,10 @@ export async function renderClaudePrompt(
   ]);
   return renderPrompt({
     agent,
-    vars: {
+    vars: buildSharedTemplateVars({
+      harness: "claude",
       cwd: process.cwd(),
-      date: formatLocalDate(new Date()),
-      platform: os.platform(),
       modelId: input.model,
-    },
+    }),
   });
 }

@@ -6,6 +6,12 @@ import {Liquid} from "liquidjs";
 import type {Agent} from "../config/types.js";
 import {errorMessage} from "../utils/errors.js";
 import {readdirIfExists} from "../utils/filesystem.js";
+import {
+  buildPromptParts,
+  createLayoutState,
+  type PromptPart,
+  registerLayoutTags,
+} from "./layout.js";
 import {type PromptRenderState, registerPromptSection} from "./section.js";
 import {type PromptSource, trackPromptSources} from "./sources.js";
 import {stripPrettierDirectives} from "./text.js";
@@ -33,6 +39,11 @@ export type PromptRenderer = (
   input: PromptRenderInput,
 ) => Promise<AgentPromptOutput>;
 
+/** Renders an agent file to its ordered parts, each section at its place. */
+export type PromptLayoutRenderer = (
+  input: Pick<PromptRenderInput, "agent" | "vars">,
+) => Promise<PromptPart[]>;
+
 /**
  * Creates a prompt renderer bound to the partials in the template folders. A
  * later folder's partial replaces an earlier one of the same name.
@@ -40,6 +51,97 @@ export type PromptRenderer = (
 export async function createPromptRenderer(
   templateDirs: readonly string[],
 ): Promise<PromptRenderer> {
+  const {liquid, renders, renderWithSources} =
+    await createPromptEngine(templateDirs);
+
+  return async (input) => {
+    try {
+      const state: PromptRenderState = {
+        agentPath: input.agent.path,
+        sections: new Map(),
+        sources: {},
+        trackSources: input.onRendered !== undefined,
+        inSection: false,
+      };
+
+      return await renders.run(state, async () => {
+        const render = () => renderAgentFile(liquid, input);
+
+        const source = input.onRendered
+          ? await renderWithSources(input.agent.path, render)
+          : undefined;
+
+        const preamble = source ? source.text : await render();
+        if (!preamble.trim()) {
+          throw new SyntaxError("Agent base instructions must not be empty");
+        }
+
+        if (source) {
+          input.onRendered?.({preamble: source, sections: state.sources});
+        }
+
+        return {
+          preamble,
+          sections: Object.fromEntries(state.sections),
+        };
+      });
+    } catch (error) {
+      throw renderError(input.agent.id, error);
+    }
+  };
+}
+
+/**
+ * Creates a layout renderer over the same partials. An agent file with no text
+ * of its own is valid here, since it may only arrange a harness's sections.
+ */
+export async function createPromptLayoutRenderer(
+  templateDirs: readonly string[],
+): Promise<PromptLayoutRenderer> {
+  const {liquid, renders} = await createPromptEngine(templateDirs);
+
+  return async (input) => {
+    try {
+      const layout = createLayoutState();
+      const state: PromptRenderState = {
+        agentPath: input.agent.path,
+        sections: new Map(),
+        sources: {},
+        trackSources: false,
+        inSection: false,
+        layout,
+      };
+
+      return await renders.run(state, async () =>
+        buildPromptParts(await renderAgentFile(liquid, input), layout),
+      );
+    } catch (error) {
+      throw renderError(input.agent.id, error);
+    }
+  };
+}
+
+// Globals cross the isolated scope of Liquid's render tag.
+function renderAgentFile(
+  liquid: Liquid,
+  input: Pick<PromptRenderInput, "agent" | "vars">,
+): Promise<string> {
+  return liquid.parseAndRender(
+    stripPrettierDirectives(input.agent.promptTemplate),
+    undefined,
+    {globals: input.vars},
+  );
+}
+
+function renderError(agentId: string, cause: unknown) {
+  return new Error(
+    `Agency: failed to render agent "${agentId}": ${errorMessage(cause)}`,
+    {cause},
+  );
+}
+
+/** The Liquid engine with Agency's delimiters, partials, and tags. */
+async function createPromptEngine(templateDirs: readonly string[]) {
   const templates = await loadTemplates(templateDirs);
   const templatePaths = new Map(
     [...templates].map(([name, template]) => [name, template.path]),
@@ -91,52 +193,9 @@ export async function createPromptRenderer(
   const renders = new AsyncLocalStorage<PromptRenderState>();
 
   registerPromptSection(liquid, renders, templatePaths, renderWithSources);
+  registerLayoutTags(liquid, () => renders.getStore()?.layout);
 
-  return async (input) => {
-    try {
-      const state: PromptRenderState = {
-        agentPath: input.agent.path,
-        sections: new Map(),
-        sources: {},
-        trackSources: input.onRendered !== undefined,
-        inSection: false,
-      };
-
-      return await renders.run(state, async () => {
-        // Globals cross the isolated scope of Liquid's render tag.
-        const render = (): Promise<string> => {
-          return liquid.parseAndRender(
-            stripPrettierDirectives(input.agent.promptTemplate),
-            undefined,
-            {globals: input.vars},
-          );
-        };
-
-        const source = input.onRendered
-          ? await renderWithSources(input.agent.path, render)
-          : undefined;
-
-        const preamble = source ? source.text : await render();
-        if (!preamble.trim()) {
-          throw new SyntaxError("Agent base instructions must not be empty");
-        }
-
-        if (source) {
-          input.onRendered?.({preamble: source, sections: state.sources});
-        }
-
-        return {
-          preamble,
-          sections: Object.fromEntries(state.sections),
-        };
-      });
-    } catch (error) {
-      throw new Error(
-        `Agency: failed to render agent "${input.agent.id}": ${errorMessage(error)}`,
-        {cause: error},
-      );
-    }
-  };
+  return {liquid, renders, renderWithSources};
 }
 
 /** Loads `.md` partials by extensionless name. */

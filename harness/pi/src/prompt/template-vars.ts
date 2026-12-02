@@ -1,4 +1,3 @@
-import os from "node:os";
 import type {Api, Model} from "@earendil-works/pi-ai";
 import {
   type BuildSystemPromptOptions,
@@ -9,8 +8,11 @@ import {
   type Skill,
   type ToolInfo,
 } from "@earendil-works/pi-coding-agent";
-import type {AgencyConfigScope} from "@reemus/harness-agency-core";
-import {formatLocalDate} from "@reemus/harness-agency-core/utils/date";
+import {
+  type AgencyConfigScope,
+  buildSharedTemplateVars,
+  type SharedTemplateVars,
+} from "@reemus/harness-agency-core";
 import {escapeXml} from "@reemus/harness-agency-core/utils/text";
 import type {Agent} from "../config.js";
 
@@ -42,13 +44,7 @@ type AgentPromptSubagent = {
   variants: readonly AgentPromptSubagentVariant[];
 };
 
-export type AgentPromptTemplateVars = {
-  cwd: string;
-  date: string;
-  platform: NodeJS.Platform;
-  homedir: string;
-  user: string;
-  modelId: string | null;
+export type AgentPromptTemplateVars = SharedTemplateVars & {
   modelProvider: string | null;
   parentSessionId: string | null;
   contextFiles: readonly PiContextFile[];
@@ -103,12 +99,11 @@ export function buildTemplateVars(
   );
 
   return {
-    cwd: systemPromptOptions.cwd,
-    date: formatLocalDate(new Date()),
-    platform: os.platform(),
-    homedir: os.homedir(),
-    user: os.userInfo().username,
-    modelId: selectedModel?.id ?? null,
+    ...buildSharedTemplateVars({
+      harness: "pi",
+      cwd: systemPromptOptions.cwd,
+      modelId: selectedModel?.id ?? null,
+    }),
     modelProvider: selectedModel?.provider ?? null,
     parentSessionId,
     contextFiles: systemPromptOptions.contextFiles ?? [],
