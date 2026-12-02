@@ -210,6 +210,51 @@ test("with no status command the status line is the agent's name", async ($, on)
   await ui.unmount();
 });
 
+test("the label follows the prompts Claude Code sends, not a preview", async ($, on) => {
+  let answer = exited(0, {
+    stdout: JSON.stringify({agent: AGENT, sections: []}),
+  });
+  on("prompt.compose", () => ({sections: ENGINE_SECTIONS}));
+  on("session.root", () => ({value: PROJECT}));
+  on("process.run", () => answer);
+  on("ui.toast", () => ({value: undefined}));
+  on("ui.render", {component: "StatusLine"}, (engine, e) =>
+    engine.ui.resolve(e).Text({children: withoutStyles(e.props.text ?? "")}),
+  );
+  const statusLine = async () => {
+    const ui = await $.ui.mount({
+      plugin: "agency",
+      surface: "terminal",
+      component: "StatusLine",
+      props: {
+        text: "row",
+        isManaged: false,
+        isWorking: false,
+        maxRows: 5,
+        columns: 80,
+      },
+    });
+    const text = (await ui.find({type: "Text"}))?.text;
+    await ui.unmount();
+    return text;
+  };
+
+  await $.prompt.compose(COMPOSE);
+  expect(await statusLine()).toBe(`${AGENT.id} · row`);
+
+  // What `/context` asks for is a preview of another agent, and sends nothing.
+  answer = exited(0, {
+    stdout: JSON.stringify({agent: {id: "other", name: null}, sections: []}),
+  });
+  await $.prompt.compose({...COMPOSE, traits: ["analysis"]});
+  expect(await statusLine()).toBe(`${AGENT.id} · row`);
+
+  // A prompt left as Claude Code composed it has no agent.
+  answer = exited(1, {stderr: "broken agent\n"});
+  await $.prompt.compose(COMPOSE);
+  expect(await statusLine()).toBe("row");
+});
+
 function withoutStyles(text: string) {
   // eslint-disable-next-line no-control-regex
   return text.replaceAll(/\u001B\[\d+m/gu, "");

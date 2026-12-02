@@ -54,6 +54,8 @@ const isPromptOpen = atom(
 export const register: Register = (on) => {
   /** The sections Claude Code last composed, before Agency arranged them. */
   let lastGiven: SizedSection[] | undefined;
+  /** Whether a prompt composed to be sent has set the label. */
+  let hasSentLabel = false;
 
   on("session.start", async ($, e, next) => {
     const started = await next(e);
@@ -67,9 +69,11 @@ export const register: Register = (on) => {
     // agent shows its reason while an edit can still reach this session.
     void (async () => {
       try {
-        const response = await renderPrompt($, await $.session.model(), []);
-        // A prompt composed meanwhile shows its own, newer answer.
-        if (!lastGiven) await showAgent($, response.agent);
+        const {agent} = await renderPrompt($, await $.session.model(), []);
+        // A prompt composed meanwhile has set the label for what it sent.
+        await update($, agentLabel, (shown) =>
+          hasSentLabel ? shown : labelOf(agent),
+        );
       } catch (error) {
         noticeUnchanged($, error);
       }
@@ -81,6 +85,17 @@ export const register: Register = (on) => {
   on("prompt.compose", async ($, e, next) => {
     // The agent's prompt is for the main agent, not for a teammate it spawns.
     if (e.traits.includes("teammate")) return next(e);
+
+    // The label names the agent of the prompt Claude Code sends. A preview,
+    // such as the one `/ag-prompt` or `/context` asks for, sends nothing.
+    const showAgent = async (agent: RenderResponse["agent"]) => {
+      const isPreview =
+        next.origin.plugin !== "engine" || e.traits.includes("analysis");
+      if (isPreview) return;
+
+      hasSentLabel = true;
+      await update($, agentLabel, () => labelOf(agent));
+    };
 
     const composed = await next(e);
     lastGiven = composed.sections.map(({id, scope, text}) => ({
@@ -100,11 +115,12 @@ export const register: Register = (on) => {
         response.agent === null
           ? composed
           : {sections: fillSections(response.sections, composed.sections)};
-      await showAgent($, response.agent);
+      await showAgent(response.agent);
 
       return arranged;
     } catch (error) {
       noticeUnchanged($, error);
+      await showAgent(null);
       return composed;
     }
   });
@@ -228,11 +244,8 @@ async function renderPrompt(
   return response;
 }
 
-/** Shows the agent as the session's, or shows none. */
-async function showAgent($: EngineInterface, agent: RenderResponse["agent"]) {
-  await update($, agentLabel, () =>
-    agent === null ? null : (agent.name ?? agent.id),
-  );
+function labelOf(agent: RenderResponse["agent"]) {
+  return agent === null ? null : (agent.name ?? agent.id);
 }
 
 /**
