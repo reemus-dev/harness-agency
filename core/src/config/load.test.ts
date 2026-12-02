@@ -8,21 +8,16 @@ import type {HarnessSchemas} from "./types.js";
 
 // A harness with enough of its own keys to exercise the loader. Each harness
 // package tests its real schema.
-const TestAgentSettingsSchema = z.strictObject({
+const TestAgentSchemas = {
   models: z.array(z.string()).nonempty(),
   flags: z.array(z.string()).default([]),
   env: z.record(z.string(), z.string()).default({}),
-});
-const TestRootSettingsSchema = z.strictObject({});
+};
 
-const harness: HarnessSchemas<
-  typeof TestAgentSettingsSchema.shape,
-  typeof TestRootSettingsSchema.shape
-> = {
+const harness: HarnessSchemas<typeof TestAgentSchemas> = {
   id: "pi",
-  agent: TestAgentSettingsSchema,
-  root: TestRootSettingsSchema,
-  agentDefaults: [],
+  agent: TestAgentSchemas,
+  rootDefaults: ["flags"],
 };
 
 const tempDirs: string[] = [];
@@ -326,6 +321,7 @@ describe("agency config loading", () => {
 
     await writeAgent(globalDir, "ours.md", "ours");
     await writeAgent(globalDir, "theirs.md", "theirs");
+    await writeAgent(projectDir, "theirs.md", "theirs, replaced");
     await writeAgent(globalDir, "moved.md", "moved");
     await writeSettings(
       globalDir,
@@ -348,6 +344,35 @@ describe("agency config loading", () => {
 
     expect(config.agents.map((agent) => agent.id)).toEqual(["ours"]);
     expect(config.invalidAgents).toEqual([]);
+    expect(config.agentOverrides).toEqual([]);
+  });
+
+  test("a root default reaches each agent that leaves the key out", async () => {
+    const {globalDir, projectDir, load} = await tempAgency();
+
+    await writeAgent(globalDir, "plain.md", "plain");
+    await writeAgent(globalDir, "own.md", "own");
+    await writeSettings(
+      globalDir,
+      [
+        "pi.flags: [--from-root]",
+        "agents:",
+        "  plain: {mode: all, pi.models: [default]}",
+        "  own: {mode: all, pi.models: [default], pi.flags: [--own]}",
+        "",
+      ].join("\n"),
+    );
+    // A later file that leaves the key out keeps the earlier file's value.
+    await writeSettings(projectDir, "disableAgents: []\n");
+
+    const config = await load();
+
+    expect(
+      config.agents.map((agent) => [agent.id, agent.settings.flags]),
+    ).toEqual([
+      ["own", ["--own"]],
+      ["plain", ["--from-root"]],
+    ]);
   });
 
   test("skips another harness's keys without validating them", async () => {

@@ -137,8 +137,8 @@ arrays are replaced wholesale rather than deep-merged. Omitted properties are
 inherited, and schema defaults are applied only after the effective entry is
 merged.
 
-Top-level `tools` and `skills` are optional defaults for agent definitions. For
-each property, the first supplied value wins:
+Top-level `pi.tools` and `pi.skills` are optional defaults for agent
+definitions. For each property, the first supplied value wins:
 
 1. Project agent property
 2. Global agent property
@@ -146,9 +146,9 @@ each property, the first supplied value wins:
 4. Global top-level property
 5. Preserve active tools and expose all loaded skills
 
-Maps replace wholesale. An agent's `tools: {}` clears inherited tool modifiers,
-and `skills: {base: default}` restores the loaded skill selection. These
-defaults apply to Agency agents, not plain Pi sessions.
+Maps replace wholesale. An agent's `pi.tools: {}` clears inherited tool
+modifiers, and `pi.skills: {base: default}` restores the loaded skill selection.
+These defaults apply to Agency agents, not plain Pi sessions.
 
 Malformed YAML or an invalid settings-file envelope, including unknown top-level
 keys or a non-map `agents` value, is a file error that aborts config loading.
@@ -267,11 +267,11 @@ Target values override matching base `env` values. Agency's control variables
 override both. The selected target's overrides apply equally to top-level and
 variant pools.
 
-The cursor is coordinated across Agency processes sharing the same home
-directory. State lives under
-`~/.agents/agency/state/<agent-definition-path-slug>/round-robin.json`. Each
-agent's default pool and named variant pools advance independently.
-Single-target pools do not write cursor state.
+The cursor is coordinated across Agency processes sharing the same global Agency
+folder. State lives in that folder, under
+`state/<agent-definition-path-slug>/round-robin.json`. Each agent's default pool
+and named variant pools advance independently. Single-target pools do not write
+cursor state.
 
 Variants let the primary agent select a task-appropriate model pool while
 retaining the same subagent prompt and capabilities:

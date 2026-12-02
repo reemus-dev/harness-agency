@@ -1,6 +1,6 @@
 import {readdir, readFile} from "node:fs/promises";
 import path from "node:path";
-import {filterAsync, sortBy} from "es-toolkit";
+import {filterAsync, pick, sortBy} from "es-toolkit";
 import {parse as parseYaml} from "yaml";
 import {z} from "zod";
 import {errorMessage} from "../utils/errors.js";
@@ -14,12 +14,11 @@ import {
   type AgencyConfigScope,
   type AgencySettings,
   type Agent,
-  type AgentSettings,
   HARNESS_IDS,
   type HarnessSchemas,
   type InvalidAgent,
-  SharedAgentSettingsShape,
-  SharedRootSettingsShape,
+  SharedAgentSettingsSchema,
+  SharedRootSettingsSchema,
 } from "./types.js";
 
 const SETTINGS_FILENAMES = ["settings.yaml", "settings.yml"] as const;
@@ -52,14 +51,11 @@ type AgentSettingsSource = {
  * Loads merged global/project Agency settings, agents, and template paths, as
  * one harness sees them.
  */
-export async function loadAgencyConfig<
-  A extends z.ZodRawShape,
-  R extends z.ZodRawShape,
->(options: {
+export async function loadAgencyConfig<A extends z.ZodRawShape>(options: {
   cwd: string;
-  harness: HarnessSchemas<A, R>;
+  harness: HarnessSchemas<A>;
   globalDir?: string;
-}): Promise<AgencyConfig<A, R>> {
+}): Promise<AgencyConfig<z.infer<z.ZodObject<A>>>> {
   const harness = harnessKeys(options.harness);
   const globalPath = options.globalDir ?? globalAgencyDir();
   const projectPath = path.join(options.cwd, ".agents", "agency");
@@ -83,8 +79,8 @@ export async function loadAgencyConfig<
     loadAgentPrompts(dirs),
   ]);
   const rootSettings = mergeAgencySettings(settingsByScope);
-  const settings = resolveRootSettings<R>(rootSettings, harness);
-  const loadedAgents = buildAgents<A>(
+  const settings = resolveRootSettings(rootSettings, harness);
+  const loadedAgents = buildAgents<z.infer<z.ZodObject<A>>>(
     settingsByScope,
     loadedPrompts.prompts,
     rootSettings,
@@ -92,6 +88,7 @@ export async function loadAgencyConfig<
   );
   const disabledAgentIds = new Set(settings.disableAgents);
   const isAgentEnabled = ({id}: {id: string}) => !disabledAgentIds.has(id);
+  const isOurs = ({id}: {id: string}) => !loadedAgents.otherHarnessIds.has(id);
 
   return {
     dirs,
@@ -101,7 +98,9 @@ export async function loadAgencyConfig<
       (agent) => !isAgentEnabled(agent),
     ),
     invalidAgents: loadedAgents.invalidAgents.filter(isAgentEnabled),
-    agentOverrides: loadedPrompts.agentOverrides.filter(isAgentEnabled),
+    agentOverrides: loadedPrompts.agentOverrides.filter(
+      (override) => isAgentEnabled(override) && isOurs(override),
+    ),
   };
 }
 
@@ -114,8 +113,8 @@ type HarnessKeys = {
   prefix: string;
   /** The prefixes of the other harnesses, whose keys this one skips. */
   otherPrefixes: readonly string[];
-  /** The agent defaults, as prefixed keys. */
-  agentDefaults: readonly string[];
+  /** The agent keys the root may also set, as prefixed keys. */
+  rootDefaults: readonly string[];
   RootSchema: z.ZodType<Record<string, unknown>>;
   AgentSchema: z.ZodType<Record<string, unknown>>;
 };
@@ -126,9 +125,8 @@ type HarnessKeys = {
  */
 function harnessKeys(harness: {
   id: string;
-  agent: {shape: z.ZodRawShape};
-  root: {shape: z.ZodRawShape};
-  agentDefaults: readonly string[];
+  agent: z.ZodRawShape;
+  rootDefaults: readonly string[];
 }): HarnessKeys {
   const prefix = `${harness.id}.`;
   const prefixed = (shape: z.ZodRawShape) =>
@@ -142,16 +140,16 @@ function harnessKeys(harness: {
     otherPrefixes: HARNESS_IDS.filter((id) => id !== harness.id).map(
       (id) => `${id}.`,
     ),
-    agentDefaults: harness.agentDefaults.map((key) => `${prefix}${key}`),
+    rootDefaults: harness.rootDefaults.map((key) => `${prefix}${key}`),
     RootSchema: z.strictObject({
-      ...SharedRootSettingsShape,
-      [`${prefix}defaultAgent`]: SharedRootSettingsShape.defaultAgent,
-      ...prefixed(harness.root.shape),
+      ...SharedRootSettingsSchema.shape,
+      [`${prefix}defaultAgent`]: SharedRootSettingsSchema.shape.defaultAgent,
+      ...prefixed(pick(harness.agent, harness.rootDefaults)),
       agents: z.record(z.string(), z.unknown()).optional(),
     }),
     AgentSchema: z.strictObject({
-      ...SharedAgentSettingsShape,
-      ...prefixed(harness.agent.shape),
+      ...SharedAgentSettingsSchema.shape,
+      ...prefixed(harness.agent),
     }),
   };
 }
@@ -205,13 +203,16 @@ async function loadAgencySettingsInDir(
   try {
     const source = await readFile(settingsPath, "utf8");
     const yaml: unknown = parseYaml(source) ?? {};
-    const {agents, ...settings} = harness.RootSchema.parse(
-      withoutOtherHarnessKeys(yaml, harness),
-    );
+    const written = withoutOtherHarnessKeys(yaml, harness);
+    const {agents, ...settings} = harness.RootSchema.parse(written);
     return {
       scope: configDir.scope,
       path: settingsPath,
-      settings,
+      // Only the keys the file wrote. A schema default applies after the
+      // merge, where it replaces no value another file wrote.
+      settings: isRecord(written)
+        ? pick(settings, Object.keys(written))
+        : settings,
       agents: isRecord(agents) ? agents : {},
     };
   } catch (cause) {
@@ -245,34 +246,38 @@ function mergeAgencySettings(
  * `<harness>.defaultAgent` replaces `defaultAgent` whenever a file sets it, so
  * a null there means no default agent in this harness.
  */
-function resolveRootSettings<R extends z.ZodRawShape>(
+function resolveRootSettings(
   merged: RawSettings,
   harness: HarnessKeys,
-): AgencySettings<R> {
+): AgencySettings {
+  const settings = SharedRootSettingsSchema.parse(merged);
+
   const ownDefaultAgent = `${harness.prefix}defaultAgent`;
-  const {[ownDefaultAgent]: harnessDefault, ...shared} = merged;
+  if (ownDefaultAgent in merged) {
+    settings.defaultAgent = SharedRootSettingsSchema.shape.defaultAgent.parse(
+      merged[ownDefaultAgent],
+    );
+  }
 
-  const settings = withoutOwnPrefix(shared, harness);
-  if (ownDefaultAgent in merged) settings.defaultAgent = harnessDefault;
-
-  // RootSchema checked each file, and it is built from the shapes that
-  // AgencySettings<R> infers from. Only the prefix differs.
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  return settings as AgencySettings<R>;
+  return settings;
 }
 
 // ── Agents ─────────
 
-function buildAgents<A extends z.ZodRawShape>(
+function buildAgents<S>(
   settingsByScope: readonly ScopedSettings[],
   prompts: ReadonlyMap<string, LoadableAgentPrompt>,
   rootSettings: RawSettings,
   harness: HarnessKeys,
-): Pick<AgencyConfig<A>, "agents" | "invalidAgents"> {
+): Pick<AgencyConfig<S>, "agents" | "invalidAgents"> & {
+  /** The agents that other harnesses run and this one does not. */
+  otherHarnessIds: ReadonlySet<string>;
+} {
   const settings = collectAgentSettings(settingsByScope);
   const ids = new Set([...settings.keys(), ...prompts.keys()]);
-  const agents: Agent<A>[] = [];
+  const agents: Agent<S>[] = [];
   const invalidAgents: InvalidAgent[] = [];
+  const otherHarnessIds = new Set<string>();
 
   for (const id of ids) {
     const prompt = prompts.get(id);
@@ -280,7 +285,10 @@ function buildAgents<A extends z.ZodRawShape>(
     const merged = scopedSettings && mergeAgentSettings(scopedSettings);
 
     // An agent for other harnesses is absent here, not invalid.
-    if (excludesHarness(merged, harness)) continue;
+    if (excludesHarness(merged, harness)) {
+      otherHarnessIds.add(id);
+      continue;
+    }
 
     if (!prompt) {
       const source = scopedSettings!.at(-1)!;
@@ -308,7 +316,7 @@ function buildAgents<A extends z.ZodRawShape>(
       continue;
     }
 
-    const settingsResult = parseAgentSettings<A>(
+    const settingsResult = parseAgentSettings<S>(
       id,
       merged,
       scopedSettings.at(-1)!,
@@ -326,6 +334,7 @@ function buildAgents<A extends z.ZodRawShape>(
   return {
     agents: sortBy(agents, ["id"]),
     invalidAgents: sortBy(invalidAgents, ["id"]),
+    otherHarnessIds,
   };
 }
 
@@ -360,7 +369,7 @@ function mergeAgentSettings(sources: readonly AgentSettingsSource[]): unknown {
   return merged;
 }
 
-const HarnessesSchema = SharedAgentSettingsShape.harnesses.unwrap();
+const HarnessesSchema = SharedAgentSettingsSchema.shape.harnesses.unwrap();
 
 function excludesHarness(merged: unknown, harness: HarnessKeys): boolean {
   if (!isRecord(merged)) return false;
@@ -369,27 +378,32 @@ function excludesHarness(merged: unknown, harness: HarnessKeys): boolean {
   return harnesses.success && !harnesses.data.some((id) => id === harness.id);
 }
 
-function parseAgentSettings<A extends z.ZodRawShape>(
+function parseAgentSettings<S>(
   id: string,
   merged: unknown,
   diagnosticSource: AgentSettingsSource,
   rootSettings: RawSettings,
   harness: HarnessKeys,
-): {ok: true; settings: AgentSettings<A>} | {ok: false; agent: InvalidAgent} {
+):
+  | {ok: true; settings: Agent<S>["settings"]}
+  | {ok: false; agent: InvalidAgent} {
   let effective = withoutOtherHarnessKeys(merged, harness);
   if (isRecord(effective)) {
     const defaults = Object.fromEntries(
-      harness.agentDefaults.map((key) => [key, rootSettings[key]]),
+      harness.rootDefaults.map((key) => [key, rootSettings[key]]),
     );
     effective = {...defaults, ...effective};
   }
 
   const parsed = harness.AgentSchema.safeParse(effective);
   if (parsed.success) {
-    // AgentSchema is built from the shapes that AgentSettings<A> infers from.
-    // Only the prefix differs.
+    // AgentSchema is built from the shared schema and the harness's own, which
+    // the settings type infers from. Only the prefix differs.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    const settings = withoutOwnPrefix(parsed.data, harness) as AgentSettings<A>;
+    const settings = withoutOwnPrefix(
+      parsed.data,
+      harness,
+    ) as Agent<S>["settings"];
     return {ok: true, settings};
   }
 

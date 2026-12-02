@@ -8,7 +8,7 @@ export const AGENCY_DIR_ENV = "AGENCY_DIR";
 export function globalAgencyDir(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  const override = env[AGENCY_DIR_ENV]?.trim();
+  const override = env[AGENCY_DIR_ENV];
   return override
     ? path.resolve(override)
     : path.join(os.homedir(), ".agents", "agency");

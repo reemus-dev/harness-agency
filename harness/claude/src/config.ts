@@ -4,22 +4,16 @@ import type {HarnessSchemas} from "@reemus/harness-agency-core";
 // The settings Claude Code adds to Agency's shared ones. `settings.yaml`
 // writes each key as `claude.<key>`.
 
-const ClaudeSettingsSchema = z.strictObject({
+const ClaudeAgentSchemas = {
   /**
    * Ids of Claude Code's own prompt sections to leave out. `"*"` names every
    * section.
    */
   excludeSections: z.array(z.string()).optional(),
-});
+};
 
-type ClaudeSettingsShape = typeof ClaudeSettingsSchema.shape;
-
-export const ClaudeHarnessSchemas: HarnessSchemas<
-  ClaudeSettingsShape,
-  ClaudeSettingsShape
-> = {
+export const ClaudeHarnessSchemas: HarnessSchemas<typeof ClaudeAgentSchemas> = {
   id: "claude",
-  agent: ClaudeSettingsSchema,
-  root: ClaudeSettingsSchema,
-  agentDefaults: ["excludeSections"],
+  agent: ClaudeAgentSchemas,
+  rootDefaults: ["excludeSections"],
 };

@@ -80,7 +80,6 @@ describe("Pi's settings", () => {
       const other = field === "tools" ? "skills" : "tools";
       for (const agent of config.agents)
         expect(agent.settings[other]).toEqual(globalDefaults[other]);
-      expect(config.settings[field]).toEqual(projectDefault);
       expect(config.invalidAgents.map((agent) => agent.id)).toEqual([
         "invalid",
       ]);

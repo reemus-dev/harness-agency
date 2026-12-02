@@ -13,7 +13,11 @@ import {
   type AgencyConfigScope,
   createPromptRenderer,
 } from "@reemus/harness-agency-core";
-import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  PiAgentSettingsSchema,
+} from "../config.js";
 import {buildTemplateVars} from "./template-vars.js";
 
 const tempDirs: string[] = [];
@@ -271,22 +275,25 @@ function agent(
   options: {
     name?: string;
     description?: string;
-    mode?: "primary" | "subagent" | "all";
+    mode: "primary" | "subagent" | "all";
     scope?: AgencyConfigScope;
     variants?: Agent["settings"]["variants"];
-  } = {},
+  },
 ): Agent {
   return {
     id,
     path: `/agents/${id}.md`,
     scope: options.scope ?? "project",
-    settings: AgentSettingsSchema.parse({
+    settings: {
       name: options.name,
       description: options.description,
       mode: options.mode,
-      models: [{model: "default", thinking: "default"}],
-      variants: options.variants,
-    }),
+      metadata: {},
+      ...PiAgentSettingsSchema.parse({
+        models: [{model: "default", thinking: "default"}],
+        variants: options.variants,
+      }),
+    },
     promptTemplate: `You are ${id}`,
   };
 }

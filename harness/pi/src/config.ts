@@ -1,9 +1,7 @@
 import {z} from "zod";
-import {
-  type AgencyConfig as HarnessAgencyConfig,
-  type Agent as HarnessAgent,
-  type HarnessSchemas,
-  SharedAgentSettingsShape,
+import type {
+  AgencyConfig as HarnessAgencyConfig,
+  HarnessSchemas,
 } from "@reemus/harness-agency-core";
 
 // The settings Pi adds to Agency's shared ones. `settings.yaml` writes each
@@ -43,7 +41,7 @@ const VariantSchema = z.strictObject({
   models: z.array(ModelTargetSchema).nonempty(),
 });
 
-const PiAgentSettingsSchema = z.strictObject({
+export const PiAgentSettingsSchema = z.strictObject({
   models: z.array(ModelTargetSchema).nonempty(),
   variants: z.record(z.string(), VariantSchema).default({}),
   tools: ToolSelectionSchema.optional(),
@@ -53,28 +51,18 @@ const PiAgentSettingsSchema = z.strictObject({
   env: EnvSchema.default({}),
 });
 
-const PiRootSettingsSchema = z.strictObject({
-  tools: ToolSelectionSchema.optional(),
-  skills: ResourceSelectionSchema.optional(),
-});
-
-type PiAgentShape = typeof PiAgentSettingsSchema.shape;
-type PiRootShape = typeof PiRootSettingsSchema.shape;
-
-export const PiHarnessSchemas: HarnessSchemas<PiAgentShape, PiRootShape> = {
+export const PiHarnessSchemas: HarnessSchemas<
+  typeof PiAgentSettingsSchema.shape
+> = {
   id: "pi",
-  agent: PiAgentSettingsSchema,
-  root: PiRootSettingsSchema,
-  agentDefaults: ["tools", "skills"],
+  agent: PiAgentSettingsSchema.shape,
+  rootDefaults: ["tools", "skills"],
 };
 
+export type AgencyConfig = HarnessAgencyConfig<
+  z.infer<typeof PiAgentSettingsSchema>
+>;
+export type Agent = AgencyConfig["agents"][number];
 /** An agent's settings as Pi holds them: the shared keys plus Pi's own. */
-export const AgentSettingsSchema = z.strictObject({
-  ...SharedAgentSettingsShape,
-  ...PiAgentSettingsSchema.shape,
-});
-
-export type AgentSettings = z.infer<typeof AgentSettingsSchema>;
+export type AgentSettings = Agent["settings"];
 export type AgentModelTarget = z.infer<typeof ModelTargetSchema>;
-export type Agent = HarnessAgent<PiAgentShape>;
-export type AgencyConfig = HarnessAgencyConfig<PiAgentShape, PiRootShape>;

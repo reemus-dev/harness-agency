@@ -31,7 +31,11 @@ import type {
   ToolCallEvent,
 } from "@earendil-works/pi-coding-agent";
 import {loadAgencyConfig} from "@reemus/harness-agency-core";
-import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  PiAgentSettingsSchema,
+} from "../config.js";
 import {AGENCY_AGENT_ID_ENV, AGENCY_SUBAGENT_ID_ENV} from "../constants.js";
 import activate from "../index.js";
 import {createSubagentMode} from "../modes/subagent-activation.js";
@@ -629,12 +633,15 @@ async function fixture() {
     id: "planner",
     path: path.join(dirs.project.agentsPath, "planner.md"),
     scope: "project",
-    settings: AgentSettingsSchema.parse({
+    settings: {
       mode: "primary",
-      models: [{model: "default", thinking: "default"}],
-      skills: {base: "none", include: ["alpha"]},
-      tools: {exclude: ["grep", "bash"]},
-    }),
+      metadata: {},
+      ...PiAgentSettingsSchema.parse({
+        models: [{model: "default", thinking: "default"}],
+        skills: {base: "none", include: ["alpha"]},
+        tools: {exclude: ["grep", "bash"]},
+      }),
+    },
     promptTemplate: `Agency base
 {{% section "catalog" %}}{{% render "policy" %}}{{% endsection %}}
 {{% section "extension_section" %}}   {{% endsection %}}
@@ -646,12 +653,15 @@ async function fixture() {
     ...agent,
     id: "reviewer",
     path: path.join(dirs.project.agentsPath, "reviewer.md"),
-    settings: AgentSettingsSchema.parse({
+    settings: {
       mode: "primary",
-      models: [{model: "default", thinking: "default"}],
-      skills: {base: "all"},
-      tools: {},
-    }),
+      metadata: {},
+      ...PiAgentSettingsSchema.parse({
+        models: [{model: "default", thinking: "default"}],
+        skills: {base: "all"},
+        tools: {},
+      }),
+    },
     promptTemplate: `Other base
 {{% section "skills" %}}{{% endsection %}}
 {{% section "catalog" %}}Other policy{{% endsection %}}`,

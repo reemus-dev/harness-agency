@@ -4,7 +4,7 @@ import {Readable} from "node:stream";
 import {text} from "node:stream/consumers";
 import {z} from "zod";
 import {isNodeSystemError} from "@reemus/harness-agency-core/utils/errors";
-import {AgentSettingsSchema} from "../src/config.js";
+import {PiAgentSettingsSchema} from "../src/config.js";
 import {PACKAGE_DIR} from "../src/package-dir.js";
 import {
   excludesExtensions,
@@ -45,7 +45,7 @@ const HELPER_PI_ARGS = [
 export const PreflightRequestSchema = z.strictObject({
   cwd: z.string(),
   agencyExtensionPath: z.string(),
-  selection: AgentSettingsSchema.shape.extensions,
+  selection: PiAgentSettingsSchema.shape.extensions,
   /** The agent's own Pi flags. */
   flags: z.array(z.string()),
   /** The caller's extra Pi flags. */

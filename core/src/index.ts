@@ -18,13 +18,8 @@ export {
   type AgencyConfig,
   type AgencyConfigDir,
   type AgencyConfigScope,
-  type AgencySettings,
   type Agent,
-  type AgentMode,
   type AgentOverride,
-  type AgentSettings,
-  type HarnessId,
   type HarnessSchemas,
   type InvalidAgent,
-  SharedAgentSettingsShape,
 } from "./config/types.js";

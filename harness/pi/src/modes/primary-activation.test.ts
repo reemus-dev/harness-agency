@@ -4,7 +4,11 @@ import type {
   ExtensionContext,
   SessionEntry,
 } from "@earendil-works/pi-coding-agent";
-import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  PiAgentSettingsSchema,
+} from "../config.js";
 import type {AgentRuntime} from "../session/runtime.js";
 import {createPrimaryMode} from "./primary-activation.js";
 
@@ -160,10 +164,13 @@ function catalogAgent(id: string, mode: "primary" | "subagent" | "all"): Agent {
     id,
     path: `/agents/${id}.md`,
     scope: "global",
-    settings: AgentSettingsSchema.parse({
+    settings: {
       mode,
-      models: [{model: "default", thinking: "default"}],
-    }),
+      metadata: {},
+      ...PiAgentSettingsSchema.parse({
+        models: [{model: "default", thinking: "default"}],
+      }),
+    },
     promptTemplate: id,
   };
 }

@@ -1,6 +1,10 @@
 import {describe, expect, test} from "vitest";
 import type {InvalidAgent} from "@reemus/harness-agency-core";
-import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  PiAgentSettingsSchema,
+} from "../config.js";
 import {resolveSubagentModeAgent} from "./subagent-activation.js";
 
 describe("resolveSubagentAgent", () => {
@@ -63,10 +67,13 @@ function catalogAgent(params: {
     id: params.id,
     path: `/home/u/.agents/agency/agents/${params.id}.md`,
     scope: "global",
-    settings: AgentSettingsSchema.parse({
+    settings: {
       mode: params.mode,
-      models: [{model: "default", thinking: "default"}],
-    }),
+      metadata: {},
+      ...PiAgentSettingsSchema.parse({
+        models: [{model: "default", thinking: "default"}],
+      }),
+    },
     promptTemplate: "x",
   };
 }

@@ -7,7 +7,11 @@ import type {
   ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import {loadAgencyConfig} from "@reemus/harness-agency-core";
-import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
+import {
+  type AgencyConfig,
+  type Agent,
+  PiAgentSettingsSchema,
+} from "../config.js";
 import type {AgencyMode} from "./mode.js";
 import {AgentRuntime} from "./runtime.js";
 
@@ -227,7 +231,10 @@ function fakeConfig(): AgencyConfig {
   };
 }
 
-function agent(settings: {
+function agent({
+  mode = "subagent",
+  ...settings
+}: {
   mode?: "primary" | "subagent" | "all";
   models: readonly {model: string; thinking: ThinkingLevel}[];
   variants?: Record<
@@ -243,10 +250,11 @@ function agent(settings: {
     id: "scout",
     path: "/agents/scout.md",
     scope: "project",
-    settings: AgentSettingsSchema.parse({
-      mode: "subagent",
-      ...settings,
-    }),
+    settings: {
+      mode,
+      metadata: {},
+      ...PiAgentSettingsSchema.parse(settings),
+    },
     promptTemplate: "Scout the codebase",
   };
 }
