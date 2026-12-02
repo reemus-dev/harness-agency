@@ -135,7 +135,11 @@ async function start(
   return handle;
 }
 
-/** Node script that reports its launch context, then stays alive. */
+/**
+ * Node script that reports its launch context, then stays alive for as long as
+ * this test process does. A killed run skips `afterEach`, and the script's exit
+ * is then what closes its terminal.
+ */
 function reportingChild(): string {
   return [
     "const fs = require('node:fs');",
@@ -148,7 +152,9 @@ function reportingChild(): string {
     "args: process.argv.slice(2),",
     "marker: process.env.REX_BLOCK ?? process.env.HERDR_TAB_ID,",
     "}));",
-    "setInterval(() => {}, 1000);",
+    "setInterval(() => {",
+    `try { process.kill(${process.pid}, 0); } catch { process.exit(0); }`,
+    "}, 1000);",
   ].join("");
 }
 
