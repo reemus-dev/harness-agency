@@ -321,6 +321,114 @@ describe("agency config loading", () => {
     expect(config.agents.map((agent) => agent.id)).toEqual(["planner"]);
   });
 
+  test("an agent for other harnesses is absent, with no diagnostic", async () => {
+    const {globalDir, projectDir, load} = await tempAgency();
+
+    await writeAgent(globalDir, "ours.md", "ours");
+    await writeAgent(globalDir, "theirs.md", "theirs");
+    await writeAgent(globalDir, "moved.md", "moved");
+    await writeSettings(
+      globalDir,
+      [
+        "agents:",
+        "  ours: {mode: all, harnesses: [pi, claude], pi.models: [default]}",
+        // Neither needs a key of this harness, and one has no prompt.
+        "  theirs: {mode: all, harnesses: [claude]}",
+        "  no-prompt: {mode: all, harnesses: [claude]}",
+        "  moved: {mode: all, pi.models: [default]}",
+        "",
+      ].join("\n"),
+    );
+    await writeSettings(
+      projectDir,
+      ["agents:", "  moved: {harnesses: [claude]}", ""].join("\n"),
+    );
+
+    const config = await load();
+
+    expect(config.agents.map((agent) => agent.id)).toEqual(["ours"]);
+    expect(config.invalidAgents).toEqual([]);
+  });
+
+  test("skips another harness's keys without validating them", async () => {
+    const {globalDir, load} = await tempAgency();
+
+    await writeAgent(globalDir, "scout.md", "scout");
+    await writeSettings(
+      globalDir,
+      [
+        "claude.excludeSections: not a list",
+        "agents:",
+        "  scout:",
+        "    mode: all",
+        "    pi.models: [default]",
+        "    claude.excludeSections: 5",
+        "",
+      ].join("\n"),
+    );
+
+    const config = await load();
+
+    expect(config.invalidAgents).toEqual([]);
+    expect(config.agents.map((agent) => agent.settings)).toEqual([
+      {mode: "all", models: ["default"], flags: [], env: {}, metadata: {}},
+    ]);
+    expect(config.settings).toEqual({});
+  });
+
+  test("a harness key without its prefix is an unknown key", async () => {
+    const {globalDir, load} = await tempAgency();
+
+    await writeAgent(globalDir, "scout.md", "scout");
+    await writeSettings(
+      globalDir,
+      [
+        "agents:",
+        "  scout: {mode: all, pi.models: [default], models: [default]}",
+        "",
+      ].join("\n"),
+    );
+
+    const config = await load();
+
+    expect(config.agents).toEqual([]);
+    expect(config.invalidAgents).toMatchObject([{id: "scout"}]);
+    expect(config.invalidAgents[0]?.reason).toContain('"models"');
+
+    const root = await tempAgency();
+    await writeSettings(root.globalDir, "flags: []\n");
+
+    await expect(root.load()).rejects.toThrow(/"flags"/u);
+  });
+
+  test.for([
+    {name: "an agent", harnessDefault: "reviewer", expected: "reviewer"},
+    {name: "none", harnessDefault: "null", expected: null},
+  ])(
+    "this harness's default agent replaces the shared one, with $name",
+    async ({harnessDefault, expected}) => {
+      const {globalDir, projectDir, load} = await tempAgency();
+
+      await writeSettings(
+        globalDir,
+        [
+          "defaultAgent: planner",
+          `pi.defaultAgent: ${harnessDefault}`,
+          "",
+        ].join("\n"),
+      );
+      // Neither a later shared default nor another harness's takes its place.
+      await writeSettings(
+        projectDir,
+        "defaultAgent: other\nclaude.defaultAgent: theirs\n",
+      );
+
+      const config = await load();
+
+      expect(config.settings.defaultAgent).toBe(expected);
+    },
+  );
+
   test("throws for invalid YAML and invalid settings envelopes", async () => {
     const yaml = await tempAgency();
     await writeSettings(yaml.globalDir, "defaultAgent: [broken\n");
