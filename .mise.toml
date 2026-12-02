@@ -54,11 +54,14 @@ description = "Build the Pi extension, the CLI and the Claude mod's render scrip
 run = "npm run build --workspaces --if-present"
 
 [tasks.link]
-description = "Build, then link the pi-agency CLI into ~/.local/bin"
+description = "Build, then copy the Pi package to ~/.local/share/pi-agency and link its CLI into ~/.local/bin"
 depends = ["build"]
+# Pi must load the copy. Beside this checkout's node_modules, the built
+# extension would bind to the Pi installed there, not to the running one.
 run = [
-  'mkdir -p "$HOME/.local/bin"',
-  'ln -sfn "{{config_root}}/harness/pi/dist/cli.mjs" "$HOME/.local/bin/pi-agency"',
+  'mkdir -p "$HOME/.local/bin" "$HOME/.local/share/pi-agency"',
+  'rsync -a --delete "{{config_root}}/harness/pi/dist" "{{config_root}}/harness/pi/package.json" "$HOME/.local/share/pi-agency/"',
+  'ln -sfn "$HOME/.local/share/pi-agency/dist/cli.mjs" "$HOME/.local/bin/pi-agency"',
 ]
 
 [tasks."check:packed"]

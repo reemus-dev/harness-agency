@@ -66,11 +66,16 @@ package's `dist/` with the core and every dependency inlined:
 | `harness/pi`     | `dist/cli.mjs`                             | Node built-ins                |
 | `harness/claude` | `dist/script.mjs`                          | Node built-ins                |
 
-- `harness/pi/package.json` points Pi and the `pi-agency` bin at `dist/`, so
-  build before you run Pi or the CLI against a change. Tests run the source.
+- `harness/pi/package.json` points Pi and the `pi-agency` bin at `dist/`. Tests
+  run the source.
 - Neither output ships Pi's packages. They are optional peers, so npm installs
   no copy beside Agency. A copy there would bind the extension to it in place of
   the running Pi.
+- This checkout's `node_modules` holds such a copy, so do not point your own Pi
+  at `harness/pi`. `mise run link` builds, copies the package to
+  `~/.local/share/pi-agency`, and links `pi-agency` into `~/.local/bin`. List
+  that folder under `packages` in Pi's `settings.json`, and run the task again
+  after a change.
 - Pi supplies its own packages to the extension and to the preflight helper.
 - The built CLI and the mod's script support Node 24 and newer.
 - `harness/pi/src/package-dir.ts` is the one place that names the package
