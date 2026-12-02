@@ -179,7 +179,7 @@ export const register: Register = (on) => {
         );
       }
 
-      return Box({flexDirection: "column", children: rows});
+      return Box({flexDirection: "column", gap: 1, children: rows});
     },
   );
 };
