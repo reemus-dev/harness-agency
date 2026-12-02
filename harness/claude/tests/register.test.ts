@@ -15,7 +15,7 @@ const COMPOSE = {
 const PROJECT = "/project";
 const AGENT = {id: "fixture", name: null};
 
-/** What `$.process.run` resolves once the render script exits. */
+/** What `$.process.run` resolves once the script exits. */
 function exited(exitCode: number, output: {stdout?: string; stderr?: string}) {
   return {
     value: {
@@ -55,8 +55,9 @@ test("sends the composed sections and applies the arrangement the script answers
   ]);
   expect(runs).toHaveLength(1);
   expect(runs[0]?.argv[0]).toBe("node");
-  expect(runs[0]?.argv[1]).toMatch(/\/dist\/render\.mjs$/u);
+  expect(runs[0]?.argv[1]).toMatch(/\/dist\/script\.mjs$/u);
   expect(JSON.parse(runs[0]?.stdin ?? "")).toEqual({
+    command: "render",
     cwd: PROJECT,
     model: COMPOSE.model,
     sections: [

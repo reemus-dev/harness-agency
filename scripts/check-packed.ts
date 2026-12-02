@@ -171,10 +171,11 @@ function checkClaude(temp: string) {
     ".claude-plugin/plugin.json",
     "LICENSE",
     "README.md",
-    "dist/render.mjs",
+    "dist/script.mjs",
     "hooks/hooks.json",
     "hooks/register.ts",
     "package.json",
+    "types/index.d.ts",
   ];
   const packed = files.map((file) => file.path).toSorted();
   if (packed.join("\n") !== expected.join("\n")) {
@@ -183,8 +184,9 @@ function checkClaude(temp: string) {
 
   const fixture = path.join(CLAUDE_DIR, "fixture");
   const output: unknown = JSON.parse(
-    execFileSync(process.execPath, [path.join(dir, "dist/render.mjs")], {
+    execFileSync(process.execPath, [path.join(dir, "dist/script.mjs")], {
       input: JSON.stringify({
+        command: "render",
         cwd: path.join(fixture, "project"),
         model: "check",
         sections: [{id: "memory", scope: "session"}],
@@ -194,7 +196,7 @@ function checkClaude(temp: string) {
     }),
   );
   if (!isRecord(output) || !Array.isArray(output.sections)) {
-    fail("claude: the render script printed an unexpected shape");
+    fail("claude: the script printed an unexpected shape");
   }
   const sections: unknown[] = output.sections;
   const [memory, text, environment] = sections;

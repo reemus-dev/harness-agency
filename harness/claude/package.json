@@ -7,6 +7,7 @@
     ".claude-plugin/plugin.json",
     "hooks/hooks.json",
     "hooks/register.ts",
+    "types/index.d.ts",
     "dist"
   ],
   "type": "module",

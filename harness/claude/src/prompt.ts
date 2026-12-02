@@ -5,24 +5,35 @@ import {
   loadAgencyConfig,
 } from "@reemus/harness-agency-core";
 import {ClaudeHarnessSchemas} from "./config.js";
-import {type Arrangement, arrangeSections} from "./layout.js";
+import {
+  ArrangementSchema,
+  arrangeSections,
+  SectionScopeSchema,
+} from "./layout.js";
 
 export const RenderRequestSchema = z.strictObject({
+  command: z.literal("render"),
   /** The session's project folder. */
   cwd: z.string().min(1),
   model: z.string(),
   /** Every section Claude Code composed, other mods' included, in order. */
   sections: z.array(
-    z.strictObject({id: z.string(), scope: z.enum(["shared", "session"])}),
+    z.strictObject({id: z.string(), scope: SectionScopeSchema}),
   ),
 });
 
 export type RenderRequest = z.infer<typeof RenderRequestSchema>;
 
 /** `agent` is null when Agency has no default agent on Claude Code. */
-export type RenderResponse =
-  | {agent: null}
-  | ({agent: {id: string; name: string | null}} & Arrangement);
+export const RenderResponseSchema = z.union([
+  z.strictObject({agent: z.null()}),
+  z.strictObject({
+    agent: z.strictObject({id: z.string(), name: z.string().nullable()}),
+    ...ArrangementSchema.shape,
+  }),
+]);
+
+export type RenderResponse = z.infer<typeof RenderResponseSchema>;
 
 /**
  * Renders the default agent with Claude Code's variables and arranges it with

@@ -1,25 +1,33 @@
+import {z} from "zod";
 import type {PromptPart} from "@reemus/harness-agency-core";
 
-export type SectionScope = "shared" | "session";
+export const SectionScopeSchema = z.enum(["shared", "session"]);
+
+type SectionScope = z.infer<typeof SectionScopeSchema>;
 
 /** A section of the system prompt as Claude Code composed it. */
 export type GivenSection = {id: string; scope: SectionScope};
 
-/** A section of the arranged prompt. One without `text` is a given section. */
-export type ArrangedSection = {
-  id: string;
-  scope: SectionScope;
-  text?: string;
-};
-
-export type Arrangement = {
-  /** The whole prompt in order. */
-  sections: ArrangedSection[];
+export const ArrangementSchema = z.strictObject({
+  /** The whole prompt in order. A section without `text` is a given one. */
+  sections: z.array(
+    z.strictObject({
+      id: z.string(),
+      scope: SectionScopeSchema,
+      text: z.string().optional(),
+    }),
+  ),
   /** The given sections that a `claude_section` tag placed. */
-  placed: string[];
+  placed: z.array(z.string()),
   /** Names that matched no given section, which may be typos. */
-  unmatched: {tags: string[]; excludes: string[]};
-};
+  unmatched: z.strictObject({
+    tags: z.array(z.string()),
+    excludes: z.array(z.string()),
+  }),
+});
+
+type Arrangement = z.infer<typeof ArrangementSchema>;
+type ArrangedSection = Arrangement["sections"][number];
 
 /** Every section, in `claude.excludeSections`. */
 const EVERY_SECTION = "*";

@@ -59,7 +59,7 @@ package's `dist/` with the core and every dependency inlined:
 | ---------------- | ------------------------------------------ | ----------------------------- |
 | `harness/pi`     | `dist/extension.mjs`, `dist/preflight.mjs` | Pi's packages, Node built-ins |
 | `harness/pi`     | `dist/cli.mjs`                             | Node built-ins                |
-| `harness/claude` | `dist/render.mjs`                          | Node built-ins                |
+| `harness/claude` | `dist/script.mjs`                          | Node built-ins                |
 
 - `harness/pi/package.json` points Pi and the `pi-agency` bin at `dist/`, so
   build before you run Pi or the CLI against a change. Tests run the source.
@@ -105,7 +105,7 @@ Tests sit beside their source, with two exceptions:
   Code render one agent to the same prompt.
 - `harness/claude/tests/` holds the mod's hook tests. They run under
   `claude plugin test`, in the mod runtime, and stand in for the engine and the
-  render script.
+  script.
 
 `mise run fix` applies oxlint's safe fixes and formats. npm installs exact
 versions published at least 3 days ago, set in `.npmrc`.

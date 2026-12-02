@@ -29,6 +29,31 @@ The mod does not act on subagents or teammates. With no default agent it does
 nothing. When a render fails, it shows a notice with the reason and leaves the
 system prompt as Claude Code composed it.
 
+The status line opens with the active agent's name.
+
+## When an edit takes effect
+
+Claude Code records the system prompt at a conversation's first request and
+sends that record on every later turn. So an edit to an agent or to settings
+reaches the prompt in a new session, or after `/clear` or `/compact`. Resuming a
+session sends the recorded prompt.
+
+To send each turn's render while you work on a prompt, start Claude Code with
+`--system-prompt-snapshot off`. Each change then rewrites the prompt cache for
+the whole conversation.
+
+## `/ag-prompt`
+
+`/ag-prompt` compares the system prompt the session sent with a fresh render,
+and says whether they differ. It prints:
+
+- a table of every section Claude Code composed, with its id, side, size, and
+  whether Agency kept, placed, or excluded it. Section ids differ by model and
+  change between releases, so read them here before you name one in a tag or in
+  `claude.excludeSections`
+- each name in a tag or in `claude.excludeSections` that matched no section
+- the path of a file that holds the full text of both prompts
+
 ## Requirements
 
 - A Claude Code release that supports mods. The mod API is early access.
@@ -50,7 +75,8 @@ AGENCY_DIR="$PWD/harness/claude/fixture/agency" claude --plugin-dir harness/clau
 ```
 
 Ask for the Agency fixture marker. The fixture agent tells Claude to answer
-`AGENCY-FIXTURE-7Q2`.
+`AGENCY-FIXTURE-7Q2`. The status line opens with `fixture`, and `/ag-prompt`
+lists the sections of the prompt.
 
 ## License
 
