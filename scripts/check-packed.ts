@@ -133,7 +133,7 @@ function checkPi(temp: string) {
   mkdirSync(path.join(agencyDir, "agents"), {recursive: true});
   writeFileSync(
     path.join(agencyDir, "settings.yaml"),
-    "agents:\n  probe:\n    mode: subagent\n    models: [{model: default, thinking: default}]\n",
+    "agents:\n  probe:\n    mode: subagent\n    pi.models: [{model: default, thinking: default}]\n",
   );
   writeFileSync(path.join(agencyDir, "agents", "probe.md"), "Probe\n");
   const piBin = path.join(temp, "bin");
@@ -149,6 +149,7 @@ function checkPi(temp: string) {
       env: {
         ...process.env,
         HOME: home,
+        AGENCY_DIR: agencyDir,
         // Pi's own command needs node for its shebang.
         PATH: [piBin, path.dirname(process.execPath)].join(path.delimiter),
       },

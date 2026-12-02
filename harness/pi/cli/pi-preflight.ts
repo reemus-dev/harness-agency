@@ -3,8 +3,8 @@ import path from "node:path";
 import {Readable} from "node:stream";
 import {text} from "node:stream/consumers";
 import {z} from "zod";
-import {AgentSettingsSchema} from "@reemus/harness-agency-core";
 import {isNodeSystemError} from "@reemus/harness-agency-core/utils/errors";
+import {AgentSettingsSchema} from "../src/config.js";
 import {PACKAGE_DIR} from "../src/package-dir.js";
 import {
   excludesExtensions,

@@ -9,7 +9,7 @@ import type {
   ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import {visibleWidth, wrapTextWithAnsi} from "@earendil-works/pi-tui";
-import type {Agent} from "@reemus/harness-agency-core";
+import type {Agent} from "../../config.js";
 import {resolveSkills} from "../resolution.js";
 import type {AgentRuntime} from "../runtime.js";
 import {RESOURCES_COMMAND_NAME} from "./names.js";

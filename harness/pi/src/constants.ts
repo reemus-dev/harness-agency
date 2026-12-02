@@ -48,14 +48,14 @@ export const AGENCY_END_FILE_ENV = "AGENCY_END_FILE";
 const SESSIONS_DIR = "sessions";
 const STATE_DIR = "state";
 
-/** Durable subagent session store: `~/.agents/agency/sessions`. */
-export function agencySessionsRoot(homedir: string = os.homedir()): string {
-  return path.join(globalAgencyDir(homedir), SESSIONS_DIR);
+/** Durable subagent session store, in the global Agency folder. */
+export function agencySessionsRoot(agencyDir = globalAgencyDir()): string {
+  return path.join(agencyDir, SESSIONS_DIR);
 }
 
-/** Durable cross-process Agency state: `~/.agents/agency/state`. */
-export function agencyStateRoot(homedir: string = os.homedir()): string {
-  return path.join(globalAgencyDir(homedir), STATE_DIR);
+/** Durable cross-process Agency state, in the global Agency folder. */
+export function agencyStateRoot(agencyDir = globalAgencyDir()): string {
+  return path.join(agencyDir, STATE_DIR);
 }
 
 /** Pi-compatible readable slug for an absolute filesystem path. */

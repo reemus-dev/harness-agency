@@ -1,7 +1,8 @@
 import {chmod, readFile, rm, stat, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import type {Agent} from "@reemus/harness-agency-core";
+import {AGENCY_DIR_ENV} from "@reemus/harness-agency-core";
+import type {Agent} from "../config.js";
 import {
   AGENCY_AGENT_ID_ENV,
   AGENCY_CONTROL_SOCKET_ENV,
@@ -23,7 +24,7 @@ import {
 
 const ROOT = "/tmp/agency-project";
 const CWD = path.join(ROOT, "workspace");
-const HOMEDIR = "/tmp/agency-home";
+const AGENCY_DIR = "/tmp/agency-home";
 const SESSION_ID = "019e5dc6-a64b-7580-b3cd-97f209036fb1";
 const SESSION_TIMESTAMP = "2026-05-25T06:16:00.332Z";
 const GROUP = `${sessionStem(SESSION_TIMESTAMP)}_${SESSION_ID}`;
@@ -57,7 +58,7 @@ const baseAgent: Agent = {
  * Caller-supplied spawn params with the session/home fields optional. The
  * helper fills them with stable test defaults.
  */
-type SpawnDefaults = "homedir" | "sessionId" | "group" | "extensions";
+type SpawnDefaults = "agencyDir" | "sessionId" | "group" | "extensions";
 type SpawnInput = Omit<SubagentSpawnParams, SpawnDefaults> &
   Partial<Pick<SubagentSpawnParams, SpawnDefaults>>;
 
@@ -66,7 +67,7 @@ afterEach(async () => {
   runDirs.clear();
   await Promise.allSettled([
     ...dirs.map((dir) => rm(dir, {recursive: true, force: true})),
-    rm(HOMEDIR, {recursive: true, force: true}),
+    rm(AGENCY_DIR, {recursive: true, force: true}),
   ]);
 });
 
@@ -185,7 +186,7 @@ describe("prepareSubagentSpawn", () => {
 
     // Data dir remains the durable project → parent session → continuation store.
     const expectedDir = path.join(
-      agencySessionsRoot(HOMEDIR),
+      agencySessionsRoot(AGENCY_DIR),
       slugifyCwd(CWD),
       GROUP,
       first.details.continuationId,
@@ -316,7 +317,7 @@ describe("prepareSubagentSpawn", () => {
           continuationId: first.details.continuationId,
           cwd: CWD,
           extensions: {argv: []},
-          homedir: HOMEDIR,
+          agencyDir: AGENCY_DIR,
           sessionId: SESSION_ID,
           group: GROUP,
         }),
@@ -344,7 +345,7 @@ describe("prepareSubagentSpawn", () => {
       prepareSubagentSpawn({
         ...input,
         continuationId: "../outside",
-        homedir: HOMEDIR,
+        agencyDir: AGENCY_DIR,
         sessionId: SESSION_ID,
         group: GROUP,
       }),
@@ -354,7 +355,7 @@ describe("prepareSubagentSpawn", () => {
       prepareSubagentSpawn({
         ...input,
         continuationId: "0123456789abcdef",
-        homedir: HOMEDIR,
+        agencyDir: AGENCY_DIR,
         sessionId: SESSION_ID,
         group: GROUP,
       }),
@@ -387,6 +388,7 @@ describe("prepareSubagentSpawn", () => {
 
     expect(command.env).toEqual({
       SCOUT_DEPTH: "3",
+      [AGENCY_DIR_ENV]: AGENCY_DIR,
       [AGENCY_SUBAGENT_ID_ENV]: "scout",
       [AGENCY_PARENT_SESSION_ID_ENV]: SESSION_ID,
       [AGENCY_CONTROL_SOCKET_ENV]: details.controlSocketPath,
@@ -424,6 +426,7 @@ describe("prepareSubagentSpawn", () => {
       TARGET_ONLY: "caller",
       BASE_ONLY: "base",
       [AGENCY_AGENT_ID_ENV]: "base-agent",
+      [AGENCY_DIR_ENV]: AGENCY_DIR,
       [AGENCY_SUBAGENT_ID_ENV]: "scout",
       [AGENCY_PARENT_SESSION_ID_ENV]: SESSION_ID,
       [AGENCY_CONTROL_SOCKET_ENV]: details.controlSocketPath,
@@ -488,7 +491,7 @@ describe("prepareSubagentSpawn", () => {
 
 async function prepareSpawn(input: SpawnInput): Promise<PreparedSubagentSpawn> {
   const prepared = await prepareSubagentSpawn({
-    homedir: HOMEDIR,
+    agencyDir: AGENCY_DIR,
     sessionId: SESSION_ID,
     group: GROUP,
     extensions: {argv: []},

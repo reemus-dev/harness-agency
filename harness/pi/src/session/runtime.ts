@@ -1,4 +1,3 @@
-import {homedir} from "node:os";
 import type {ThinkingLevel} from "@earendil-works/pi-agent-core";
 import type {
   BuildSystemPromptOptions,
@@ -7,13 +6,12 @@ import type {
   NormalizedBuildSystemPromptOptions,
 } from "@earendil-works/pi-coding-agent";
 import {
-  type AgencyConfig,
-  type Agent,
   type AgentPromptSources,
   createPromptRenderer,
   loadAgencyConfig,
   type PromptRenderer,
 } from "@reemus/harness-agency-core";
+import {type AgencyConfig, type Agent, PiHarnessSchemas} from "../config.js";
 import {normalizePromptOptions} from "../prompt/pi-prompt.js";
 import {buildTemplateVars} from "../prompt/template-vars.js";
 import {warn} from "../warnings.js";
@@ -385,10 +383,13 @@ async function loadRuntimeConfig(ctx: ExtensionContext): Promise<{
 }> {
   const config = await loadAgencyConfig({
     cwd: ctx.cwd,
-    homedir: homedir(),
+    harness: PiHarnessSchemas,
   });
 
-  const renderAgentPrompt = await createPromptRenderer(config);
+  const renderAgentPrompt = await createPromptRenderer([
+    config.dirs.global.templatesPath,
+    config.dirs.project.templatesPath,
+  ]);
 
   for (const agent of config.invalidAgents) {
     ctx.ui.notify(warn.invalidAgent(agent), "warning");

@@ -5,6 +5,7 @@ import {
   loadAgencyConfig,
 } from "@reemus/harness-agency-core";
 import {renderClaudePrompt} from "../harness/claude/src/prompt.js";
+import {PiHarnessSchemas} from "../harness/pi/src/config.js";
 import {buildTemplateVars} from "../harness/pi/src/prompt/template-vars.js";
 
 const FIXTURE = path.resolve(import.meta.dirname, "../harness/claude/fixture");
@@ -27,15 +28,19 @@ test("Pi and Claude Code render the fixture agent to the same prompt", async () 
 
 async function renderWithPiVariables() {
   const config = await loadAgencyConfig({
-    homedir: path.join(FIXTURE, "home"),
+    globalDir: path.join(FIXTURE, "home", ".agents", "agency"),
     cwd: path.join(FIXTURE, "project"),
+    harness: PiHarnessSchemas,
   });
   const agent = config.agents.find(
     ({id}) => id === config.settings.defaultAgent,
   );
   if (!agent) throw new Error("The fixture has no default agent");
 
-  const renderPrompt = await createPromptRenderer(config);
+  const renderPrompt = await createPromptRenderer([
+    config.dirs.global.templatesPath,
+    config.dirs.project.templatesPath,
+  ]);
   return renderPrompt({
     agent,
     vars: buildTemplateVars({

@@ -30,12 +30,8 @@ import type {
   Skill,
   ToolCallEvent,
 } from "@earendil-works/pi-coding-agent";
-import {
-  type AgencyConfig,
-  type Agent,
-  AgentSettingsSchema,
-  loadAgencyConfig,
-} from "@reemus/harness-agency-core";
+import {loadAgencyConfig} from "@reemus/harness-agency-core";
+import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
 import {AGENCY_AGENT_ID_ENV, AGENCY_SUBAGENT_ID_ENV} from "../constants.js";
 import activate from "../index.js";
 import {createSubagentMode} from "../modes/subagent-activation.js";

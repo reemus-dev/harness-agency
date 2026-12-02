@@ -2,17 +2,15 @@ import {mkdir, mkdtemp, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import type {
-  AgencyConfig,
-  AgencyConfigDir,
-  AgencyConfigScope,
-} from "../config/types.js";
 import {
   type AgentPromptOutput,
   type AgentPromptSources,
   createPromptRenderer,
   type PromptRenderer,
 } from "./renderer.js";
+
+/** Two template folders, the project one replacing the global one. */
+type TemplateDirs = {global: string; project: string};
 
 const tempDirs: string[] = [];
 
@@ -24,40 +22,40 @@ afterEach(async () => {
 
 describe("agent prompt rendering", () => {
   test("interpolates template variables with custom delimiters", async () => {
-    const config = await tempConfig();
+    const dirs = await tempTemplateDirs();
 
-    await expect(render(config, "dir: {{# cwd #}}")).resolves.toBe(
+    await expect(render(dirs, "dir: {{# cwd #}}")).resolves.toBe(
       "dir: /proj/app",
     );
   });
 
   test("leaves literal {{ }} braces untouched", async () => {
-    const config = await tempConfig();
+    const dirs = await tempTemplateDirs();
     const template = "Treat {{ value }} and {{value}} as placeholders.";
 
-    await expect(render(config, template)).resolves.toBe(template);
+    await expect(render(dirs, template)).resolves.toBe(template);
   });
 
   test("raw blocks emit template syntax literally", async () => {
-    const config = await tempConfig();
+    const dirs = await tempTemplateDirs();
 
     await expect(
-      render(config, "{{% raw %}}{{# cwd #}}{{% endraw %}}"),
+      render(dirs, "{{% raw %}}{{# cwd #}}{{% endraw %}}"),
     ).resolves.toBe("{{# cwd #}}");
   });
 
   test("unknown variables fail the render and name the agent", async () => {
-    const config = await tempConfig();
+    const dirs = await tempTemplateDirs();
 
-    await expect(render(config, "{{# sklilsXml #}}")).rejects.toThrow(
+    await expect(render(dirs, "{{# sklilsXml #}}")).rejects.toThrow(
       /agent "tester"/u,
     );
   });
 
   test("unknown filters fail the render", async () => {
-    const config = await tempConfig();
+    const dirs = await tempTemplateDirs();
 
-    await expect(render(config, "{{# cwd | frobnicate #}}")).rejects.toThrow(
+    await expect(render(dirs, "{{# cwd | frobnicate #}}")).rejects.toThrow(
       /agent "tester"/u,
     );
   });
@@ -65,24 +63,24 @@ describe("agent prompt rendering", () => {
 
 describe("template partials", () => {
   test("renders a partial by extensionless name", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {"shared-style.md": "Be terse."},
     });
 
-    await expect(render(config, '{{% render "shared-style" %}}')).resolves.toBe(
+    await expect(render(dirs, '{{% render "shared-style" %}}')).resolves.toBe(
       "Be terse.",
     );
   });
 
   test("partials see template variables without explicit arguments", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {
         "context.md":
           "{{% for file in contextFiles %}}{{# file.path #}}{{% endfor %}} in {{# cwd #}} from {{# parentSessionId #}}",
       },
     });
 
-    const output = render(config, '{{% render "context" %}}', {
+    const output = render(dirs, '{{% render "context" %}}', {
       vars: {
         contextFiles: [{path: "AGENTS.md", content: "x"}],
         parentSessionId: "parent-session",
@@ -95,7 +93,7 @@ describe("template partials", () => {
   });
 
   test("render arguments overlay the template variables", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {
         "context.md":
           "{{% for file in files %}}{{# file.path #}}{{% endfor %}}",
@@ -103,7 +101,7 @@ describe("template partials", () => {
     });
 
     const output = render(
-      config,
+      dirs,
       '{{% render "context", files: contextFiles %}}',
       {vars: {contextFiles: [{path: "AGENTS.md", content: "x"}]}},
     );
@@ -112,23 +110,23 @@ describe("template partials", () => {
   });
 
   test("project partials override global partials with the same name", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {"style.md": "global style"},
       project: {"style.md": "project style"},
     });
 
-    await expect(render(config, '{{% render "style" %}}')).resolves.toBe(
+    await expect(render(dirs, '{{% render "style" %}}')).resolves.toBe(
       "project style",
     );
   });
 
   test("empty partial files are skipped in favor of other scopes", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {"style.md": "global style"},
       project: {"style.md": "   "},
     });
 
-    await expect(render(config, '{{% render "style" %}}')).resolves.toBe(
+    await expect(render(dirs, '{{% render "style" %}}')).resolves.toBe(
       "global style",
     );
   });
@@ -136,7 +134,7 @@ describe("template partials", () => {
 
 describe("prompt sections", () => {
   test("strips standalone Prettier directives before rendering agents and partials", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {
         "policy.md":
           "<!-- prettier-ignore-start -->\nPolicy\n<!-- prettier-ignore-end -->",
@@ -158,7 +156,7 @@ describe("prompt sections", () => {
       "Inline <!-- prettier-ignore --> stays.",
     ].join("\n");
     let sources: AgentPromptSources | undefined;
-    const result = await renderOutput(config, template, {
+    const result = await renderOutput(dirs, template, {
       onRendered: (value) => {
         sources = value;
       },
@@ -175,12 +173,12 @@ describe("prompt sections", () => {
       result.sections.catalog,
     );
     expect(sources?.sections.catalog?.children[0]?.label).toBe(
-      path.join(config.dirs.project.templatesPath, "catalog.md"),
+      path.join(dirs.project, "catalog.md"),
     );
   });
 
   test("trims only outer blank lines and clips nested source spans to retained text", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {
         "body.md":
           "{{% if true %}}\r\n\r\n    first  \r\n\r\n    second\r\n\r\n{{% endif %}}",
@@ -196,7 +194,7 @@ describe("prompt sections", () => {
       '{{% section "empty" %}}{{% render "blank" %}}{{% endsection %}}',
     ].join("\n");
     let sources: AgentPromptSources | undefined;
-    const result = await renderOutput(config, template, {
+    const result = await renderOutput(dirs, template, {
       onRendered: (value) => {
         sources = value;
       },
@@ -208,11 +206,11 @@ describe("prompt sections", () => {
       text,
       children: [
         {
-          label: path.join(config.dirs.global.templatesPath, "catalog.md"),
+          label: path.join(dirs.global, "catalog.md"),
           text,
           children: [
             {
-              label: path.join(config.dirs.global.templatesPath, "body.md"),
+              label: path.join(dirs.global, "body.md"),
               text,
               children: [],
             },
@@ -225,11 +223,11 @@ describe("prompt sections", () => {
       text: "",
       children: [],
     });
-    await expect(renderOutput(config, template)).resolves.toEqual(result);
+    await expect(renderOutput(dirs, template)).resolves.toEqual(result);
   });
 
   test("captures partials separately and attributes each output to its sources", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {
         "policy.md": "Stay precise.",
         "catalog.md": 'Tools: {{% render "entry", name: cwd %}}',
@@ -240,7 +238,7 @@ describe("prompt sections", () => {
     });
     let sources: AgentPromptSources | undefined;
     const result = await renderOutput(
-      config,
+      dirs,
       [
         '{{% render "policy" %}}',
         '{{% render "sections" %}}',
@@ -262,21 +260,21 @@ describe("prompt sections", () => {
     expect(sources?.preamble.text).toBe(result.preamble);
     expect(sources?.preamble.children).toEqual([
       {
-        label: path.join(config.dirs.global.templatesPath, "policy.md"),
+        label: path.join(dirs.global, "policy.md"),
         text: "Stay precise.",
         children: [],
       },
     ]);
     expect(sources?.sections.catalog).toEqual({
-      label: path.join(config.dirs.global.templatesPath, "sections.md"),
+      label: path.join(dirs.global, "sections.md"),
       text: result.sections.catalog,
       children: [
         {
-          label: path.join(config.dirs.global.templatesPath, "catalog.md"),
+          label: path.join(dirs.global, "catalog.md"),
           text: "Tools: /proj/app",
           children: [
             {
-              label: path.join(config.dirs.global.templatesPath, "entry.md"),
+              label: path.join(dirs.global, "entry.md"),
               text: "/proj/app",
               children: [],
             },
@@ -287,22 +285,22 @@ describe("prompt sections", () => {
   });
 
   test("isolates concurrent renders and does not retain skipped sections", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {"entry.md": "{{# parentSessionId #}}"},
     });
-    const renderer = await createPromptRenderer(config);
+    const renderer = await createPromptRenderer([dirs.global, dirs.project]);
     const template =
       'Base{{% if parentSessionId %}}{{% section "catalog" %}}{{% render "entry" %}}{{% endsection %}}{{% endif %}}';
     const output = await Promise.all(
       ["first", "second"].map((parentSessionId) =>
-        renderOutput(config, template, {renderer, vars: {parentSessionId}}),
+        renderOutput(dirs, template, {renderer, vars: {parentSessionId}}),
       ),
     );
     expect(output.map((value) => value.sections)).toEqual([
       {catalog: "first"},
       {catalog: "second"},
     ]);
-    await expect(renderOutput(config, template, {renderer})).resolves.toEqual({
+    await expect(renderOutput(dirs, template, {renderer})).resolves.toEqual({
       preamble: "Base",
       sections: {},
     });
@@ -327,87 +325,69 @@ describe("prompt sections", () => {
     ],
     ["  ", /base instructions must not be empty/u],
   ])("rejects invalid declarations: %s", async (template, error) => {
-    await expect(renderOutput(await tempConfig(), template)).rejects.toThrow(
-      error,
-    );
+    await expect(
+      renderOutput(await tempTemplateDirs(), template),
+    ).rejects.toThrow(error);
   });
 
   test("rejects nesting through a partial and recovers on the next render", async () => {
-    const config = await tempConfig({
+    const dirs = await tempTemplateDirs({
       global: {
         "nested.md": '{{% section "inner" %}}Inner{{% endsection %}}',
       },
     });
-    const renderer = await createPromptRenderer(config);
+    const renderer = await createPromptRenderer([dirs.global, dirs.project]);
     await expect(
       renderOutput(
-        config,
+        dirs,
         'Base{{% section "outer" %}}{{% render "nested" %}}{{% endsection %}}',
         {renderer},
       ),
     ).rejects.toThrow(/cannot be nested/u);
     await expect(
-      renderOutput(
-        config,
-        'Base{{% section "outer" %}}Fine{{% endsection %}}',
-        {renderer},
-      ),
+      renderOutput(dirs, 'Base{{% section "outer" %}}Fine{{% endsection %}}', {
+        renderer,
+      }),
     ).resolves.toEqual({preamble: "Base", sections: {outer: "Fine"}});
   });
 });
 
-async function tempConfig(
+async function tempTemplateDirs(
   options: {
     global?: Record<string, string>;
     project?: Record<string, string>;
   } = {},
-): Promise<AgencyConfig> {
+): Promise<TemplateDirs> {
   const root = await mkdtemp(path.join(tmpdir(), "agency-prompt-"));
   tempDirs.push(root);
 
-  const dirs = {
-    global: configDir("global", path.join(root, "global")),
-    project: configDir("project", path.join(root, "project")),
+  const dirs: TemplateDirs = {
+    global: path.join(root, "global"),
+    project: path.join(root, "project"),
   };
 
   for (const scope of ["global", "project"] as const) {
     const files = options[scope];
     if (!files) continue;
-    await mkdir(dirs[scope].templatesPath, {recursive: true});
+    await mkdir(dirs[scope], {recursive: true});
     for (const [name, content] of Object.entries(files)) {
-      await writeFile(path.join(dirs[scope].templatesPath, name), content);
+      await writeFile(path.join(dirs[scope], name), content);
     }
   }
 
-  return {
-    settings: {},
-    agents: [],
-    disabledAgents: [],
-    invalidAgents: [],
-    agentOverrides: [],
-    dirs,
-  };
-}
-
-function configDir(scope: AgencyConfigScope, base: string): AgencyConfigDir {
-  return {
-    scope,
-    path: base,
-    agentsPath: path.join(base, "agents"),
-    templatesPath: path.join(base, "templates"),
-  };
+  return dirs;
 }
 
 async function render(
-  config: AgencyConfig,
+  dirs: TemplateDirs,
   promptTemplate: string,
   options: Parameters<typeof renderOutput>[2] = {},
 ): Promise<string> {
-  return (await renderOutput(config, promptTemplate, options)).preamble;
+  return (await renderOutput(dirs, promptTemplate, options)).preamble;
 }
 
 async function renderOutput(
-  config: AgencyConfig,
+  dirs: TemplateDirs,
   promptTemplate: string,
   options: {
     renderer?: PromptRenderer;
@@ -415,7 +395,9 @@ async function renderOutput(
     vars?: Readonly<Record<string, unknown>>;
   } = {},
 ): Promise<AgentPromptOutput> {
-  const renderPrompt = options.renderer ?? (await createPromptRenderer(config));
+  const renderPrompt =
+    options.renderer ??
+    (await createPromptRenderer([dirs.global, dirs.project]));
 
   return renderPrompt({
     agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},

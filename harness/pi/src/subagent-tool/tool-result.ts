@@ -1,9 +1,9 @@
 import {writeFile} from "node:fs/promises";
 import path from "node:path";
 import type {AgentToolResult} from "@earendil-works/pi-coding-agent";
-import type {AgentModelTarget} from "@reemus/harness-agency-core";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
+import type {AgentModelTarget} from "../config.js";
 import type {ControlStatus} from "../session-control/protocol.js";
 import {
   isResponseTooLarge,

@@ -13,7 +13,6 @@ import path from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
 import {afterEach, describe, expect, test} from "vitest";
 import {stringify as stringifyYaml} from "yaml";
-import type {AgentSettings} from "@reemus/harness-agency-core";
 import {agencySessionsRoot, slugifyAbsolutePath} from "../src/constants.js";
 import type {LaunchRef} from "../src/launchers/refs.js";
 import {closeLaunch} from "../src/launchers/registry.js";
@@ -173,14 +172,14 @@ async function createProject() {
     await rm(root, {recursive: true, force: true});
   });
 
-  const settings: Partial<AgentSettings> = {
+  const settings = {
     name: "CLI E2E",
     mode: "subagent",
-    models: [{model: MODEL_ID, thinking: "low", env: {}}],
-    tools: {include: ["read", "bash"]},
-    skills: {base: "none"},
-    extensions: {base: "none"},
-    env: {
+    "pi.models": [{model: MODEL_ID, thinking: "low"}],
+    "pi.tools": {include: ["read", "bash"]},
+    "pi.skills": {base: "none"},
+    "pi.extensions": {base: "none"},
+    "pi.env": {
       // Exercise the workspace's Pi version after login-shell initialization.
       PATH: `${path.resolve("node_modules/.bin")}${path.delimiter}${process.env.PATH ?? ""}`,
     },

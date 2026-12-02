@@ -1,6 +1,5 @@
 import {randomUUID} from "node:crypto";
 import {access, readdir, rename, rm, writeFile} from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import {z} from "zod";
 import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
@@ -91,15 +90,12 @@ export async function writeRunRecord(dir: string, record: RunRecord) {
 }
 
 /** Finds a CLI subagent by ID across every project's run directories. */
-export async function findRun(
-  id: string,
-  homedir = os.homedir(),
-): Promise<Run> {
+export async function findRun(id: string, agencyDir?: string): Promise<Run> {
   if (!CONTINUATION_ID_PATTERN.test(id)) {
     throw new TypeError(`Invalid subagent ID: "${id}"`);
   }
 
-  const root = agencySessionsRoot(homedir);
+  const root = agencySessionsRoot(agencyDir);
   for (const slug of await listDirs(root)) {
     const dir = path.join(root, slug, CLI_GROUP, id);
     const record = await readLatestRecord(dir);
@@ -112,9 +108,9 @@ export async function findRun(
 /** CLI subagents, newest first, optionally limited to one cwd. */
 export async function listRuns(options: {
   cwd?: string;
-  homedir?: string;
+  agencyDir?: string;
 }): Promise<Run[]> {
-  const root = agencySessionsRoot(options.homedir);
+  const root = agencySessionsRoot(options.agencyDir);
   const slugs = options.cwd
     ? [slugifyAbsolutePath(options.cwd)]
     : await listDirs(root);

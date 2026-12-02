@@ -1,10 +1,15 @@
 import os from "node:os";
 import path from "node:path";
 
-const AGENTS_DIR = ".agents";
-const AGENCY_DIR = "agency";
+/** Env var naming the global Agency folder in place of `~/.agents/agency`. */
+export const AGENCY_DIR_ENV = "AGENCY_DIR";
 
-/** Global Agency config + data root: `~/.agents/agency`. */
-export function globalAgencyDir(homedir: string = os.homedir()): string {
-  return path.join(homedir, AGENTS_DIR, AGENCY_DIR);
+/** The global Agency folder, which holds config and data. */
+export function globalAgencyDir(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const override = env[AGENCY_DIR_ENV]?.trim();
+  return override
+    ? path.resolve(override)
+    : path.join(os.homedir(), ".agents", "agency");
 }

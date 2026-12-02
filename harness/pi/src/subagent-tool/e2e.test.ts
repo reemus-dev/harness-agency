@@ -12,7 +12,7 @@ import path from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
 import {afterEach, describe, expect, test} from "vitest";
 import {stringify as stringifyYaml} from "yaml";
-import type {Agent} from "@reemus/harness-agency-core";
+import type {Agent} from "../config.js";
 import {selectLauncher} from "../launchers/registry.js";
 import {resolveExtensionSelection} from "./extension-selection.js";
 import {Subagent} from "./subagent.js";
@@ -58,7 +58,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         cwd: smoke.cwd,
         extensions: await extensionsFor(smoke),
         name: smoke.name,
-        homedir: smoke.homedir,
+        agencyDir: smoke.agencyDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: {
@@ -89,7 +89,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         cwd: smoke.cwd,
         extensions: await extensionsFor(smoke),
         name: smoke.name,
-        homedir: smoke.homedir,
+        agencyDir: smoke.agencyDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
@@ -143,7 +143,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         cwd: smoke.cwd,
         extensions: await extensionsFor(smoke),
         name: smoke.name,
-        homedir: smoke.homedir,
+        agencyDir: smoke.agencyDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
@@ -165,7 +165,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         cwd: smoke.cwd,
         extensions: await extensionsFor(smoke),
         name: smoke.name,
-        homedir: smoke.homedir,
+        agencyDir: smoke.agencyDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
@@ -206,7 +206,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         cwd: smoke.cwd,
         extensions: await extensionsFor(smoke),
         name: smoke.name,
-        homedir: smoke.homedir,
+        agencyDir: smoke.agencyDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
@@ -244,7 +244,7 @@ type SmokeProject = {
   cwd: string;
   agent: Agent;
   name: string;
-  homedir: string;
+  agencyDir: string;
   sessionId: string;
   group: string;
 };
@@ -257,7 +257,10 @@ async function createSmokeProject(
   tempRoots.add(root);
 
   const cwd = path.join(root, "p");
-  const agentsPath = path.join(cwd, ".agents", "agency", "agents");
+  // The agent exists only in this scratch global folder, so the child resolves
+  // it only when the parent passes the folder on.
+  const agencyDir = path.join(root, "agency");
+  const agentsPath = path.join(agencyDir, "agents");
   const smokeFilePath = path.join(cwd, "smoke-input.txt");
   const agentId = `e2e-${kind}-${process.pid}-${Date.now()}`;
   const agentPath = path.join(agentsPath, `${agentId}.md`);
@@ -268,7 +271,7 @@ async function createSmokeProject(
   const agent: Agent = {
     id: agentId,
     path: agentPath,
-    scope: "project",
+    scope: "global",
     settings: {
       name: "E2E Smoke",
       mode: "subagent",
@@ -294,22 +297,36 @@ async function createSmokeProject(
   };
 
   await mkdir(agentsPath, {recursive: true});
+  await mkdir(cwd, {recursive: true});
   await writeFile(
     path.join(cwd, "excluded.ts"),
     "throw new Error('Excluded extension executed');\n",
   );
   await writeFile(smokeFilePath, `${SMOKE_FILE_SENTINEL}\n`, "utf8");
   await writeFile(agentPath, agent.promptTemplate, "utf8");
+  const {settings} = agent;
   await writeFile(
-    path.join(cwd, ".agents", "agency", "settings.yaml"),
-    stringifyYaml({agents: {[agentId]: agent.settings}}),
+    path.join(agencyDir, "settings.yaml"),
+    stringifyYaml({
+      agents: {
+        [agentId]: {
+          name: settings.name,
+          mode: settings.mode,
+          "pi.models": settings.models,
+          "pi.tools": settings.tools,
+          "pi.skills": settings.skills,
+          "pi.extensions": settings.extensions,
+          "pi.env": settings.env,
+        },
+      },
+    }),
     "utf8",
   );
 
   return {
     cwd,
     name,
-    homedir: root,
+    agencyDir,
     sessionId,
     group,
     agent,

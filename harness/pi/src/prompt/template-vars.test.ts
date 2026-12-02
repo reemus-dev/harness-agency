@@ -9,13 +9,11 @@ import type {
   ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import {
-  type AgencyConfig,
   type AgencyConfigDir,
   type AgencyConfigScope,
-  type Agent,
-  AgentSettingsSchema,
   createPromptRenderer,
 } from "@reemus/harness-agency-core";
+import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
 import {buildTemplateVars} from "./template-vars.js";
 
 const tempDirs: string[] = [];
@@ -233,7 +231,10 @@ async function render(
     systemPromptOptions?: Partial<BuildSystemPromptOptions>;
   } = {},
 ): Promise<string> {
-  const renderPrompt = await createPromptRenderer(config);
+  const renderPrompt = await createPromptRenderer([
+    config.dirs.global.templatesPath,
+    config.dirs.project.templatesPath,
+  ]);
 
   const output = await renderPrompt({
     agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},

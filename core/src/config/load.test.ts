@@ -2,7 +2,28 @@ import {mkdir, mkdtemp, rm, symlink, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
+import {z} from "zod";
 import {loadAgencyConfig} from "./load.js";
+import type {HarnessSchemas} from "./types.js";
+
+// A harness with enough of its own keys to exercise the loader. Each harness
+// package tests its real schema.
+const TestAgentSettingsSchema = z.strictObject({
+  models: z.array(z.string()).nonempty(),
+  flags: z.array(z.string()).default([]),
+  env: z.record(z.string(), z.string()).default({}),
+});
+const TestRootSettingsSchema = z.strictObject({});
+
+const harness: HarnessSchemas<
+  typeof TestAgentSettingsSchema.shape,
+  typeof TestRootSettingsSchema.shape
+> = {
+  id: "pi",
+  agent: TestAgentSettingsSchema,
+  root: TestRootSettingsSchema,
+  agentDefaults: [],
+};
 
 const tempDirs: string[] = [];
 
@@ -13,158 +34,10 @@ afterEach(async () => {
 });
 
 describe("agency config loading", () => {
-  test.each(["tools", "skills"] as const)(
-    "resolves %s defaults below agent properties without merging maps",
-    async (field) => {
-      const root = await tempRoot();
-      const cwd = path.join(root, "project");
-      const globalDefaults = {
-        tools: {exclude: ["global-excluded"]},
-        skills: {base: "all", exclude: ["global-excluded"]},
-      };
-      const projectDefault =
-        field === "tools"
-          ? {include: ["project-included"]}
-          : {base: "none", include: ["project-included"]};
-      const globalAgent =
-        field === "tools"
-          ? {exclude: ["agent-excluded"]}
-          : {base: "all", exclude: ["agent-excluded"]};
-      const projectAgent = field === "tools" ? {} : {base: "default"};
-      const ids = [
-        "inherited",
-        "global-explicit",
-        "project-explicit",
-        "invalid",
-      ];
-      const base = {
-        mode: "all",
-        models: [{model: "default", thinking: "default"}],
-      };
-      await Promise.all(
-        ids.map((id) => writeAgent(root, `${id}.md`, "prompt")),
-      );
-      await writeSettings(
-        root,
-        JSON.stringify({
-          ...globalDefaults,
-          agents: {
-            inherited: base,
-            "global-explicit": {...base, [field]: globalAgent},
-            "project-explicit": {...base, [field]: globalAgent},
-            invalid: {...base, [field]: globalAgent},
-          },
-        }),
-      );
-      await writeSettings(
-        cwd,
-        JSON.stringify({
-          [field]: projectDefault,
-          agents: {
-            "global-explicit": {description: "Project description"},
-            "project-explicit": {[field]: projectAgent},
-            invalid: {[field]: null},
-          },
-        }),
-      );
-
-      const config = await loadAgencyConfig({cwd, homedir: root});
-      const settings = Object.fromEntries(
-        config.agents.map((agent) => [agent.id, agent.settings]),
-      );
-      expect(settings.inherited?.[field]).toEqual(projectDefault);
-      expect(settings["global-explicit"]?.[field]).toEqual(globalAgent);
-      expect(settings["project-explicit"]?.[field]).toEqual(projectAgent);
-      const other = field === "tools" ? "skills" : "tools";
-      for (const agent of config.agents)
-        expect(agent.settings[other]).toEqual(globalDefaults[other]);
-      expect(config.invalidAgents.map((agent) => agent.id)).toEqual([
-        "invalid",
-      ]);
-    },
-  );
-
-  test("leaves resource selection omitted when no defaults or agent properties are supplied", async () => {
-    const root = await tempRoot();
-    await writeAgent(root, "plain.md", "prompt");
-    await writeSettings(root, agentSettingsYaml("plain", {mode: "all"}));
-    const config = await loadAgencyConfig({
-      cwd: path.join(root, "project"),
-      homedir: root,
-    });
-    expect(config.agents).toHaveLength(1);
-    expect(config.agents[0]?.settings.tools).toBeUndefined();
-    expect(config.agents[0]?.settings.skills).toBeUndefined();
-  });
-
-  test.each(["tools", "skills"] as const)(
-    "rejects malformed top-level %s even when an agent overrides it",
-    async (field) => {
-      const root = await tempRoot();
-      await writeSettings(
-        root,
-        JSON.stringify({
-          [field]: field === "tools" ? {base: "all"} : {include: ["read"]},
-          agents: {agent: {[field]: field === "tools" ? {} : {base: "all"}}},
-        }),
-      );
-      await expect(
-        loadAgencyConfig({cwd: path.join(root, "project"), homedir: root}),
-      ).rejects.toThrow("Invalid agency settings");
-    },
-  );
-
-  test.each(["tools", "skills", "extensions"])(
-    "validates %s resource maps at config loading",
-    async (field) => {
-      const root = await tempRoot();
-      const values = [
-        "all",
-        "[]",
-        field === "tools" ? "{base: default}" : "{include: [read]}",
-        field === "tools" ? "{include: [3]}" : "{base: inherit}",
-        field === "tools"
-          ? "{exclude: [read], extra: true}"
-          : "{base: all, extra: true}",
-        field === "tools" ? "{}" : "{base: default}",
-        field === "tools"
-          ? "{exclude: [read]}"
-          : "{base: all, exclude: [read]}",
-        field === "tools"
-          ? "{include: [read]}"
-          : "{base: none, include: [read]}",
-      ];
-      await Promise.all(
-        values.map((_, i) => writeAgent(root, `agent-${i}.md`, "prompt")),
-      );
-      await writeSettings(
-        root,
-        "agents:\n" +
-          values
-            .map(
-              (value, i) =>
-                `  agent-${i}:\n    mode: all\n    models: [{model: default, thinking: default}]\n    ${field}: ${value}\n`,
-            )
-            .join(""),
-      );
-      const config = await loadAgencyConfig({
-        cwd: path.join(root, "project"),
-        homedir: root,
-      });
-      expect(config.invalidAgents).toHaveLength(5);
-      expect(config.agents.map((agent) => agent.id)).toEqual([
-        "agent-5",
-        "agent-6",
-        "agent-7",
-      ]);
-    },
-  );
   test("returns empty config when agency dirs do not exist", async () => {
-    const root = await tempRoot();
+    const {load} = await tempAgency();
 
-    await expect(
-      loadAgencyConfig({cwd: path.join(root, "project"), homedir: root}),
-    ).resolves.toMatchObject({
+    await expect(load()).resolves.toMatchObject({
       settings: {},
       agents: [],
       invalidAgents: [],
@@ -172,14 +45,13 @@ describe("agency config loading", () => {
   });
 
   test("recursively matches filename IDs to settings and uses the entire Markdown as the prompt", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
+    const {globalDir, load} = await tempAgency();
     const prompt =
       "---\nname: Prompt content, not config\n---\nScout deeply.\n";
 
-    await writeAgent(root, "research/scout.MD", prompt);
+    await writeAgent(globalDir, "research/scout.MD", prompt);
     await writeSettings(
-      root,
+      globalDir,
       agentSettingsYaml("scout", {
         name: "Scout",
         description: "Finds relevant code",
@@ -187,20 +59,13 @@ describe("agency config loading", () => {
       }),
     );
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
 
     expect(config.agents).toMatchObject([
       {
         id: "scout",
         scope: "global",
-        path: path.join(
-          root,
-          ".agents",
-          "agency",
-          "agents",
-          "research",
-          "scout.MD",
-        ),
+        path: path.join(globalDir, "agents", "research", "scout.MD"),
         settings: {name: "Scout", description: "Finds relevant code"},
         promptTemplate: prompt,
       },
@@ -208,16 +73,15 @@ describe("agency config loading", () => {
   });
 
   test("later recursive prompts replace duplicate IDs with a diagnostic", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
-    const firstPath = path.join(agencyDir(root), "agents", "a", "scout.md");
-    const lastPath = path.join(agencyDir(root), "agents", "z", "scout.md");
+    const {globalDir, load} = await tempAgency();
+    const firstPath = path.join(globalDir, "agents", "a", "scout.md");
+    const lastPath = path.join(globalDir, "agents", "z", "scout.md");
 
-    await writeAgent(root, "z/scout.md", "last prompt");
-    await writeAgent(root, "a/scout.md", "first prompt");
-    await writeSettings(root, agentSettingsYaml("scout", {mode: "all"}));
+    await writeAgent(globalDir, "z/scout.md", "last prompt");
+    await writeAgent(globalDir, "a/scout.md", "first prompt");
+    await writeSettings(globalDir, agentSettingsYaml("scout", {mode: "all"}));
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
 
     expect(config.agents).toMatchObject([
       {id: "scout", path: lastPath, promptTemplate: "last prompt"},
@@ -232,10 +96,9 @@ describe("agency config loading", () => {
   });
 
   test("does not traverse directory symlinks", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
+    const {root, globalDir, load} = await tempAgency();
     const externalAgentsPath = path.join(root, "external-agents");
-    const agentsPath = path.join(agencyDir(root), "agents");
+    const agentsPath = path.join(globalDir, "agents");
 
     await mkdir(externalAgentsPath, {recursive: true});
     await writeFile(path.join(externalAgentsPath, "escaped.md"), "outside");
@@ -246,115 +109,76 @@ describe("agency config loading", () => {
       "dir",
     );
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
 
     expect(config.agents).toEqual([]);
   });
 
-  test("loads centralized settings, explicit modes, and post-merge defaults", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
+  test("holds harness keys without their prefix and applies defaults after the merge", async () => {
+    const {globalDir, load} = await tempAgency();
 
-    await Promise.all([
-      writeAgent(root, "primary.md", "Primary prompt"),
-      writeAgent(root, "worker.md", "Worker prompt"),
-      writeAgent(root, "shared.md", "Shared prompt"),
-    ]);
+    await writeAgent(globalDir, "plain.md", "Plain prompt");
+    await writeAgent(globalDir, "worker.md", "Worker prompt");
     await writeSettings(
-      root,
+      globalDir,
       [
         "agents:",
-        "  primary:",
-        "    name: Primary",
+        "  plain:",
+        "    name: Plain",
         "    mode: primary",
-        "    models:",
-        "      - model: default",
-        "        thinking: default",
+        "    pi.models: [default]",
         "  worker:",
         "    description: Does delegated work",
         "    mode: subagent",
-        "    models:",
-        "      - model: openrouter/anthropic/claude-sonnet",
-        "        thinking: max",
-        "        env:",
-        "          MODEL_DEPTH: 7",
-        "    variants:",
-        "      large:",
-        "        description: Difficult work",
-        "        models:",
-        "          - model: openrouter/anthropic/claude-opus",
-        "            thinking: max",
-        "    tools: {include: [read, grep], exclude: [bash]}",
-        "    skills: {base: none, include: [planning]}",
-        "    extensions: {base: none, include: [./permissions.ts]}",
-        "    flags: ['--no-skills']",
-        "    env:",
-        "      WORKER_DEPTH: 2",
+        "    pi.models: [provider/model]",
+        "    pi.flags: ['--no-skills']",
+        "    pi.env:",
+        "      WORKER_DEPTH: '2'",
         "    metadata:",
         "      team: research",
-        "  shared:",
-        "    mode: all",
-        "    models:",
-        "      - model: default",
-        "        thinking: default",
         "",
       ].join("\n"),
     );
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
 
     expect(config.invalidAgents).toEqual([]);
-    expect(config.agents.map((agent) => agent.settings.mode)).toEqual([
-      "primary",
-      "all",
-      "subagent",
+    expect(config.agents.map((agent) => agent.settings)).toEqual([
+      {
+        name: "Plain",
+        mode: "primary",
+        models: ["default"],
+        flags: [],
+        env: {},
+        metadata: {},
+      },
+      {
+        description: "Does delegated work",
+        mode: "subagent",
+        models: ["provider/model"],
+        flags: ["--no-skills"],
+        env: {WORKER_DEPTH: "2"},
+        metadata: {team: "research"},
+      },
     ]);
-    expect(config.agents[0]?.settings).toEqual({
-      name: "Primary",
-      mode: "primary",
-      models: [{model: "default", thinking: "default", env: {}}],
-      variants: {},
-      extensions: {base: "default"},
-      flags: [],
-      env: {},
-      metadata: {},
-    });
-    expect(config.agents[2]?.settings).toMatchObject({
-      description: "Does delegated work",
-      models: [
-        {
-          model: "openrouter/anthropic/claude-sonnet",
-          thinking: "max",
-          env: {MODEL_DEPTH: "7"},
-        },
-      ],
-      extensions: {base: "none", include: ["./permissions.ts"]},
-      flags: ["--no-skills"],
-      env: {WORKER_DEPTH: "2"},
-      metadata: {team: "research"},
-    });
   });
 
   test("shallow-merges agent properties while prompts override independently across scopes", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
+    const {globalDir, projectDir, load} = await tempAgency();
 
-    await writeAgent(root, "planner.md", "global prompt");
-    await writeAgent(cwd, "planner.md", "project prompt");
+    await writeAgent(globalDir, "planner.md", "global prompt");
+    await writeAgent(projectDir, "planner.md", "project prompt");
     await writeSettings(
-      root,
+      globalDir,
       [
         "agents:",
         "  planner:",
         "    name: Planner",
         "    mode: all",
-        "    models:",
-        "      - model: global/model",
-        "        thinking: low",
-        "    flags: [global]",
-        "    tools: {exclude: [bash]}",
-        "    env:",
-        "      GLOBAL: yes",
+        "    pi.models: [global/model]",
+        "    pi.flags: [global]",
+        "    pi.env:",
+        "      GLOBAL: 'yes'",
         "      SHARED: global",
         "    metadata:",
         "      owner: global",
@@ -362,84 +186,73 @@ describe("agency config loading", () => {
       ].join("\n"),
     );
     await writeSettings(
-      cwd,
+      projectDir,
       [
         "agents:",
         "  planner:",
-        "    models:",
-        "      - model: project/model",
-        "        thinking: high",
-        "    flags: []",
-        "    tools: {include: [read]}",
-        "    env:",
-        "      PROJECT: yes",
+        "    pi.models: [project/model]",
+        "    pi.flags: []",
+        "    pi.env:",
+        "      PROJECT: 'yes'",
         "    metadata:",
         "      owner: project",
         "",
       ].join("\n"),
     );
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
     const [planner] = config.agents;
 
     expect(planner).toMatchObject({
       id: "planner",
       scope: "project",
-      path: path.join(agencyDir(cwd), "agents", "planner.md"),
+      path: path.join(projectDir, "agents", "planner.md"),
       promptTemplate: "project prompt",
       settings: {
         name: "Planner",
         mode: "all",
-        models: [{model: "project/model", thinking: "high", env: {}}],
+        models: ["project/model"],
         flags: [],
         env: {PROJECT: "yes"},
         metadata: {owner: "project"},
       },
     });
-    expect(planner?.settings.tools).toEqual({include: ["read"]});
     expect(planner?.settings.env).not.toHaveProperty("GLOBAL");
     expect(config.agentOverrides).toHaveLength(1);
   });
 
   test("excludes invalid and unmatched entries while valid siblings survive", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
-    const settingsPath = path.join(agencyDir(root), "settings.yaml");
+    const {globalDir, load} = await tempAgency();
+    const settingsPath = path.join(globalDir, "settings.yaml");
 
     await Promise.all([
-      writeAgent(root, "valid.md", "valid prompt"),
-      writeAgent(root, "missing-config.md", "orphan prompt"),
-      writeAgent(root, "missing-mode.md", "bad prompt"),
-      writeAgent(root, "empty-models.md", "bad prompt"),
-      writeAgent(root, "bad-entry.md", "bad prompt"),
+      writeAgent(globalDir, "valid.md", "valid prompt"),
+      writeAgent(globalDir, "missing-config.md", "orphan prompt"),
+      writeAgent(globalDir, "missing-mode.md", "bad prompt"),
+      writeAgent(globalDir, "empty-models.md", "bad prompt"),
+      writeAgent(globalDir, "bad-entry.md", "bad prompt"),
     ]);
     await writeSettings(
-      root,
+      globalDir,
       [
         "agents:",
         "  valid:",
         "    mode: all",
-        "    models:",
-        "      - model: default",
-        "        thinking: default",
+        "    pi.models: [default]",
         "  missing-prompt:",
         "    mode: primary",
-        "    models:",
-        "      - model: default",
-        "        thinking: default",
+        "    pi.models: [default]",
         "  missing-mode:",
-        "    models:",
-        "      - model: default",
-        "        thinking: default",
+        "    pi.models: [default]",
         "  empty-models:",
         "    mode: all",
-        "    models: []",
+        "    pi.models: []",
         "  bad-entry: nope",
         "",
       ].join("\n"),
     );
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
 
     expect(config.agents.map((agent) => agent.id)).toEqual(["valid"]);
     expect(config.invalidAgents.map((agent) => agent.id)).toEqual([
@@ -451,7 +264,7 @@ describe("agency config loading", () => {
     ]);
     expect(
       config.invalidAgents.find((agent) => agent.id === "missing-config")?.path,
-    ).toBe(path.join(agencyDir(root), "agents", "missing-config.md"));
+    ).toBe(path.join(globalDir, "agents", "missing-config.md"));
     expect(
       config.invalidAgents.find((agent) => agent.id === "missing-prompt")?.path,
     ).toBe(settingsPath);
@@ -462,18 +275,17 @@ describe("agency config loading", () => {
   });
 
   test("an invalid project settings entry owns the ID instead of falling back", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
-    const projectSettingsPath = path.join(agencyDir(cwd), "settings.yaml");
+    const {globalDir, projectDir, load} = await tempAgency();
+    const projectSettingsPath = path.join(projectDir, "settings.yaml");
 
-    await writeAgent(root, "planner.md", "global prompt");
-    await writeSettings(root, agentSettingsYaml("planner", {mode: "all"}));
+    await writeAgent(globalDir, "planner.md", "global prompt");
+    await writeSettings(globalDir, agentSettingsYaml("planner", {mode: "all"}));
     await writeSettings(
-      cwd,
+      projectDir,
       ["agents:", "  planner:", "    mode: child", ""].join("\n"),
     );
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
 
     expect(config.agents).toEqual([]);
     expect(config.invalidAgents).toMatchObject([
@@ -483,23 +295,24 @@ describe("agency config loading", () => {
   });
 
   test("merges top-level settings and applies replacement-style disabling", async () => {
-    const root = await tempRoot();
-    const cwd = path.join(root, "project");
+    const {globalDir, projectDir, load} = await tempAgency();
 
-    await writeAgent(root, "planner.md", "plan");
-    await writeAgent(root, "reviewer.md", "review");
+    await writeAgent(globalDir, "planner.md", "plan");
+    await writeAgent(globalDir, "reviewer.md", "review");
     await writeSettings(
-      root,
+      globalDir,
       [
         "defaultAgent: planner",
         "disableAgents: [planner]",
-        centralEntries(["planner", "reviewer"]),
+        "agents:",
+        "  planner: {mode: all, pi.models: [default]}",
+        "  reviewer: {mode: all, pi.models: [default]}",
         "",
       ].join("\n"),
     );
-    await writeSettings(cwd, "disableAgents: [reviewer]\n");
+    await writeSettings(projectDir, "disableAgents: [reviewer]\n");
 
-    const config = await loadAgencyConfig({cwd, homedir: root});
+    const config = await load();
 
     expect(config.settings).toEqual({
       defaultAgent: "planner",
@@ -509,28 +322,33 @@ describe("agency config loading", () => {
   });
 
   test("throws for invalid YAML and invalid settings envelopes", async () => {
-    const yamlRoot = await tempRoot();
-    const yamlCwd = path.join(yamlRoot, "project");
-    await writeSettings(yamlRoot, "defaultAgent: [broken\n");
+    const yaml = await tempAgency();
+    await writeSettings(yaml.globalDir, "defaultAgent: [broken\n");
 
-    await expect(
-      loadAgencyConfig({cwd: yamlCwd, homedir: yamlRoot}),
-    ).rejects.toThrow(/Invalid agency settings YAML/u);
+    await expect(yaml.load()).rejects.toThrow(/Invalid agency settings YAML/u);
 
-    const envelopeRoot = await tempRoot();
-    const envelopeCwd = path.join(envelopeRoot, "project");
-    await writeSettings(envelopeRoot, "agents: []\n");
+    const envelope = await tempAgency();
+    await writeSettings(envelope.globalDir, "agents: []\n");
 
-    await expect(
-      loadAgencyConfig({cwd: envelopeCwd, homedir: envelopeRoot}),
-    ).rejects.toThrow(/Invalid agency settings in/u);
+    await expect(envelope.load()).rejects.toThrow(
+      /Invalid agency settings in/u,
+    );
   });
 });
 
-async function tempRoot() {
+/** A scratch global folder and project, with neither folder created. */
+async function tempAgency() {
   const root = await mkdtemp(path.join(tmpdir(), "agency-config-"));
   tempDirs.push(root);
-  return root;
+
+  const globalDir = path.join(root, "global");
+  const cwd = path.join(root, "project");
+  return {
+    root,
+    globalDir,
+    projectDir: path.join(cwd, ".agents", "agency"),
+    load: () => loadAgencyConfig({cwd, globalDir, harness}),
+  };
 }
 
 function agentSettingsYaml(
@@ -545,38 +363,22 @@ function agentSettingsYaml(
       ? [`    description: ${settings.description}`]
       : []),
     `    mode: ${settings.mode}`,
-    "    models:",
-    "      - model: default",
-    "        thinking: default",
+    "    pi.models: [default]",
     "",
   ].join("\n");
 }
 
-function centralEntries(ids: readonly string[]) {
-  return [
-    "agents:",
-    ...ids.flatMap((id) => [
-      `  ${id}:`,
-      "    mode: all",
-      "    models:",
-      "      - model: default",
-      "        thinking: default",
-    ]),
-  ].join("\n");
-}
-
-async function writeAgent(baseDir: string, filename: string, content: string) {
-  const agentPath = path.join(agencyDir(baseDir), "agents", filename);
+async function writeAgent(
+  agencyDir: string,
+  filename: string,
+  content: string,
+) {
+  const agentPath = path.join(agencyDir, "agents", filename);
   await mkdir(path.dirname(agentPath), {recursive: true});
   await writeFile(agentPath, content);
 }
 
-async function writeSettings(baseDir: string, content: string) {
-  const dir = agencyDir(baseDir);
-  await mkdir(dir, {recursive: true});
-  await writeFile(path.join(dir, "settings.yaml"), content);
-}
-
-function agencyDir(baseDir: string) {
-  return path.join(baseDir, ".agents", "agency");
+async function writeSettings(agencyDir: string, content: string) {
+  await mkdir(agencyDir, {recursive: true});
+  await writeFile(path.join(agencyDir, "settings.yaml"), content);
 }

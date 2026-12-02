@@ -1,5 +1,5 @@
 import {describe, expect, test, vi} from "vitest";
-import type {Agent} from "@reemus/harness-agency-core";
+import type {Agent} from "../config.js";
 import {createControlEndEvent} from "../session-control/protocol.js";
 import {Subagent, SubagentStartupError} from "./subagent.js";
 import {createSubagentTool} from "./tool.js";

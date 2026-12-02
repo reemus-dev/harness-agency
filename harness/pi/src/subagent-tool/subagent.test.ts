@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, test, vi} from "vitest";
-import type {Agent} from "@reemus/harness-agency-core";
+import type {Agent} from "../config.js";
 import type {SubagentLauncher} from "../launchers/launcher.js";
 import {ControlSocketClient} from "../session-control/client.js";
 import {createControlEndEvent} from "../session-control/protocol.js";
@@ -329,7 +329,7 @@ function createParams(launcher: SubagentLauncher) {
     prompt: "Review this",
     launcher,
     extensions: {argv: []},
-    homedir: "/tmp/home",
+    agencyDir: "/tmp/home",
     sessionId: "parent-session",
     group: "parent-group",
   };

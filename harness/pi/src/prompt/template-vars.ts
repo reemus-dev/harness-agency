@@ -9,9 +9,10 @@ import {
   type Skill,
   type ToolInfo,
 } from "@earendil-works/pi-coding-agent";
-import type {AgencyConfigScope, Agent} from "@reemus/harness-agency-core";
+import type {AgencyConfigScope} from "@reemus/harness-agency-core";
 import {formatLocalDate} from "@reemus/harness-agency-core/utils/date";
 import {escapeXml} from "@reemus/harness-agency-core/utils/text";
+import type {Agent} from "../config.js";
 
 type PiContextFile = NonNullable<
   BuildSystemPromptOptions["contextFiles"]

@@ -2,9 +2,9 @@ import {randomUUID} from "node:crypto";
 import {mkdir, rename, rm, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {z} from "zod";
-import type {AgentModelTarget} from "@reemus/harness-agency-core";
 import {createFileSlotLimiter} from "@reemus/harness-agency-core/utils/concurrency";
 import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
+import type {AgentModelTarget} from "../config.js";
 import {agencyStateRoot, slugifyAbsolutePath} from "../constants.js";
 
 const STATE_FILENAME = "round-robin.json";
@@ -23,7 +23,7 @@ type ModelPoolState = z.infer<typeof ModelPoolStateSchema>;
 export type AllocateModelTargetParams = {
   agentPath: string;
   models: readonly AgentModelTarget[];
-  homedir: string;
+  agencyDir: string;
   variant?: string;
   signal?: AbortSignal;
 };
@@ -32,7 +32,7 @@ export type AllocateModelTargetParams = {
 export async function allocateModelTarget(
   params: AllocateModelTargetParams,
 ): Promise<AgentModelTarget> {
-  const {agentPath, homedir, models, variant, signal} = params;
+  const {agentPath, agencyDir, models, variant, signal} = params;
 
   const firstTarget = models[0];
   if (!firstTarget) {
@@ -41,7 +41,7 @@ export async function allocateModelTarget(
 
   if (models.length === 1) return firstTarget;
 
-  const statePath = modelPoolStatePath(agentPath, homedir);
+  const statePath = modelPoolStatePath(agentPath, agencyDir);
   const stateDir = path.dirname(statePath);
   await mkdir(stateDir, {recursive: true, mode: DIR_MODE});
   const limiter = createFileSlotLimiter({
@@ -64,9 +64,12 @@ export async function allocateModelTarget(
 }
 
 /** Resolves the readable cursor-state path for one agent definition. */
-export function modelPoolStatePath(agentPath: string, homedir: string): string {
+export function modelPoolStatePath(
+  agentPath: string,
+  agencyDir: string,
+): string {
   return path.join(
-    agencyStateRoot(homedir),
+    agencyStateRoot(agencyDir),
     slugifyAbsolutePath(agentPath),
     STATE_FILENAME,
   );

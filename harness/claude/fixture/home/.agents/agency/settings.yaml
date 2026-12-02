@@ -3,4 +3,8 @@ defaultAgent: fixture
 agents:
   fixture:
     mode: primary
-    models: [{model: default, thinking: default}]
+    pi.models: [{model: default, thinking: default}]
+
+  claude-only:
+    mode: primary
+    harnesses: [claude]

@@ -1,8 +1,8 @@
-import os from "node:os";
 import path from "node:path";
 import {defineCommand} from "citty";
-import {type Agent, loadAgencyConfig} from "@reemus/harness-agency-core";
+import {loadAgencyConfig} from "@reemus/harness-agency-core";
 import {renderYaml} from "@reemus/harness-agency-core/utils/text";
+import {type Agent, PiHarnessSchemas} from "../../src/config.js";
 import {clip, report, tildify, writeJsonLine} from "../output.js";
 
 const DESCRIPTION_WIDTH = 80;
@@ -15,7 +15,7 @@ const CWD_ARG = {
 
 /** Agents that can run as subagents, the same set the Pi tool offers. */
 export async function loadSubagents(cwd: string): Promise<readonly Agent[]> {
-  const config = await loadAgencyConfig({cwd, homedir: os.homedir()});
+  const config = await loadAgencyConfig({cwd, harness: PiHarnessSchemas});
   return config.agents.filter((agent) => agent.settings.mode !== "primary");
 }
 

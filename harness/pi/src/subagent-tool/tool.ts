@@ -1,8 +1,8 @@
-import os from "node:os";
 import {type Static, Type as T} from "typebox";
 import type {ToolDefinition} from "@earendil-works/pi-coding-agent";
-import type {AgentModelTarget} from "@reemus/harness-agency-core";
+import {globalAgencyDir} from "@reemus/harness-agency-core";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
+import type {AgentModelTarget} from "../config.js";
 import {selectLauncher} from "../launchers/registry.js";
 import type {AgentRuntime} from "../session/runtime.js";
 import {resolveExtensionSelection} from "./extension-selection.js";
@@ -250,7 +250,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
       let modelTarget: AgentModelTarget | undefined;
       let updates: StatusUpdateHandle | undefined;
 
-      const homedir = os.homedir();
+      const agencyDir = globalAgencyDir();
       const sessionId = ctx.sessionManager.getSessionId();
       const sessionTimestamp =
         ctx.sessionManager.getHeader()?.timestamp ?? new Date().toISOString();
@@ -270,7 +270,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
           : await allocateTarget({
               agentPath: agent.path,
               models,
-              homedir,
+              agencyDir,
               variant,
               signal,
             });
@@ -281,7 +281,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
           prompt: params.prompt,
           name: params.name ?? agent.id,
           extensions,
-          homedir,
+          agencyDir,
           continuationId,
           modelTarget,
           variant,

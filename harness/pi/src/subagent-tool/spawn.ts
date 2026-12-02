@@ -2,9 +2,10 @@ import {randomBytes} from "node:crypto";
 import {mkdir, readdir, stat, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {z} from "zod";
-import type {Agent, AgentModelTarget} from "@reemus/harness-agency-core";
+import {AGENCY_DIR_ENV} from "@reemus/harness-agency-core";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
+import type {Agent, AgentModelTarget} from "../config.js";
 import {
   AGENCY_CONTROL_SOCKET_ENV,
   AGENCY_END_FILE_ENV,
@@ -23,7 +24,8 @@ export type SubagentSpawnParams = {
   continuationId?: string;
   /** The child's extension arguments, worked out from the agent's settings. */
   extensions: ExtensionArgs;
-  homedir: string;
+  /** The global Agency folder, which the child reads too. */
+  agencyDir: string;
   /** Run directory group under the cwd slug, one path segment. */
   group: string;
   /** Spawning Pi session, when the parent is one. */
@@ -151,6 +153,8 @@ function buildSpawnCommand(
     if (callerValue !== undefined) env[key] = callerValue;
   }
 
+  // The child starts from a login shell, without this process's environment.
+  env[AGENCY_DIR_ENV] = input.agencyDir;
   env[AGENCY_SUBAGENT_ID_ENV] = input.agent.id;
   env[AGENCY_CONTROL_SOCKET_ENV] = run.controlSocketPath;
   env[AGENCY_END_FILE_ENV] = run.endFilePath;
@@ -220,7 +224,7 @@ async function createSpawnDetails(
 ): Promise<SubagentSpawnDetails> {
   const tempDir = await ensureSubagentTempDir();
   const parentDir = path.join(
-    agencySessionsRoot(params.homedir),
+    agencySessionsRoot(params.agencyDir),
     slugifyCwd(params.cwd),
     params.group,
   );

@@ -1,9 +1,9 @@
-import os from "node:os";
 import path from "node:path";
 import {defineCommand} from "citty";
-import type {Agent, AgentModelTarget} from "@reemus/harness-agency-core";
+import {globalAgencyDir} from "@reemus/harness-agency-core";
 import {createFileSlotLimiter} from "@reemus/harness-agency-core/utils/concurrency";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
+import type {Agent, AgentModelTarget} from "../../src/config.js";
 import {agencyLocksDirectory} from "../../src/constants.js";
 import {selectLauncher} from "../../src/launchers/registry.js";
 import {PACKAGE_DIR} from "../../src/package-dir.js";
@@ -68,7 +68,7 @@ export const startCommand = defineCommand({
       const modelTarget = await allocateModelTarget({
         agentPath: agent.path,
         models,
-        homedir: os.homedir(),
+        agencyDir: globalAgencyDir(),
         variant: args.variant,
       });
 
@@ -210,7 +210,7 @@ async function launch(params: LaunchParams): Promise<RunRecord> {
       variant: params.variant,
       modelTarget: params.modelTarget,
       extensions: params.preflight.extensions,
-      homedir: os.homedir(),
+      agencyDir: globalAgencyDir(),
       group: CLI_GROUP,
       callerEnv: process.env,
       piArgs: params.piArgs,

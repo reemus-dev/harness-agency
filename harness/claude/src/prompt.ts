@@ -7,6 +7,7 @@ import {
   loadAgencyConfig,
 } from "@reemus/harness-agency-core";
 import {formatLocalDate} from "@reemus/harness-agency-core/utils/date";
+import {ClaudeHarnessSchemas} from "./config.js";
 
 export const RenderInputSchema = z.strictObject({
   root: z.string().min(1),
@@ -20,8 +21,9 @@ export async function renderClaudePrompt(
   // [UNTIL] The mod's Agency folders are settled: the root's `home` and
   // `project` folders stand in for the home directory and the project.
   const config = await loadAgencyConfig({
-    homedir: path.join(input.root, "home"),
+    globalDir: path.join(input.root, "home", ".agents", "agency"),
     cwd: path.join(input.root, "project"),
+    harness: ClaudeHarnessSchemas,
   });
 
   const agentId = config.settings.defaultAgent;
@@ -34,7 +36,10 @@ export async function renderClaudePrompt(
     );
   }
 
-  const renderPrompt = await createPromptRenderer(config);
+  const renderPrompt = await createPromptRenderer([
+    config.dirs.global.templatesPath,
+    config.dirs.project.templatesPath,
+  ]);
   return renderPrompt({
     agent,
     vars: {

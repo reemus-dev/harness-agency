@@ -3,7 +3,7 @@ import {existsSync, readFileSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 import {Liquid} from "liquidjs";
-import type {AgencyConfig, Agent} from "../config/types.js";
+import type {Agent} from "../config/types.js";
 import {errorMessage} from "../utils/errors.js";
 import {readdirIfExists} from "../utils/filesystem.js";
 import {type PromptRenderState, registerPromptSection} from "./section.js";
@@ -33,11 +33,14 @@ export type PromptRenderer = (
   input: PromptRenderInput,
 ) => Promise<AgentPromptOutput>;
 
-/** Creates a prompt renderer bound to loaded config and template partials. */
+/**
+ * Creates a prompt renderer bound to the partials in the template folders. A
+ * later folder's partial replaces an earlier one of the same name.
+ */
 export async function createPromptRenderer(
-  config: AgencyConfig,
+  templateDirs: readonly string[],
 ): Promise<PromptRenderer> {
-  const templates = await loadTemplates(config.dirs);
+  const templates = await loadTemplates(templateDirs);
   const templatePaths = new Map(
     [...templates].map(([name, template]) => [name, template.path]),
   );
@@ -136,22 +139,16 @@ export async function createPromptRenderer(
   };
 }
 
-/**
- * Loads `.md` partials by extensionless name, with project templates overriding
- * global templates of the same name.
- */
+/** Loads `.md` partials by extensionless name. */
 async function loadTemplates(
-  paths: AgencyConfig["dirs"],
+  templateDirs: readonly string[],
 ): Promise<ReadonlyMap<string, {path: string; text: string}>> {
   const partials = new Map<string, {path: string; text: string}>();
 
-  const globalTemplates = await readdirIfExists(paths.global.templatesPath);
-  const projectTemplates = await readdirIfExists(paths.project.templatesPath);
-
-  const templateFilePaths: string[] = [
-    ...(globalTemplates ?? []),
-    ...(projectTemplates ?? []),
-  ];
+  const templateFilePaths: string[] = [];
+  for (const dir of templateDirs) {
+    templateFilePaths.push(...((await readdirIfExists(dir)) ?? []));
+  }
 
   for (const filepath of templateFilePaths) {
     if (path.extname(filepath) !== TEMPLATE_EXT) {

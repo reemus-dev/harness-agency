@@ -2,7 +2,7 @@ import {mkdir, mkdtemp, readFile, realpath, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
-import type {Agent} from "@reemus/harness-agency-core";
+import type {Agent} from "../config.js";
 import {
   RESPONSE_MAX_BYTES,
   RESPONSE_MAX_LINES,

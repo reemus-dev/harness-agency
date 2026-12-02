@@ -1,4 +1,4 @@
-import type {AgentSettings} from "@reemus/harness-agency-core";
+import type {AgentSettings} from "../config.js";
 
 export type ExtensionSelectionParams = {
   cwd: string;

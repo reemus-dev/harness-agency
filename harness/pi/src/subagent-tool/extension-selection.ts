@@ -11,7 +11,7 @@ import {
   type ResolvedPaths,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import type {AgentSettings} from "@reemus/harness-agency-core";
+import type {AgentSettings} from "../config.js";
 import {
   assertNoExtensionFlags,
   excludesExtensions,

@@ -1,5 +1,5 @@
 export {loadAgencyConfig} from "./config/load.js";
-export {globalAgencyDir} from "./config/dirs.js";
+export {AGENCY_DIR_ENV, globalAgencyDir} from "./config/dirs.js";
 export {
   type AgentPromptOutput,
   type AgentPromptSources,
@@ -11,11 +11,13 @@ export {
   type AgencyConfig,
   type AgencyConfigDir,
   type AgencyConfigScope,
+  type AgencySettings,
   type Agent,
-  type AgentModelTarget,
+  type AgentMode,
   type AgentOverride,
   type AgentSettings,
-  AgentSettingsSchema,
+  type HarnessId,
+  type HarnessSchemas,
   type InvalidAgent,
-  PiThinkingSchema,
+  SharedAgentSettingsShape,
 } from "./config/types.js";

@@ -1,9 +1,6 @@
 import type {Api, Model} from "@earendil-works/pi-ai";
-import type {
-  Agent,
-  AgentOverride,
-  InvalidAgent,
-} from "@reemus/harness-agency-core";
+import type {AgentOverride, InvalidAgent} from "@reemus/harness-agency-core";
+import type {Agent} from "./config.js";
 import {agentLabel, modelLabel} from "./labels.js";
 
 /**

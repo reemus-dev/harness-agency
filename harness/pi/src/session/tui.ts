@@ -1,5 +1,5 @@
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
-import type {Agent} from "@reemus/harness-agency-core";
+import type {Agent} from "../config.js";
 import {agentLabel} from "../labels.js";
 
 const AGENT_STATUS_KEY = "agency-agent";

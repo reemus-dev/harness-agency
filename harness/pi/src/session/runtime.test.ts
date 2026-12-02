@@ -6,12 +6,8 @@ import type {
   ExtensionContext,
   ToolInfo,
 } from "@earendil-works/pi-coding-agent";
-import {
-  type AgencyConfig,
-  type Agent,
-  AgentSettingsSchema,
-  loadAgencyConfig,
-} from "@reemus/harness-agency-core";
+import {loadAgencyConfig} from "@reemus/harness-agency-core";
+import {type AgencyConfig, type Agent, AgentSettingsSchema} from "../config.js";
 import type {AgencyMode} from "./mode.js";
 import {AgentRuntime} from "./runtime.js";
 
