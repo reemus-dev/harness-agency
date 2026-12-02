@@ -1,13 +1,6 @@
 {
   "name": "agency",
   "version": "0.0.0",
-  "description": "Adds the active Agency agent's prompt to Claude Code's system prompt",
-  "license": "MIT",
-  "userConfig": {
-    "root": {
-      "type": "string",
-      "title": "Agency root",
-      "description": "Absolute path to a folder whose home/ and project/ each hold an .agents/agency/ folder. Unset, the mod does nothing"
-    }
-  }
+  "description": "Renders the active Agency agent into Claude Code's system prompt",
+  "license": "MIT"
 }

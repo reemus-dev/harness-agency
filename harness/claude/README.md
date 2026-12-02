@@ -1,27 +1,32 @@
 # Agency for Claude Code
 
-A Claude Code mod that adds an [Agency](../../README.md) agent's prompt to
-Claude Code's system prompt.
+A Claude Code mod that renders an [Agency](../../README.md) agent into Claude
+Code's system prompt.
 
-> Status: pre-release and not published. The mod proves that Agency's renderer
-> serves Claude Code. It loads Agency only from the folder you name, and this
-> repository's fixture is the only supported one.
+> Status: pre-release and not published.
 
 ## What it does
 
-Before each turn of the main agent, the mod renders the default agent of the
-Agency folder you configured. It adds the result to the end of Claude Code's
-system prompt:
+Before each turn of the main agent, the mod renders Agency's default agent for
+Claude Code and arranges it with the sections Claude Code composed. It reads the
+same folders as Agency on Pi: the global folder, `~/.agents/agency` or the one
+`AGENCY_DIR` names, and `.agents/agency` in the session's project.
 
-| Rendered part        | Section id in Claude Code |
-| -------------------- | ------------------------- |
-| The agent's preamble | `agency:preamble`         |
-| Each named section   | `agency:<section name>`   |
+An agent file that uses no Claude Code tag is added after Claude Code's own
+sections. Three tags and one setting change that:
 
-The mod changes nothing else in the prompt. It does not act on subagents or
-teammates.
+| In the agent file or settings        | Effect                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| `{{% claude_section "id" %}}`        | Puts that section of Claude Code's prompt here, even an excluded one    |
+| `{{% claude_sections_remaining %}}`  | Puts here every section that is neither placed nor excluded             |
+| `{{% claude_cache_boundary %}}`      | Ends the part of the prompt that Claude Code caches across sessions     |
+| `claude.excludeSections` in settings | Drops the sections it lists, or every section with `"*"`, unless placed |
 
-When a render fails, the mod shows a notice with the reason and leaves the
+The agent's own text becomes sections named `agency:text:<n>`, and each named
+section becomes `agency:<section name>`.
+
+The mod does not act on subagents or teammates. With no default agent it does
+nothing. When a render fails, it shows a notice with the reason and leaves the
 system prompt as Claude Code composed it.
 
 ## Requirements
@@ -41,17 +46,11 @@ mise run build
 Start Claude Code with the mod loaded for one session, pointed at the fixture:
 
 ```sh
-claude --plugin-dir harness/claude --settings '{"pluginConfigs":{"agency":{"options":{"root":"'"$PWD"'/harness/claude/fixture"}}}}'
+AGENCY_DIR="$PWD/harness/claude/fixture/agency" claude --plugin-dir harness/claude
 ```
 
 Ask for the Agency fixture marker. The fixture agent tells Claude to answer
 `AGENCY-FIXTURE-7Q2`.
-
-## Option
-
-| Option | Meaning                                                                                                                                                                                                                              |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `root` | Absolute path to a folder laid out like the fixture: its `home/` and `project/` each hold an `.agents/agency/` folder, and stand in for your home directory and your project. It has no default, and the mod does nothing without it |
 
 ## License
 

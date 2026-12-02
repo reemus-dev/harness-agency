@@ -181,28 +181,38 @@ function checkClaude(temp: string) {
     fail(`claude packs [${packed.join(", ")}], not [${expected.join(", ")}]`);
   }
 
+  const fixture = path.join(CLAUDE_DIR, "fixture");
   const output: unknown = JSON.parse(
     execFileSync(process.execPath, [path.join(dir, "dist/render.mjs")], {
       input: JSON.stringify({
-        root: path.join(CLAUDE_DIR, "fixture"),
+        cwd: path.join(fixture, "project"),
         model: "check",
+        sections: [{id: "memory", scope: "session"}],
       }),
       encoding: "utf8",
+      env: {...process.env, AGENCY_DIR: path.join(fixture, "agency")},
     }),
   );
-  if (!isRecord(output) || !isRecord(output.sections)) {
+  if (!isRecord(output) || !Array.isArray(output.sections)) {
     fail("claude: the render script printed an unexpected shape");
   }
-  if (
-    typeof output.preamble !== "string" ||
-    !output.preamble.includes(FIXTURE_MARKER) ||
-    !output.preamble.includes("project scope")
-  ) {
-    fail("claude: the fixture preamble lacks its partials");
+  const sections: unknown[] = output.sections;
+  const [memory, text, environment] = sections;
+  if (!isRecord(memory) || memory.id !== "memory" || "text" in memory) {
+    fail("claude: the given section does not open the fixture prompt");
   }
   if (
-    output.sections.environment !==
-    `- Model: check\n- Date: ${formatLocalDate(new Date())}`
+    !isRecord(text) ||
+    typeof text.text !== "string" ||
+    !text.text.includes(FIXTURE_MARKER) ||
+    !text.text.includes("project scope")
+  ) {
+    fail("claude: the fixture text lacks its partials");
+  }
+  if (
+    !isRecord(environment) ||
+    environment.text !==
+      `- Model: check\n- Date: ${formatLocalDate(new Date())}`
   ) {
     fail("claude: the fixture section did not render");
   }

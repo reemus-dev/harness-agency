@@ -1,7 +1,8 @@
 import os from "node:os";
 import path from "node:path";
-import {expect, test} from "vitest";
+import {afterEach, beforeEach, expect, test, vi} from "vitest";
 import {
+  AGENCY_DIR_ENV,
   createPromptRenderer,
   loadAgencyConfig,
 } from "@reemus/harness-agency-core";
@@ -10,39 +11,60 @@ import {PiHarnessSchemas} from "../harness/pi/src/config.js";
 import {buildTemplateVars} from "../harness/pi/src/prompt/template-vars.js";
 
 const FIXTURE = path.resolve(import.meta.dirname, "../harness/claude/fixture");
+const PROJECT = path.join(FIXTURE, "project");
 const MODEL_ID = "parity-model";
 
 const CLAUDE_HARNESS_LINE = "Harness: claude, Claude Code, false, true";
 const PI_HARNESS_LINE = "Harness: pi, Pi, true, false";
 
+beforeEach(() => {
+  vi.stubEnv(AGENCY_DIR_ENV, path.join(FIXTURE, "agency"));
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 // One agent definition must render the same text in every harness, as long as
 // it reads only the shared variables. Those that name the harness differ.
-test("Pi and Claude Code render the fixture agent to the same prompt", async () => {
-  const claude = await renderClaudePrompt({root: FIXTURE, model: MODEL_ID});
+test("Pi and Claude Code render the fixture agent to the same text", async () => {
+  const claude = await renderClaudePrompt({
+    cwd: PROJECT,
+    model: MODEL_ID,
+    sections: [],
+  });
   const pi = await renderWithPiVariables();
 
-  expect(claude.preamble).toContain(CLAUDE_HARNESS_LINE);
-  expect(pi.preamble).toContain(PI_HARNESS_LINE);
-  expect({
-    ...claude,
-    preamble: claude.preamble.replace(CLAUDE_HARNESS_LINE, PI_HARNESS_LINE),
-  }).toEqual(pi);
+  if (claude.agent === null)
+    throw new Error("The fixture has no default agent");
+  const [text, environment] = claude.sections;
 
-  expect(claude.preamble).toContain(`working in ${process.cwd()} on`);
-  expect(claude.preamble).toContain(
+  expect(claude.sections).toHaveLength(2);
+  expect(text?.text).toContain(CLAUDE_HARNESS_LINE);
+  expect(pi.preamble).toContain(PI_HARNESS_LINE);
+  expect(text?.text?.replace(CLAUDE_HARNESS_LINE, PI_HARNESS_LINE)).toBe(
+    pi.preamble.trim(),
+  );
+  expect(environment).toEqual({
+    id: "agency:environment",
+    scope: "session",
+    text: pi.sections.environment,
+  });
+
+  expect(pi.preamble).toContain(`working in ${PROJECT} on ${os.platform()}`);
+  expect(pi.preamble).toContain(
     `You run as ${os.userInfo().username}, whose home is ${os.homedir()}.`,
   );
-  expect(claude.preamble).toContain("AGENCY-FIXTURE-7Q2");
-  expect(claude.preamble).toContain("This note comes from the project scope.");
-  expect(claude.sections.environment).toMatch(
+  expect(pi.preamble).toContain("AGENCY-FIXTURE-7Q2");
+  expect(pi.preamble).toContain("This note comes from the project scope.");
+  expect(pi.sections.environment).toMatch(
     /^- Model: parity-model\n- Date: \d{4}-\d{2}-\d{2}$/u,
   );
 });
 
 async function renderWithPiVariables() {
   const config = await loadAgencyConfig({
-    globalDir: path.join(FIXTURE, "home", ".agents", "agency"),
-    cwd: path.join(FIXTURE, "project"),
+    cwd: PROJECT,
     harness: PiHarnessSchemas,
   });
   const agent = config.agents.find(
@@ -57,7 +79,7 @@ async function renderWithPiVariables() {
   return renderPrompt({
     agent,
     vars: buildTemplateVars({
-      systemPromptOptions: {cwd: process.cwd()},
+      systemPromptOptions: {cwd: PROJECT},
       subagents: [],
       selectedModel: model(MODEL_ID),
       parentSessionId: null,

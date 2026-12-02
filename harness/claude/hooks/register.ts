@@ -7,71 +7,107 @@ import type {
 const RENDER_SCRIPT = "dist/render.mjs";
 const RENDER_TIMEOUT_MS = 10_000;
 
-type RenderedPrompt = {
-  preamble: string;
-  sections: Record<string, string>;
+type RenderRequest = {
+  cwd: string;
+  model: string;
+  sections: Pick<PromptComposeSection, "id" | "scope">[];
 };
 
-export const register: Register = (on, options) => {
-  const root = typeof options.root === "string" ? options.root.trim() : "";
-  if (!root) return;
+/** A section of the arranged prompt. One without `text` is a composed one. */
+type ArrangedSection = Pick<PromptComposeSection, "id" | "scope"> & {
+  text?: string;
+};
 
+/** `agent` is null when Agency has no default agent on Claude Code. */
+type RenderResponse =
+  | {agent: null}
+  | {agent: {id: string; name: string | null}; sections: ArrangedSection[]};
+
+export const register: Register = (on) => {
   on("prompt.compose", async ($, e, next) => {
     // The agent's prompt is for the main agent, not for a teammate it spawns.
     if (e.traits.includes("teammate")) return next(e);
 
     const composed = await next(e);
 
-    let rendered: RenderedPrompt;
     try {
-      rendered = await renderPrompt($, {root, model: e.model});
+      const response = await renderPrompt($, {
+        cwd: await $.session.root(),
+        model: e.model,
+        sections: composed.sections.map(({id, scope}) => ({id, scope})),
+      });
+      if (response.agent === null) return composed;
+
+      return {sections: fillSections(response.sections, composed.sections)};
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      $.ui.toast(`Agency did not add its agent prompt: ${reason}`);
+      $.ui.toast(`Agency left the system prompt unchanged: ${reason}`);
       return composed;
     }
-
-    const sections: PromptComposeSection[] = [
-      {id: "agency:preamble", scope: "session", text: rendered.preamble},
-    ];
-    for (const [name, text] of Object.entries(rendered.sections)) {
-      if (text) sections.push({id: `agency:${name}`, scope: "session", text});
-    }
-    return {sections: [...composed.sections, ...sections]};
   });
 };
 
 /** Runs the bundled Node script, which rejects by exiting non-zero. */
 async function renderPrompt(
   $: EngineInterface,
-  input: {root: string; model: string},
-): Promise<RenderedPrompt> {
+  request: RenderRequest,
+): Promise<RenderResponse> {
   const {exitCode, stdout, stderr} = await $.process.run(
     ["node", `${$.plugin.root}/${RENDER_SCRIPT}`],
-    {stdin: JSON.stringify(input), timeoutMs: RENDER_TIMEOUT_MS},
+    {stdin: JSON.stringify(request), timeoutMs: RENDER_TIMEOUT_MS},
   );
   if (exitCode !== 0) {
     throw new Error(stderr.trim() || `the render script exited ${exitCode}`);
   }
 
-  const output: unknown = JSON.parse(stdout);
-  if (!isRenderedPrompt(output)) {
+  const response: unknown = JSON.parse(stdout);
+  if (!isRenderResponse(response)) {
     throw new TypeError("the render script printed an unexpected shape");
   }
-  return output;
+  return response;
 }
 
-function isRenderedPrompt(value: unknown): value is RenderedPrompt {
-  if (typeof value !== "object" || value === null) return false;
-  if (!("preamble" in value) || typeof value.preamble !== "string") {
+/** Gives each arranged section without text the text Claude Code composed. */
+function fillSections(
+  arranged: readonly ArrangedSection[],
+  composed: readonly PromptComposeSection[],
+): PromptComposeSection[] {
+  const composedText = new Map(composed.map(({id, text}) => [id, text]));
+  const seen = new Set<string>();
+
+  return arranged.map(({id, scope, text}) => {
+    if (seen.has(id)) {
+      throw new Error(`the arranged prompt repeats the section "${id}"`);
+    }
+    seen.add(id);
+
+    const filled = text ?? composedText.get(id);
+    if (filled === undefined) {
+      throw new Error(`the arranged prompt names an unknown section "${id}"`);
+    }
+    return {id, scope, text: filled};
+  });
+}
+
+function isRenderResponse(value: unknown): value is RenderResponse {
+  if (typeof value !== "object" || value === null || !("agent" in value)) {
     return false;
   }
-  if (!("sections" in value)) return false;
+  if (value.agent === null) return true;
 
-  const {sections} = value;
   return (
-    typeof sections === "object" &&
-    sections !== null &&
-    Object.values(sections).every((text) => typeof text === "string")
+    typeof value.agent === "object" &&
+    "sections" in value &&
+    Array.isArray(value.sections) &&
+    value.sections.every(isArrangedSection)
   );
+}
+
+function isArrangedSection(value: unknown): value is ArrangedSection {
+  if (typeof value !== "object" || value === null) return false;
+  if (!("id" in value) || typeof value.id !== "string") return false;
+  if (!("scope" in value)) return false;
+  if (value.scope !== "shared" && value.scope !== "session") return false;
+
+  return !("text" in value) || typeof value.text === "string";
 }

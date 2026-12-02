@@ -46,9 +46,9 @@ Each part's runtime decides what its code may use:
   CLI imports must therefore not import Pi, and the build fails if one does.
 - The mod API is early access and may change between Claude Code releases
   without notice.
-- The mod loads Agency only from the folder its `root` option names. That
-  folder's `home/` and `project/` stand in for the home directory and the
-  project. In this repo it is `harness/claude/fixture`.
+- `harness/claude/fixture` holds a global Agency folder, `agency/`, and a
+  project, `project/`. Tests and manual runs point `AGENCY_DIR` at the first and
+  start in the second.
 
 ## Builds
 

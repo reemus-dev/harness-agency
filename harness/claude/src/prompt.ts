@@ -1,50 +1,74 @@
-import path from "node:path";
 import {z} from "zod";
 import {
-  type AgentPromptOutput,
   buildSharedTemplateVars,
-  createPromptRenderer,
+  createPromptLayoutRenderer,
   loadAgencyConfig,
 } from "@reemus/harness-agency-core";
 import {ClaudeHarnessSchemas} from "./config.js";
+import {type Arrangement, arrangeSections} from "./layout.js";
 
-export const RenderInputSchema = z.strictObject({
-  root: z.string().min(1),
+export const RenderRequestSchema = z.strictObject({
+  /** The session's project folder. */
+  cwd: z.string().min(1),
   model: z.string(),
+  /** Every section Claude Code composed, other mods' included, in order. */
+  sections: z.array(
+    z.strictObject({id: z.string(), scope: z.enum(["shared", "session"])}),
+  ),
 });
 
-/** Renders the default agent of an Agency root with Claude Code's variables. */
+export type RenderRequest = z.infer<typeof RenderRequestSchema>;
+
+/** `agent` is null when Agency has no default agent on Claude Code. */
+export type RenderResponse =
+  | {agent: null}
+  | ({agent: {id: string; name: string | null}} & Arrangement);
+
+/**
+ * Renders the default agent with Claude Code's variables and arranges it with
+ * the sections Claude Code composed.
+ */
 export async function renderClaudePrompt(
-  input: z.infer<typeof RenderInputSchema>,
-): Promise<AgentPromptOutput> {
-  // [UNTIL] The mod's Agency folders are settled: the root's `home` and
-  // `project` folders stand in for the home directory and the project.
+  request: RenderRequest,
+): Promise<RenderResponse> {
   const config = await loadAgencyConfig({
-    globalDir: path.join(input.root, "home", ".agents", "agency"),
-    cwd: path.join(input.root, "project"),
+    cwd: request.cwd,
     harness: ClaudeHarnessSchemas,
   });
 
-  const agentId = config.settings.defaultAgent;
+  const agentId = config.settings.defaultAgent ?? null;
+  if (agentId === null) return {agent: null};
+
   const agent = config.agents.find(({id}) => id === agentId);
   if (!agent) {
+    const invalid = config.invalidAgents.find(({id}) => id === agentId);
     throw new Error(
-      agentId
-        ? `No usable agent "${agentId}" in ${config.dirs.global.path}`
-        : `No defaultAgent set in ${config.dirs.global.path}`,
+      invalid?.reason ?? `The default agent "${agentId}" is not available`,
     );
   }
+  if (agent.settings.mode === "subagent") {
+    throw new Error(`The default agent "${agentId}" is a subagent only`);
+  }
 
-  const renderPrompt = await createPromptRenderer([
+  const renderLayout = await createPromptLayoutRenderer([
     config.dirs.global.templatesPath,
     config.dirs.project.templatesPath,
   ]);
-  return renderPrompt({
+  const parts = await renderLayout({
     agent,
     vars: buildSharedTemplateVars({
       harness: "claude",
-      cwd: process.cwd(),
-      modelId: input.model,
+      cwd: request.cwd,
+      modelId: request.model,
     }),
   });
+
+  return {
+    agent: {id: agent.id, name: agent.settings.name ?? null},
+    ...arrangeSections(
+      parts,
+      request.sections,
+      agent.settings.excludeSections ?? [],
+    ),
+  };
 }
