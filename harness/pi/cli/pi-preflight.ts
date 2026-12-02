@@ -7,8 +7,8 @@ import {isNodeSystemError} from "@reemus/harness-agency-core/utils/errors";
 import {PiAgentSettingsSchema} from "../src/config.js";
 import {PACKAGE_DIR} from "../src/package-dir.js";
 import {
-  excludesExtensions,
   extensionArgsWithoutExclusions,
+  needsDiscovery,
 } from "../src/subagent-tool/extension-args.js";
 
 // The CLI holds none of Pi's code. Two parts of a launch need it: checking
@@ -17,7 +17,11 @@ import {
 // that will run the child answers with its own parser and discovery.
 
 const PI_COMMAND = "pi";
-const HELPER_PATH = path.join(PACKAGE_DIR, "dist", "preflight.mjs");
+// The build bundles this module into `dist/cli.mjs`. Run from source, the CLI
+// has Pi load the helper's source, so the helper matches the CLI's code.
+const HELPER_PATH = import.meta.filename.endsWith(".ts")
+  ? path.join(import.meta.dirname, "pi-preflight-helper.ts")
+  : path.join(PACKAGE_DIR, "dist", "preflight.mjs");
 
 /** The helper reads its request from this variable. */
 export const PREFLIGHT_REQUEST_ENV = "AGENCY_PREFLIGHT_REQUEST";
@@ -45,6 +49,7 @@ const HELPER_PI_ARGS = [
 export const PreflightRequestSchema = z.strictObject({
   cwd: z.string(),
   agencyExtensionPath: z.string(),
+  replaceInstalledAgency: z.boolean().optional(),
   selection: PiAgentSettingsSchema.shape.extensions,
   /** The agent's own Pi flags. */
   flags: z.array(z.string()),
@@ -80,7 +85,7 @@ export type PreflightReply = z.infer<typeof PreflightReplySchema>;
 export async function piPreflight(
   request: PreflightRequest,
 ): Promise<Preflight> {
-  if (request.piArgs.length === 0 && !excludesExtensions(request.selection)) {
+  if (request.piArgs.length === 0 && !needsDiscovery(request)) {
     return {extensions: extensionArgsWithoutExclusions(request)};
   }
 

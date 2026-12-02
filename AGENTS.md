@@ -71,11 +71,8 @@ package's `dist/` with the core and every dependency inlined:
 - Neither output ships Pi's packages. They are optional peers, so npm installs
   no copy beside Agency. A copy there would bind the extension to it in place of
   the running Pi.
-- This checkout's `node_modules` holds such a copy, so do not point your own Pi
-  at `harness/pi`. `mise run link` builds, copies the package to
-  `~/.local/share/pi-agency`, and links `pi-agency` into `~/.local/bin`. List
-  that folder under `packages` in Pi's `settings.json`, and run the task again
-  after a change.
+- This checkout's `node_modules` holds such a copy, and a built file inside the
+  checkout binds to it. See [Run the working tree](#run-the-working-tree).
 - Pi supplies its own packages to the extension and to the preflight helper.
 - The built CLI and the mod's script support Node 24 and newer.
 - `harness/pi/src/package-dir.ts` is the one place that names the package
@@ -129,5 +126,27 @@ model. They run only when asked:
 mise run build && AGENCY_E2E=1 vitest run harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts
 ```
 
-To try the mod without installing it, follow
-[`harness/claude/README.md`](harness/claude/README.md).
+### Run the working tree
+
+Run this checkout's Agency only through these tasks. Each runs in the folder you
+call it from and passes on extra arguments:
+
+| Task                                  | Starts                                                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `mise run dev:pi`                     | Pi with `harness/pi/src/index.ts` in place of the installed Agency, and every other extension as configured |
+| `mise run dev:pi-agency -- <command>` | The `pi-agency` CLI from source                                                                             |
+| `mise run dev:claude`                 | A build, then Claude Code with this checkout's mod                                                          |
+
+From another project, name the checkout: `mise -C <checkout> run dev:pi`.
+
+- Pi runs the TypeScript source, so an edit reaches it on Pi's `/reload` or a
+  restart, with no build. The tasks set `AGENCY_PI_EXTENSION`, and Agency passes
+  it to every subagent, so subagents run the same source.
+- Never load `harness/pi` or its `dist/` into Pi. Pi binds a built file inside
+  the checkout to the copy of Pi in `node_modules`, not to the running Pi. It
+  binds TypeScript source to the running Pi.
+- The mod runs `dist/script.mjs`, so an edit outside `hooks/` needs
+  `mise run build`. The task has Claude Code reload the mod when its folder
+  changes.
+- To use the fixture, set `AGENCY_DIR` to `harness/claude/fixture/agency` and
+  start in `harness/claude/fixture/project`.

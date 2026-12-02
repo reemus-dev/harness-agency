@@ -62,7 +62,7 @@ test("asks the pi on PATH and returns its answer", async () => {
   expect(args).toContain("--no-extensions");
   expect(args.slice(-2)).toEqual([
     "-e",
-    expect.stringMatching(/\/dist\/preflight\.mjs$/u),
+    path.join(import.meta.dirname, "pi-preflight-helper.ts"),
   ]);
 });
 

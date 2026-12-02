@@ -62,7 +62,9 @@ mise run claude:types
 mise run check
 ```
 
-[`AGENTS.md`](AGENTS.md) describes where code goes and what each runtime allows.
+Run your working tree in Pi or Claude Code with the `dev:*` tasks, described in
+[`AGENTS.md`](AGENTS.md#run-the-working-tree). That file also describes where
+code goes and what each runtime allows.
 
 ## License
 

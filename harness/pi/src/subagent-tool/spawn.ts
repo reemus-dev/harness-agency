@@ -10,6 +10,7 @@ import {
   AGENCY_CONTROL_SOCKET_ENV,
   AGENCY_END_FILE_ENV,
   AGENCY_PARENT_SESSION_ID_ENV,
+  AGENCY_PI_EXTENSION_ENV,
   AGENCY_SUBAGENT_ID_ENV,
   agencySessionsRoot,
   ensureAgencyTempDirectory,
@@ -158,6 +159,9 @@ function buildSpawnCommand(
   env[AGENCY_SUBAGENT_ID_ENV] = input.agent.id;
   env[AGENCY_CONTROL_SOCKET_ENV] = run.controlSocketPath;
   env[AGENCY_END_FILE_ENV] = run.endFilePath;
+  // The child's own subagents load the same Agency.
+  const agencyExtension = process.env[AGENCY_PI_EXTENSION_ENV];
+  if (agencyExtension) env[AGENCY_PI_EXTENSION_ENV] = agencyExtension;
   if (input.sessionId === undefined) {
     delete env[AGENCY_PARENT_SESSION_ID_ENV];
   } else {

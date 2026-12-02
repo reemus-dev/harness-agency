@@ -53,16 +53,29 @@ run = "oxfmt --check"
 description = "Build the Pi extension, the CLI and the Claude mod's render script"
 run = "npm run build --workspaces --if-present"
 
-[tasks.link]
-description = "Build, then copy the Pi package to ~/.local/share/pi-agency and link its CLI into ~/.local/bin"
+# ── Run from source ─────────────────────────────────────────────────────────
+# Each runs in the folder you call it from, even with `mise -C <checkout>`,
+# and passes on extra arguments. The Pi tasks take `node_modules/.bin` off PATH,
+# because it holds a copy of Pi that would stand in for yours.
+
+[tasks."dev:pi"]
+description = "Start Pi with this checkout's Agency in place of the installed one"
+raw = true
+env = { AGENCY_PI_EXTENSION = "{{config_root}}/harness/pi/src/index.ts" }
+run = '''cd "$MISE_ORIGINAL_CWD" && PATH=$(printf ':%s:' "$PATH" | sed 's#:{{config_root}}/node_modules/\.bin:#:#g; s#^:##; s#:$##') exec "{{config_root}}/node_modules/.bin/jiti" "{{config_root}}/scripts/dev-pi.ts"'''
+
+[tasks."dev:pi-agency"]
+description = "Run the pi-agency CLI from source. Its subagents load this checkout's Agency"
+raw = true
+env = { AGENCY_PI_EXTENSION = "{{config_root}}/harness/pi/src/index.ts" }
+run = '''cd "$MISE_ORIGINAL_CWD" && PATH=$(printf ':%s:' "$PATH" | sed 's#:{{config_root}}/node_modules/\.bin:#:#g; s#^:##; s#:$##') exec "{{config_root}}/node_modules/.bin/jiti" "{{config_root}}/harness/pi/cli/cli.ts"'''
+
+[tasks."dev:claude"]
+description = "Build, then start Claude Code with this checkout's mod"
 depends = ["build"]
-# Pi must load the copy. Beside this checkout's node_modules, the built
-# extension would bind to the Pi installed there, not to the running one.
-run = [
-  'mkdir -p "$HOME/.local/bin" "$HOME/.local/share/pi-agency"',
-  'rsync -a --delete "{{config_root}}/harness/pi/dist" "{{config_root}}/harness/pi/package.json" "$HOME/.local/share/pi-agency/"',
-  'ln -sfn "$HOME/.local/share/pi-agency/dist/cli.mjs" "$HOME/.local/bin/pi-agency"',
-]
+raw = true
+env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
+run = 'cd "$MISE_ORIGINAL_CWD" && claude --plugin-dir "{{config_root}}/harness/claude"'
 
 [tasks."check:packed"]
 description = "Check what each package would publish, and that its built files run"

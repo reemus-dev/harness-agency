@@ -15,6 +15,7 @@ import {
   getPackageDir,
   ProjectTrustStore,
 } from "@earendil-works/pi-coding-agent";
+import {AGENCY_PACKAGE_NAME} from "../constants.js";
 import {
   BUILTIN_EXTENSIONS,
   resolveExtensionSelection,
@@ -404,6 +405,38 @@ test("excludes every resource resolved from a local package directory", async ()
     agency,
   ]);
   expect(result.argv.join("\n")).not.toContain(packageDir);
+});
+
+test("gives a child the Agency it replaces an installed one with, and no other", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "ag-copy-")));
+  roots.push(root);
+  const agentDir = path.join(root, "agent");
+  const agency = path.join(root, "agency.ts");
+  const installedAgency = path.join(root, "installed-agency");
+  const otherPackage = path.join(root, "other");
+
+  await createResourcePackage(installedAgency, AGENCY_PACKAGE_NAME);
+  await createResourcePackage(otherPackage, "other");
+  await mkdir(agentDir, {recursive: true});
+  await writeFile(
+    path.join(agentDir, "settings.json"),
+    JSON.stringify({packages: [installedAgency, otherPackage]}),
+  );
+  vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+
+  const result = await resolveExtensionSelection({
+    cwd: path.join(root, "project"),
+    agencyExtensionPath: agency,
+    replaceInstalledAgency: true,
+    selection: {base: "default"},
+    flags: ["--offline"],
+  });
+
+  const extensions = result.argv.flatMap((arg, index) =>
+    result.argv[index - 1] === "-e" && !arg.startsWith("builtin:") ? [arg] : [],
+  );
+  expect(result.argv[0]).toBe("--no-extensions");
+  expect(extensions).toEqual([agency, path.join(otherPackage, "extension.ts")]);
 });
 
 test("rejects remote includes during filtered offline preparation", async () => {

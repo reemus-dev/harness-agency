@@ -3,6 +3,11 @@ import type {AgentSettings} from "../config.js";
 export type ExtensionSelectionParams = {
   cwd: string;
   agencyExtensionPath: string;
+  /**
+   * Whether the child loads `agencyExtensionPath` in place of an installed
+   * Agency, so its extensions must always be listed.
+   */
+  replaceInstalledAgency?: boolean;
   selection: AgentSettings["extensions"];
   /** The agent's own Pi flags. */
   flags: readonly string[];
@@ -16,13 +21,20 @@ export type ExtensionArgs = {
 };
 
 /**
- * Whether a selection removes extensions. Pi has no flag for that, so only Pi's
- * own discovery can turn it into arguments.
+ * Whether the child's extensions leave out some that Pi would load: the
+ * selection's exclusions, or an installed Agency. Pi has no flag for that, so
+ * only Pi's own discovery can turn it into arguments.
  */
-export function excludesExtensions(
-  selection: AgentSettings["extensions"],
+export function needsDiscovery(
+  params: Pick<
+    ExtensionSelectionParams,
+    "replaceInstalledAgency" | "selection"
+  >,
 ): boolean {
-  return (selection.exclude?.length ?? 0) > 0;
+  return (
+    params.replaceInstalledAgency === true ||
+    (params.selection.exclude?.length ?? 0) > 0
+  );
 }
 
 /** The arguments for a selection that removes nothing, which needs no Pi. */

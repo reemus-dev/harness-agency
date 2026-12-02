@@ -79,18 +79,12 @@ the report starts open there.
 
 ## Try it
 
-Build the mod from the repository root:
-
-```sh
-mise run build
-```
-
-Start Claude Code in the fixture's project, with the mod loaded for one session
-and the fixture as the global Agency folder:
+Start Claude Code in the fixture's project, with this checkout's mod built and
+loaded for one session, and the fixture as the global Agency folder:
 
 ```sh
 cd harness/claude/fixture/project
-AGENCY_DIR="$PWD/../agency" claude --plugin-dir "$PWD/../.."
+AGENCY_DIR="$PWD/../agency" mise run dev:claude
 ```
 
 Ask for the Agency fixture marker. The fixture agent tells Claude to answer

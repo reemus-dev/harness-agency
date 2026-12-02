@@ -89,6 +89,7 @@ type SubagentToolRuntime = Pick<AgentRuntime, "listSubagents" | "sessionMode">;
 
 export type SubagentToolOptions = {
   agencyExtensionPath: string;
+  replaceInstalledAgency?: boolean;
   getRuntime(): SubagentToolRuntime | undefined;
   createSubagent?(params: CreateSubagentParams): Promise<Subagent>;
   allocateModelTarget?: (
@@ -261,6 +262,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
         const extensions = await resolveExtensionSelection({
           cwd: ctx.cwd,
           agencyExtensionPath: options.agencyExtensionPath,
+          replaceInstalledAgency: options.replaceInstalledAgency,
           selection: agent.settings.extensions,
           flags: agent.settings.flags,
         });

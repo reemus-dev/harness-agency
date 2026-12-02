@@ -41,6 +41,15 @@ export const AGENCY_CONTROL_SOCKET_ENV = "AGENCY_CONTROL_SOCKET";
  */
 export const AGENCY_END_FILE_ENV = "AGENCY_END_FILE";
 
+/**
+ * Env var naming an Agency extension that subagents load in place of an
+ * installed Agency. The `dev-*` tasks set it to the source.
+ */
+export const AGENCY_PI_EXTENSION_ENV = "AGENCY_PI_EXTENSION";
+
+/** The npm name of this package, which marks a copy of Agency among extensions. */
+export const AGENCY_PACKAGE_NAME = "@reemus/pi-agency";
+
 // ── Agency directory roots ─────────
 // Shared so config-loading, spawn, and prune all resolve the same
 // paths. A divergent copy would split where data is written vs. read.

@@ -146,8 +146,9 @@ On Claude Code an edit reaches the prompt in a new session, or after `/clear` or
 
 ## Environment variables
 
-| Variable             | Pi  | Claude Code | Meaning                                                                            |
-| -------------------- | --- | ----------- | ---------------------------------------------------------------------------------- |
-| `AGENCY_DIR`         | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                           |
-| `AGENCY_AGENT_ID`    | yes | no          | The agent a primary Pi session starts with, for that run alone                     |
-| `AGENCY_SUBAGENT_ID` | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts |
+| Variable              | Pi  | Claude Code | Meaning                                                                                                                            |
+| --------------------- | --- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENCY_DIR`          | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                                                                           |
+| `AGENCY_AGENT_ID`     | yes | no          | The agent a primary Pi session starts with, for that run alone                                                                     |
+| `AGENCY_SUBAGENT_ID`  | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts                                                 |
+| `AGENCY_PI_EXTENSION` | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:*` tasks set it |

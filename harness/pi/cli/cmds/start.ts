@@ -6,7 +6,7 @@ import {unindent} from "@reemus/harness-agency-core/utils/text";
 import type {Agent, AgentModelTarget} from "../../src/config.js";
 import {agencyLocksDirectory} from "../../src/constants.js";
 import {selectLauncher} from "../../src/launchers/registry.js";
-import {PACKAGE_DIR} from "../../src/package-dir.js";
+import {subagentAgency} from "../../src/package-dir.js";
 import {allocateModelTarget} from "../../src/subagent-tool/model-pool.js";
 import {Subagent} from "../../src/subagent-tool/subagent.js";
 import {readPrompt, report, splitPiArgs, writeJsonLine} from "../output.js";
@@ -168,7 +168,7 @@ function selectModelPool(
 function preflightFor(cwd: string, agent: Agent, piArgs: readonly string[]) {
   return piPreflight({
     cwd,
-    agencyExtensionPath: PACKAGE_DIR,
+    ...subagentAgency(),
     selection: agent.settings.extensions,
     flags: agent.settings.flags,
     piArgs: [...piArgs],
