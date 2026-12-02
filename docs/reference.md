@@ -103,6 +103,16 @@ On Claude Code, the three `claude_` tags cannot sit inside a `section`, a
 `capture`, or another block that holds its output. An agent file without them is
 added after Claude Code's own sections.
 
+What a file leaves unsaid has a default:
+
+- Without `claude_sections_remaining`, each section that is neither placed nor
+  excluded keeps its side. Those Claude Code caches across sessions open the
+  prompt, and the others open the part after the cache boundary.
+- Without `claude_cache_boundary`, the cached part is the run of sections Claude
+  Code caches that opens the prompt, whether the file placed them there or left
+  them unplaced. It ends at the first of the agent's own text or the first
+  section Claude Code does not cache.
+
 ## Commands
 
 | Command                                 | Pi  | Claude Code | Does                                                                                                                                                   |

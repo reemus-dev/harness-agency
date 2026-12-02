@@ -42,9 +42,8 @@ export function arrangeSections(
   const tagged = parts.flatMap((part) =>
     part.kind === "claude_section" ? [part.id] : [],
   );
-  const placed = new Set(tagged);
-  if (placed.size < tagged.length) {
-    const repeated = tagged.find((id, index) => tagged.indexOf(id) < index);
+  const repeated = tagged.find((id, index) => tagged.indexOf(id) < index);
+  if (repeated !== undefined) {
     throw new SyntaxError(`claude_section "${repeated}" appears twice`);
   }
   assertAtMostOnce(parts, "claude_sections_remaining");
@@ -53,7 +52,7 @@ export function arrangeSections(
   const excludesEvery = excludeSections.includes(EVERY_SECTION);
   const remaining = given.filter(
     ({id}) =>
-      !placed.has(id) && !excludesEvery && !excludeSections.includes(id),
+      !tagged.includes(id) && !excludesEvery && !excludeSections.includes(id),
   );
 
   let entries: (Entry | typeof BOUNDARY)[] = [];
@@ -75,7 +74,7 @@ export function arrangeSections(
         break;
       }
       case "claude_sections_remaining": {
-        entries.push(...remaining.map(({id}) => ({id})));
+        entries.push(...remaining.map(toEntry));
         break;
       }
       case "claude_cache_boundary": {
@@ -85,39 +84,45 @@ export function arrangeSections(
     }
   }
 
-  // Sections the file does not mention keep their side: the shared ones open
-  // the prompt, and the others open the session side.
-  if (!parts.some((part) => part.kind === "claude_sections_remaining")) {
-    const opening = (scope: SectionScope) =>
-      remaining.filter((section) => section.scope === scope).map(toEntry);
-    const boundaryAt = entries.indexOf(BOUNDARY);
-    const sessionSideAt = boundaryAt === -1 ? 0 : boundaryAt + 1;
+  // Where the session side starts: after the boundary tag. Without a tag, the
+  // boundary stays where Claude Code put it for as long as its shared sections
+  // still open the prompt.
+  const sessionSideOf = (list: typeof entries) => {
+    const tagAt = list.indexOf(BOUNDARY);
+    if (tagAt !== -1) return tagAt + 1;
 
-    entries = [
-      ...opening("shared"),
-      ...entries.slice(0, sessionSideAt),
-      ...opening("session"),
-      ...entries.slice(sessionSideAt),
-    ];
-  }
-
-  // Without a tag, the boundary stays where Claude Code put it for as long as
-  // its shared sections still open the prompt.
-  let boundaryAt = entries.indexOf(BOUNDARY);
-  if (boundaryAt === -1) {
-    boundaryAt = entries.findIndex(
+    const end = list.findIndex(
       (entry) =>
         entry === BOUNDARY ||
         entry.text !== undefined ||
         givenScopes.get(entry.id) !== "shared",
     );
-    if (boundaryAt === -1) boundaryAt = entries.length;
+    return end === -1 ? list.length : end;
+  };
+
+  // Sections the file does not mention keep their side: the shared ones open
+  // the prompt, and the others open the session side.
+  if (!parts.some((part) => part.kind === "claude_sections_remaining")) {
+    const opening = (scope: SectionScope) =>
+      remaining.filter((section) => section.scope === scope).map(toEntry);
+    const opened = [...opening("shared"), ...entries];
+    const sessionSideAt = sessionSideOf(opened);
+
+    entries = [
+      ...opened.slice(0, sessionSideAt),
+      ...opening("session"),
+      ...opened.slice(sessionSideAt),
+    ];
   }
 
+  const sessionSideAt = sessionSideOf(entries);
   const sections: ArrangedSection[] = [];
   for (const [index, entry] of entries.entries()) {
     if (entry === BOUNDARY) continue;
-    sections.push({...entry, scope: index < boundaryAt ? "shared" : "session"});
+    sections.push({
+      ...entry,
+      scope: index < sessionSideAt ? "shared" : "session",
+    });
   }
 
   return {

@@ -58,6 +58,20 @@ describe("the arrangement of Claude Code's sections", () => {
     ]);
   });
 
+  test("a shared section the file places first keeps the shared side", async () => {
+    const sections = await arrange(
+      '{{% claude_section "lean_body" %}}\nAgent text',
+    );
+
+    expect(sections).toEqual([
+      {id: "lean_body", scope: "shared"},
+      {id: "pronouns", scope: "session"},
+      {id: "memory", scope: "session"},
+      {id: "env_info_simple", scope: "session"},
+      {id: "agency:text:1", scope: "session", text: "Agent text"},
+    ]);
+  });
+
   test("the remaining tag puts every section that is not placed or excluded", async () => {
     const sections = await arrange(
       [
@@ -115,6 +129,11 @@ describe("the arrangement of Claude Code's sections", () => {
       name: "a placement tag inside a section block",
       reason: /no position in the prompt/u,
       file: '{{% section "notes" %}}{{% claude_section "memory" %}}{{% endsection %}}',
+    },
+    {
+      name: "a placement tag inside a capture",
+      reason: /no position in the prompt/u,
+      file: "{{% capture held %}}{{% claude_cache_boundary %}}{{% endcapture %}}Text",
     },
   ])("rejects $name", async ({file, reason}) => {
     await expect(render(file)).rejects.toThrow(reason);
