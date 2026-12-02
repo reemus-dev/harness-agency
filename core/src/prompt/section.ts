@@ -107,13 +107,11 @@ export function registerPromptSection(
           if (source) {
             state.sources[name] = source;
           }
+          if (state.layout) {
+            placePart(state.layout, emitter, {kind: "section", name, text});
+          }
         } finally {
           state.inSection = false;
-        }
-
-        if (state.layout) {
-          const text = state.sections.get(name) ?? "";
-          placePart(state.layout, emitter, {kind: "section", name, text});
         }
       }
     },

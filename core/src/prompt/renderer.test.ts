@@ -5,6 +5,7 @@ import {afterEach, describe, expect, test} from "vitest";
 import {
   type AgentPromptOutput,
   type AgentPromptSources,
+  createPromptLayoutRenderer,
   createPromptRenderer,
   type PromptRenderer,
 } from "./renderer.js";
@@ -349,6 +350,51 @@ describe("prompt sections", () => {
         renderer,
       }),
     ).resolves.toEqual({preamble: "Base", sections: {outer: "Fine"}});
+  });
+});
+
+describe("the Claude Code layout tags", () => {
+  // One agent file serves every harness, so the tags that arrange Claude
+  // Code's sections must leave a render that asks for no layout as it was.
+  test("mark places in a layout, and render nothing without one", async () => {
+    const dirs = await tempTemplateDirs({
+      global: {"placed.md": 'Partial\n{{% claude_section "memory" %}}'},
+    });
+    const promptTemplate = [
+      "Opening",
+      '{{% render "placed" %}}',
+      "{{% if isClaude %}}{{% claude_cache_boundary %}}{{% endif %}}",
+      "Middle",
+      "{{% claude_sections_remaining %}}",
+      '{{% section "notes" %}}Notes{{% endsection %}}',
+    ].join("\n");
+
+    const renderLayout = await createPromptLayoutRenderer([
+      dirs.global,
+      dirs.project,
+    ]);
+    const parts = await renderLayout({
+      agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},
+      vars: {isClaude: true},
+    });
+    const plain = await renderOutput(dirs, promptTemplate, {
+      vars: {isClaude: false},
+    });
+
+    expect(parts).toEqual([
+      {kind: "text", text: "Opening\nPartial"},
+      {kind: "claude_section", id: "memory"},
+      {kind: "claude_cache_boundary"},
+      {kind: "text", text: "Middle"},
+      {kind: "claude_sections_remaining"},
+      {kind: "section", name: "notes", text: "Notes"},
+    ]);
+    expect(plain.preamble.trim().split(/\n+/u)).toEqual([
+      "Opening",
+      "Partial",
+      "Middle",
+    ]);
+    expect(plain.sections).toEqual({notes: "Notes"});
   });
 });
 
