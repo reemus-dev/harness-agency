@@ -29,7 +29,9 @@ The mod does not act on subagents or teammates. With no default agent it does
 nothing. When a render fails, it shows a notice with the reason and leaves the
 system prompt as Claude Code composed it.
 
-The status line opens with the active agent's name.
+The status line opens with the active agent's name. When your status command
+pads its first row to the terminal's width, the name takes its columns from the
+row's widest gap, so text aligned to the right edge stays in view.
 
 ## When an edit takes effect
 
@@ -52,7 +54,13 @@ and says whether they differ. It prints:
   change between releases, so read them here before you name one in a tag or in
   `claude.excludeSections`
 - each name in a tag or in `claude.excludeSections` that matched no section
-- the path of a file that holds the full text of both prompts
+- the text of the sent prompt, section by section, and of the fresh render when
+  the two differ
+
+In the fullscreen terminal layout and in the desktop app, the prompt's text
+starts closed. Click `▸ Prompt text` to open it, and `▾ System prompt` to close
+the whole report to one line. The terminal's main screen reports no click, so
+the report prints there in full.
 
 ## Requirements
 

@@ -107,7 +107,9 @@ mise run claude:types
 Tests sit beside their source, with two exceptions:
 
 - `tests/` holds tests that span packages, such as the check that Pi and Claude
-  Code render one agent to the same prompt.
+  Code render one agent to the same prompt. It also holds the Vitest tests of
+  the mod's script, `claude-*.test.ts`, because `claude plugin test` runs every
+  test file under the mod's folder.
 - `harness/claude/tests/` holds the mod's hook tests. They run under
   `claude plugin test`, in the mod runtime, and stand in for the engine and the
   script.

@@ -6,7 +6,7 @@ import {
 } from "@reemus/harness-agency-core";
 import {ClaudeHarnessSchemas} from "./config.js";
 import {
-  ArrangementSchema,
+  type Arrangement,
   arrangeSections,
   SectionScopeSchema,
 } from "./layout.js";
@@ -22,25 +22,19 @@ export const RenderRequestSchema = z.strictObject({
   ),
 });
 
-export type RenderRequest = z.infer<typeof RenderRequestSchema>;
+type RenderRequest = z.infer<typeof RenderRequestSchema>;
 
 /** `agent` is null when Agency has no default agent on Claude Code. */
-export const RenderResponseSchema = z.union([
-  z.strictObject({agent: z.null()}),
-  z.strictObject({
-    agent: z.strictObject({id: z.string(), name: z.string().nullable()}),
-    ...ArrangementSchema.shape,
-  }),
-]);
-
-export type RenderResponse = z.infer<typeof RenderResponseSchema>;
+export type RenderResponse =
+  | {agent: null}
+  | ({agent: {id: string; name: string | null}} & Arrangement);
 
 /**
  * Renders the default agent with Claude Code's variables and arranges it with
  * the sections Claude Code composed.
  */
 export async function renderClaudePrompt(
-  request: RenderRequest,
+  request: Omit<RenderRequest, "command">,
 ): Promise<RenderResponse> {
   const config = await loadAgencyConfig({
     cwd: request.cwd,

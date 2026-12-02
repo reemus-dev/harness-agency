@@ -135,3 +135,133 @@ test("with no default agent the prompt is left as composed, without a notice", a
   expect(composed.sections).toEqual(ENGINE_SECTIONS);
   expect(toasts).toEqual([]);
 });
+
+// ─── The Status Line ───
+
+test("the status line opens with the agent's name and keeps its first row's width", async ($, on) => {
+  const drawn: (string | null)[] = [];
+  on("prompt.compose", () => ({sections: ENGINE_SECTIONS}));
+  on("session.root", () => ({value: PROJECT}));
+  on("process.run", () =>
+    exited(0, {
+      stdout: JSON.stringify({
+        agent: {id: "fixture", name: "Fixture"},
+        sections: [],
+      }),
+    }),
+  );
+  on("ui.render", {component: "StatusLine"}, (engine, e) => {
+    drawn.push(e.props.text);
+    return engine.ui.resolve(e).Box({});
+  });
+  const row = `left${" ".repeat(20)}right`;
+
+  await $.prompt.compose(COMPOSE);
+  const ui = await $.ui.mount({
+    plugin: "agency",
+    surface: "terminal",
+    component: "StatusLine",
+    props: {
+      text: `${row}\nsecond row`,
+      isManaged: false,
+      isWorking: false,
+      maxRows: 5,
+      columns: row.length,
+    },
+  });
+
+  const [first, second] = withoutStyles(drawn[0] ?? "").split("\n");
+  expect(first).toBe(`Fixture · left${" ".repeat(10)}right`);
+  expect(first).toHaveLength(row.length);
+  expect(second).toBe("second row");
+  await ui.unmount();
+});
+
+test("with no status command the status line is the agent's name", async ($, on) => {
+  const drawn: (string | null)[] = [];
+  on("prompt.compose", () => ({sections: ENGINE_SECTIONS}));
+  on("session.root", () => ({value: PROJECT}));
+  on("process.run", () =>
+    exited(0, {stdout: JSON.stringify({agent: AGENT, sections: []})}),
+  );
+  on("ui.render", {component: "StatusLine"}, (engine, e) => {
+    drawn.push(e.props.text);
+    return engine.ui.resolve(e).Box({});
+  });
+
+  await $.prompt.compose(COMPOSE);
+  const ui = await $.ui.mount({
+    plugin: "agency",
+    surface: "terminal",
+    component: "StatusLine",
+    props: {
+      text: null,
+      isManaged: false,
+      isWorking: false,
+      maxRows: 5,
+      columns: 80,
+    },
+  });
+
+  expect(drawn.map((text) => withoutStyles(text ?? ""))).toEqual([AGENT.id]);
+  await ui.unmount();
+});
+
+function withoutStyles(text: string) {
+  // eslint-disable-next-line no-control-regex
+  return text.replaceAll(/\u001B\[\d+m/gu, "");
+}
+
+// ─── The Row /ag-prompt Prints ───
+
+const REPORT = {summary: "Agent: fixture", prompt: "## Sent\n\nPrompt text"};
+const REPORT_ROW = {
+  command: "ag-prompt",
+  args: "",
+  text: `${REPORT.summary}\n\n---\n\n${REPORT.prompt}`,
+  isErrored: false,
+};
+
+test("a report row opens and closes on a press, the prompt's text closed at first", async ($) => {
+  for (const surface of ["terminal", "desktop"] as const) {
+    const ui = await $.ui.mount({
+      plugin: "agency",
+      surface,
+      component: "CommandOutput",
+      props: REPORT_ROW,
+      viewport: {columns: 100, rows: 40, isFullscreen: true},
+    });
+    const shown = async () =>
+      (await ui.findAll({type: "Markdown"})).map((element) => element.text);
+
+    expect(await shown()).toEqual([REPORT.summary]);
+
+    const promptButton = await ui.find({type: "Button", text: "Prompt text"});
+    await ui.press({key: promptButton?.key ?? ""});
+    expect(await shown()).toEqual([REPORT.summary, REPORT.prompt]);
+
+    const reportButton = await ui.find({type: "Button", text: "System prompt"});
+    await ui.press({key: reportButton?.key ?? ""});
+    expect(await shown()).toEqual([]);
+
+    await ui.unmount();
+  }
+});
+
+test("where the terminal reports no click, a report row is the engine's, whole", async ($, on) => {
+  on("ui.render", {component: "CommandOutput"}, (engine, e) =>
+    engine.ui.resolve(e).Text({children: "engine row"}),
+  );
+
+  const ui = await $.ui.mount({
+    plugin: "agency",
+    surface: "terminal",
+    component: "CommandOutput",
+    props: REPORT_ROW,
+    viewport: {columns: 100, rows: 40, isFullscreen: false},
+  });
+
+  expect(await ui.find({type: "Button"})).toBeUndefined();
+  expect((await ui.find({type: "Text"}))?.text).toBe("engine row");
+  await ui.unmount();
+});

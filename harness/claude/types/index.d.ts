@@ -6,6 +6,10 @@ declare module "claude-code" {
     agency: {
       /** The active agent's name, which the status line shows. */
       agentLabel: string | null;
+      /** Whether a row that `/ag-prompt` printed shows its report. */
+      isReportOpen: StateFamily<boolean>;
+      /** Whether that row also shows the prompt's text. */
+      isPromptOpen: StateFamily<boolean>;
     };
   }
 }

@@ -29,7 +29,6 @@ afterEach(() => {
 // it reads only the shared variables. Those that name the harness differ.
 test("Pi and Claude Code render the fixture agent to the same text", async () => {
   const claude = await renderClaudePrompt({
-    command: "render",
     cwd: PROJECT,
     model: MODEL_ID,
     sections: [],

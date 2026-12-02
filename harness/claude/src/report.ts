@@ -1,16 +1,16 @@
 import {createReadStream} from "node:fs";
-import {writeFile} from "node:fs/promises";
-import {tmpdir} from "node:os";
-import path from "node:path";
 import {createInterface} from "node:readline";
 import {z} from "zod";
+import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {pathExists} from "@reemus/harness-agency-core/utils/filesystem";
 import {SectionScopeSchema} from "./layout.js";
-import {RenderResponseSchema} from "./prompt.js";
+import {renderClaudePrompt, type RenderResponse} from "./prompt.js";
 
 export const ReportRequestSchema = z.strictObject({
   command: z.literal("report"),
-  sessionId: z.string().min(1),
+  /** The session's project folder. */
+  cwd: z.string().min(1),
+  model: z.string(),
   /**
    * The main conversation's transcript. It is empty when the session keeps
    * none, and names no file before the first request.
@@ -24,8 +24,6 @@ export const ReportRequestSchema = z.strictObject({
       size: z.number(),
     }),
   ),
-  /** What the render of those sections answered, or why it failed. */
-  outcome: z.union([RenderResponseSchema, z.strictObject({error: z.string()})]),
   /** The whole prompt as Claude Code would send it now. */
   fresh: z.array(
     z.strictObject({
@@ -39,48 +37,43 @@ export const ReportRequestSchema = z.strictObject({
 type ReportRequest = z.infer<typeof ReportRequestSchema>;
 type FreshSection = ReportRequest["fresh"][number];
 
-export type ReportResponse = {
-  /** The summary a person reads in the terminal. */
-  text: string;
+/** What Agency made of the given sections, or why it left them unchanged. */
+type Outcome = RenderResponse | {error: string};
+
+/** Both parts are Markdown. */
+export type PromptReport = {
+  /** The agent, whether the sent prompt is current, and each given section. */
+  summary: string;
+  /** The text of the sent prompt, and of a fresh render when the two differ. */
+  prompt: string;
 };
 
-/**
- * Compares the system prompt the session sent with a fresh render, and writes
- * both to a file. The answer is a summary that names the file.
- */
-export async function writePromptReport(
+/** Compares the system prompt the session sent with a fresh render. */
+export async function reportPrompt(
   request: ReportRequest,
-): Promise<ReportResponse> {
-  const sent = (await pathExists(request.transcriptPath))
-    ? await readSentBlocks(request.transcriptPath)
-    : null;
+): Promise<PromptReport> {
+  const [sent, outcome] = await Promise.all([
+    pathExists(request.transcriptPath).then((exists) =>
+      exists ? readSentBlocks(request.transcriptPath) : null,
+    ),
+    renderClaudePrompt({
+      cwd: request.cwd,
+      model: request.model,
+      sections: request.given.map(({id, scope}) => ({id, scope})),
+    }).catch((error: unknown): Outcome => ({error: errorMessage(error)})),
+  ]);
   const extras = sent === null ? null : findExtras(request.fresh, sent);
-
-  const opening = [agentLine(request.outcome), statusLine(sent, extras)];
-  const unmatched = unmatchedLine(request.outcome);
-  const rows = sectionRows(request);
-
-  const file = path.join(tmpdir(), `agency-prompt-${request.sessionId}.md`);
-  await writeFile(
-    file,
-    [
-      "# Agency prompt",
-      ...opening,
-      "## Sections Claude Code gave",
-      markdownTable(rows),
-      ...(unmatched === null ? [] : [unmatched]),
-      ...promptViews(request.fresh, sent, extras),
-      "",
-    ].join("\n\n"),
-  );
+  const unmatched = unmatchedLine(outcome);
 
   return {
-    text: [
-      ...opening,
-      `Sections Claude Code gave:\n${alignedTable(rows)}`,
+    summary: [
+      agentLine(outcome),
+      statusLine(sent, extras),
+      "Sections Claude Code gave:",
+      sectionTable(request.given, outcome),
       ...(unmatched === null ? [] : [unmatched]),
-      `Full text: ${file}`,
-    ].join("\n\n"),
+    ].join(SECTION_BREAK),
+    prompt: promptViews(request.fresh, sent, extras).join(SECTION_BREAK),
   };
 }
 
@@ -192,7 +185,7 @@ function joinSections(
 
 // ─── Wording ───
 
-function agentLine(outcome: ReportRequest["outcome"]) {
+function agentLine(outcome: Outcome) {
   if ("error" in outcome) {
     return `Agency left the system prompt unchanged: ${outcome.error}`;
   }
@@ -222,7 +215,7 @@ function statusLine(sent: readonly string[] | null, extras: SentExtras | null) {
   return `The prompt this session sent holds every section of a fresh render, and ${added.toLocaleString("en-US")} more characters after them, which start: ${start}`;
 }
 
-function unmatchedLine(outcome: ReportRequest["outcome"]) {
+function unmatchedLine(outcome: Outcome) {
   if ("error" in outcome || outcome.agent === null) return null;
 
   const names = [
@@ -236,50 +229,42 @@ function unmatchedLine(outcome: ReportRequest["outcome"]) {
 
 // ─── The Section Table ───
 
-const TABLE_HEAD = ["Section", "Side", "Characters", "Agency"] as const;
+const TABLE_HEAD = ["Section", "Side", "Characters", "Agency"];
 
-type TableRow = readonly [string, string, string, string];
-
-function sectionRows({given, outcome}: ReportRequest): TableRow[] {
+/**
+ * A fenced table with aligned columns, which stays compact where Markdown is
+ * drawn.
+ */
+function sectionTable(given: ReportRequest["given"], outcome: Outcome) {
   const isArranged = !("error" in outcome) && outcome.agent !== null;
   const placed = new Set(isArranged ? outcome.placed : []);
   const arranged = new Set(
     isArranged ? outcome.sections.map(({id}) => id) : given.map(({id}) => id),
   );
 
-  return given.map(({id, scope, size}) => {
+  const rows = given.map(({id, scope, size}) => {
     let action = "excluded";
     if (placed.has(id)) action = "placed";
     else if (arranged.has(id)) action = "kept";
 
     return [id, scope, size.toLocaleString("en-US"), action];
   });
-}
 
-function markdownTable(rows: readonly TableRow[]) {
-  return [TABLE_HEAD, TABLE_HEAD.map(() => "---"), ...rows]
-    .map((row) => `| ${row.join(" | ")} |`)
-    .join("\n");
-}
-
-function alignedTable(rows: readonly TableRow[]) {
   const table = [TABLE_HEAD, ...rows];
   const widths = TABLE_HEAD.map((_, column) =>
     Math.max(...table.map((row) => row[column]?.length ?? 0)),
   );
+  const lines = table.map((row) =>
+    row
+      .map((cell, column) => cell.padEnd(widths[column] ?? 0))
+      .join("  ")
+      .trimEnd(),
+  );
 
-  return table
-    .map((row) =>
-      row
-        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
-        .join("  ")
-        .trimEnd(),
-    )
-    .map((line) => `  ${line}`)
-    .join("\n");
+  return fenced(lines.join("\n"));
 }
 
-// ─── The Two Views ───
+// ─── The Prompt's Text ───
 
 function promptViews(
   fresh: readonly FreshSection[],

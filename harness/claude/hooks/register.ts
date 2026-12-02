@@ -1,4 +1,4 @@
-import {atom, read, update} from "claude-code";
+import {atom, memberOf, read, update} from "claude-code";
 import type {
   EngineInterface,
   PromptComposeSection,
@@ -9,45 +9,36 @@ const SCRIPT = "dist/script.mjs";
 const SCRIPT_TIMEOUT_MS = 10_000;
 const PROMPT_COMMAND = "ag-prompt";
 
+/** Parts a report's summary from the prompt's text in the row it prints. */
+const REPORT_BREAK = "\n\n---\n\n";
+
 const BOLD = "\u001B[1m";
 const NOT_BOLD = "\u001B[22m";
+const LABEL_SEPARATOR = " · ";
 
 type GivenSection = Pick<PromptComposeSection, "id" | "scope">;
-
-type RenderRequest = {
-  command: "render";
-  cwd: string;
-  model: string;
-  sections: GivenSection[];
-};
 
 /** A section of the arranged prompt. One without `text` is a composed one. */
 type ArrangedSection = GivenSection & {text?: string};
 
-/**
- * `agent` is null when Agency has no default agent on Claude Code. The answer
- * holds more than the hooks read, and a report request hands it back whole.
- */
+/** `agent` is null when Agency has no default agent on Claude Code. */
 type RenderResponse =
   | {agent: null}
   | {agent: {id: string; name: string | null}; sections: ArrangedSection[]};
 
-type ReportRequest = {
-  command: "report";
-  sessionId: string;
-  transcriptPath: string;
-  given: (GivenSection & {size: number})[];
-  outcome: RenderResponse | {error: string};
-  fresh: readonly PromptComposeSection[];
-};
-
-/** What the last composition gave Agency and what Agency made of it. */
-type Composition = Pick<ReportRequest, "given" | "outcome">;
-
 const agentLabel = atom({plugin: "agency", key: "agentLabel"} as const, null);
+const isReportOpen = atom(
+  {plugin: "agency", key: "isReportOpen"} as const,
+  true,
+);
+const isPromptOpen = atom(
+  {plugin: "agency", key: "isPromptOpen"} as const,
+  false,
+);
 
 export const register: Register = (on) => {
-  let lastComposition: Composition | undefined;
+  /** The sections Claude Code last composed, before Agency arranged them. */
+  let lastGiven: (GivenSection & {size: number})[] | undefined;
 
   on("session.start", async ($, e, next) => {
     const started = await next(e);
@@ -59,8 +50,8 @@ export const register: Register = (on) => {
     });
     // The label shows which agent a first prompt would get, and a broken
     // agent shows its reason while an edit can still reach this session.
-    void renderPrompt($, {model: await $.session.model(), sections: []}).catch(
-      (error: unknown) => noticeUnchanged($, error),
+    void renderPrompt($, await $.session.model(), []).catch((error: unknown) =>
+      noticeUnchanged($, error),
     );
 
     return started;
@@ -71,26 +62,23 @@ export const register: Register = (on) => {
     if (e.traits.includes("teammate")) return next(e);
 
     const composed = await next(e);
-    const given = composed.sections.map(({id, scope, text}) => ({
+    lastGiven = composed.sections.map(({id, scope, text}) => ({
       id,
       scope,
       size: text.length,
     }));
 
     try {
-      const outcome = await renderPrompt($, {
-        model: e.model,
-        sections: given.map(({id, scope}) => ({id, scope})),
-      });
-      const sections =
-        outcome.agent === null
-          ? composed.sections
-          : fillSections(outcome.sections, composed.sections);
+      const response = await renderPrompt(
+        $,
+        e.model,
+        lastGiven.map(({id, scope}) => ({id, scope})),
+      );
 
-      lastComposition = {given, outcome};
-      return {sections};
+      return response.agent === null
+        ? composed
+        : {sections: fillSections(response.sections, composed.sections)};
     } catch (error) {
-      lastComposition = {given, outcome: {error: reasonOf(error)}};
       noticeUnchanged($, error);
       return composed;
     }
@@ -101,34 +89,40 @@ export const register: Register = (on) => {
     if (label === null) return next(e);
 
     const {text} = e.props;
-    const shown = `${BOLD}${label}${NOT_BOLD}`;
     return next({
       ...e,
-      props: {...e.props, text: text === null ? shown : `${shown} · ${text}`},
+      props: {
+        ...e.props,
+        text: text === null ? bold(label) : labelled(text, label),
+      },
     });
   });
 
   on("command.run", {command: PROMPT_COMMAND}, async ($) => {
     try {
-      const previous = lastComposition;
+      const previous = lastGiven;
       const fresh = await $.prompt.compose();
-      if (!lastComposition || lastComposition === previous) {
+      if (!lastGiven || lastGiven === previous) {
         throw new Error("Claude Code composed a prompt without Agency");
       }
 
       const {transcriptPath} = await $.session.info();
       const report = await runScript($, {
         command: "report",
-        sessionId: await $.session.id(),
+        cwd: await $.session.root(),
+        model: await $.session.model(),
         transcriptPath,
-        ...lastComposition,
+        given: lastGiven,
         fresh: fresh.sections,
       });
-      if (!hasText(report)) {
+      if (!isReport(report)) {
         throw new TypeError("the script printed an unexpected shape");
       }
 
-      return {text: report.text, isTextDisplayOnly: true};
+      return {
+        text: `${report.summary}${REPORT_BREAK}${report.prompt}`,
+        isTextDisplayOnly: true,
+      };
     } catch (error) {
       return {
         text: `Agency could not report the system prompt: ${reasonOf(error)}`,
@@ -136,17 +130,71 @@ export const register: Register = (on) => {
       };
     }
   });
+
+  on(
+    "ui.render",
+    {component: "CommandOutput", props: {command: PROMPT_COMMAND}},
+    async ($, e, next) => {
+      const breakAt = e.props.text.indexOf(REPORT_BREAK);
+      // The terminal reports a click in its fullscreen layout alone. Without
+      // one, nothing could open the prompt's text, so the row stays whole.
+      const takesClicks =
+        e.surface !== "terminal" || e.viewport?.isFullscreen === true;
+      if (breakAt === -1 || !takesClicks) return next(e);
+
+      const {Box, Button, Markdown} = $.ui.resolve(e);
+      const showsReport = await read($, memberOf(isReportOpen, e));
+      const showsPrompt = await read($, memberOf(isPromptOpen, e));
+      const rows = [
+        Button({
+          key: `report:${e.requestId}`,
+          plain: true,
+          label: `${mark(showsReport)} System prompt`,
+          onPress: () => update($, memberOf(isReportOpen, e), (open) => !open),
+        }),
+      ];
+      if (showsReport) {
+        rows.push(
+          Markdown({text: e.props.text.slice(0, breakAt)}),
+          Button({
+            key: `prompt:${e.requestId}`,
+            plain: true,
+            label: `${mark(showsPrompt)} Prompt text`,
+            onPress: () =>
+              update($, memberOf(isPromptOpen, e), (open) => !open),
+          }),
+        );
+      }
+      if (showsReport && showsPrompt) {
+        rows.push(
+          Markdown({text: e.props.text.slice(breakAt + REPORT_BREAK.length)}),
+          // Opening the text leaves the view at its end, far below the first.
+          Button({
+            key: `prompt-end:${e.requestId}`,
+            plain: true,
+            label: "▴ Hide prompt text",
+            onPress: () =>
+              update($, memberOf(isPromptOpen, e), (open) => !open),
+          }),
+        );
+      }
+
+      return Box({flexDirection: "column", children: rows});
+    },
+  );
 };
 
 /** Renders the default agent, and shows it as the session's agent. */
 async function renderPrompt(
   $: EngineInterface,
-  request: Pick<RenderRequest, "model" | "sections">,
+  model: string,
+  sections: GivenSection[],
 ): Promise<RenderResponse> {
   const response = await runScript($, {
     command: "render",
     cwd: await $.session.root(),
-    ...request,
+    model,
+    sections,
   });
   if (!isRenderResponse(response)) {
     throw new TypeError("the script printed an unexpected shape");
@@ -159,10 +207,13 @@ async function renderPrompt(
   return response;
 }
 
-/** Runs the bundled Node script, which rejects by exiting non-zero. */
+/**
+ * Runs the bundled Node script with one request, which `src/script.ts`
+ * validates. The script rejects by exiting non-zero.
+ */
 async function runScript(
   $: EngineInterface,
-  request: RenderRequest | ReportRequest,
+  request: {command: "render" | "report"; [key: string]: unknown},
 ): Promise<unknown> {
   const {exitCode, stdout, stderr} = await $.process.run(
     ["node", `${$.plugin.root}/${SCRIPT}`],
@@ -197,6 +248,33 @@ function fillSections(
   });
 }
 
+/**
+ * Opens the status line's first row with the label. A status command that
+ * aligns text to the right edge pads the row to the terminal's width, so the
+ * label takes its columns from the row's widest gap.
+ */
+function labelled(text: string, label: string) {
+  const [first = "", ...rest] = text.split("\n");
+  const width = label.length + LABEL_SEPARATOR.length;
+
+  const gaps = first.match(/[  ]{2,}/gu) ?? [];
+  const widest = gaps.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const fitted = first.replace(
+    widest,
+    widest.slice(Math.min(width, widest.length - 1)),
+  );
+
+  return [`${bold(label)}${LABEL_SEPARATOR}${fitted}`, ...rest].join("\n");
+}
+
+function bold(text: string) {
+  return `${BOLD}${text}${NOT_BOLD}`;
+}
+
+function mark(isOpen: boolean) {
+  return isOpen ? "▾" : "▸";
+}
+
 function noticeUnchanged($: EngineInterface, error: unknown) {
   $.ui.toast(`Agency left the system prompt unchanged: ${reasonOf(error)}`);
 }
@@ -228,11 +306,13 @@ function isArrangedSection(value: unknown): value is ArrangedSection {
   return !("text" in value) || typeof value.text === "string";
 }
 
-function hasText(value: unknown): value is {text: string} {
+function isReport(value: unknown): value is {summary: string; prompt: string} {
   return (
     typeof value === "object" &&
     value !== null &&
-    "text" in value &&
-    typeof value.text === "string"
+    "summary" in value &&
+    typeof value.summary === "string" &&
+    "prompt" in value &&
+    typeof value.prompt === "string"
   );
 }

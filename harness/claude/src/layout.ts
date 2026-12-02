@@ -8,26 +8,16 @@ type SectionScope = z.infer<typeof SectionScopeSchema>;
 /** A section of the system prompt as Claude Code composed it. */
 export type GivenSection = {id: string; scope: SectionScope};
 
-export const ArrangementSchema = z.strictObject({
-  /** The whole prompt in order. A section without `text` is a given one. */
-  sections: z.array(
-    z.strictObject({
-      id: z.string(),
-      scope: SectionScopeSchema,
-      text: z.string().optional(),
-    }),
-  ),
-  /** The given sections that a `claude_section` tag placed. */
-  placed: z.array(z.string()),
-  /** Names that matched no given section, which may be typos. */
-  unmatched: z.strictObject({
-    tags: z.array(z.string()),
-    excludes: z.array(z.string()),
-  }),
-});
+type ArrangedSection = GivenSection & {text?: string};
 
-type Arrangement = z.infer<typeof ArrangementSchema>;
-type ArrangedSection = Arrangement["sections"][number];
+export type Arrangement = {
+  /** The whole prompt in order. A section without `text` is a given one. */
+  sections: ArrangedSection[];
+  /** The given sections that a `claude_section` tag placed. */
+  placed: string[];
+  /** Names that matched no given section, which may be typos. */
+  unmatched: {tags: string[]; excludes: string[]};
+};
 
 /** Every section, in `claude.excludeSections`. */
 const EVERY_SECTION = "*";
