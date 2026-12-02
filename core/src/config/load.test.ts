@@ -12,12 +12,14 @@ const TestAgentSchemas = {
   models: z.array(z.string()).nonempty(),
   flags: z.array(z.string()).default([]),
   env: z.record(z.string(), z.string()).default({}),
+  /** Its parsed value is not one it accepts. */
+  level: z.string().transform(Number).optional(),
 };
 
 const harness: HarnessSchemas<typeof TestAgentSchemas> = {
   id: "pi",
   agent: TestAgentSchemas,
-  rootDefaults: ["flags"],
+  rootDefaults: ["flags", "models", "level"],
 };
 
 const tempDirs: string[] = [];
@@ -356,9 +358,11 @@ describe("agency config loading", () => {
       globalDir,
       [
         "pi.flags: [--from-root]",
+        "pi.models: [root-model]",
+        "pi.level: '3'",
         "agents:",
-        "  plain: {mode: all, pi.models: [default]}",
-        "  own: {mode: all, pi.models: [default], pi.flags: [--own]}",
+        "  plain: {mode: all}",
+        "  own: {mode: all, pi.models: [own-model], pi.flags: [--own]}",
         "",
       ].join("\n"),
     );
@@ -368,10 +372,15 @@ describe("agency config loading", () => {
     const config = await load();
 
     expect(
-      config.agents.map((agent) => [agent.id, agent.settings.flags]),
+      config.agents.map(({id, settings}) => [
+        id,
+        settings.flags,
+        settings.models,
+        settings.level,
+      ]),
     ).toEqual([
-      ["own", ["--own"]],
-      ["plain", ["--from-root"]],
+      ["own", ["--own"], ["own-model"], 3],
+      ["plain", ["--from-root"], ["root-model"], 3],
     ]);
   });
 

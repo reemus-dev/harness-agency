@@ -1,6 +1,6 @@
 import {readdir, readFile} from "node:fs/promises";
 import path from "node:path";
-import {filterAsync, pick, sortBy} from "es-toolkit";
+import {filterAsync, mapValues, pick, sortBy} from "es-toolkit";
 import {parse as parseYaml} from "yaml";
 import {z} from "zod";
 import {errorMessage} from "../utils/errors.js";
@@ -144,7 +144,12 @@ function harnessKeys(harness: {
     RootSchema: z.strictObject({
       ...SharedRootSettingsSchema.shape,
       [`${prefix}defaultAgent`]: SharedRootSettingsSchema.shape.defaultAgent,
-      ...prefixed(pick(harness.agent, harness.rootDefaults)),
+      // A default is the root's to leave out, even where an agent needs the key.
+      ...prefixed(
+        mapValues(pick(harness.agent, harness.rootDefaults), (schema) =>
+          z.optional(schema),
+        ),
+      ),
       agents: z.record(z.string(), z.unknown()).optional(),
     }),
     AgentSchema: z.strictObject({
@@ -208,10 +213,15 @@ async function loadAgencySettingsInDir(
     return {
       scope: configDir.scope,
       path: settingsPath,
-      // Only the keys the file wrote. A schema default applies after the
-      // merge, where it replaces no value another file wrote.
+      // Only the keys the file wrote, and each agent default as written. The
+      // parse above only checked a default. The agent's schema parses the
+      // written value after the merge, so its own output is never its input,
+      // and a schema default replaces no value another file wrote.
       settings: isRecord(written)
-        ? pick(settings, Object.keys(written))
+        ? {
+            ...pick(settings, Object.keys(written)),
+            ...pick(written, harness.rootDefaults),
+          }
         : settings,
       agents: isRecord(agents) ? agents : {},
     };
