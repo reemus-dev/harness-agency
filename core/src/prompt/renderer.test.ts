@@ -373,13 +373,12 @@ describe("the Claude Code layout tags", () => {
       dirs.global,
       dirs.project,
     ]);
+    const vars = {isClaude: true};
     const parts = await renderLayout({
       agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},
-      vars: {isClaude: true},
+      vars,
     });
-    const plain = await renderOutput(dirs, promptTemplate, {
-      vars: {isClaude: false},
-    });
+    const plain = await renderOutput(dirs, promptTemplate, {vars});
 
     expect(parts).toEqual([
       {kind: "text", text: "Opening\nPartial"},

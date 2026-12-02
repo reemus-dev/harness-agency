@@ -92,10 +92,11 @@ test("the last request decides what was sent", async () => {
   const older = [IDENTITY, "Shared text", "Memory\n\nOlder agent text"];
 
   const {summary} = await report([
-    requestWith(SENT_AS_FRESH, "first"),
-    requestWith(older, "second"),
+    requestWith(older, "first"),
+    requestWith(SENT_AS_FRESH, "second"),
+    requestWith(older, "third"),
     // A later request reuses a shape by its hash, without a new shape record.
-    {type: "api-request", shapeHash: "first"},
+    {type: "api-request", shapeHash: "second"},
   ]);
 
   expect(summary).toContain("matches a fresh render");
