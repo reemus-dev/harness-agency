@@ -21,6 +21,21 @@ type GivenSection = Pick<PromptComposeSection, "id" | "scope">;
 /** A section of the arranged prompt. One without `text` is a composed one. */
 type ArrangedSection = GivenSection & {text?: string};
 
+/** A given section with the length of its text. */
+type SizedSection = GivenSection & {size: number};
+
+/** One request to the script, which `src/script.ts` validates. */
+type ScriptRequest =
+  | {command: "render"; cwd: string; model: string; sections: GivenSection[]}
+  | {
+      command: "report";
+      cwd: string;
+      model: string;
+      transcriptPath: string;
+      given: SizedSection[];
+      fresh: readonly PromptComposeSection[];
+    };
+
 /** `agent` is null when Agency has no default agent on Claude Code. */
 type RenderResponse =
   | {agent: null}
@@ -38,7 +53,7 @@ const isPromptOpen = atom(
 
 export const register: Register = (on) => {
   /** The sections Claude Code last composed, before Agency arranged them. */
-  let lastGiven: (GivenSection & {size: number})[] | undefined;
+  let lastGiven: SizedSection[] | undefined;
 
   on("session.start", async ($, e, next) => {
     const started = await next(e);
@@ -221,12 +236,12 @@ async function showAgent($: EngineInterface, agent: RenderResponse["agent"]) {
 }
 
 /**
- * Runs the bundled Node script with one request, which `src/script.ts`
- * validates. The script rejects by exiting non-zero.
+ * Runs the bundled Node script with one request. The script rejects by exiting
+ * non-zero.
  */
 async function runScript(
   $: EngineInterface,
-  request: {command: "render" | "report"; [key: string]: unknown},
+  request: ScriptRequest,
 ): Promise<unknown> {
   const {exitCode, stdout, stderr} = await $.process.run(
     ["node", `${$.plugin.root}/${SCRIPT}`],
@@ -270,7 +285,7 @@ function labelled(text: string, label: string) {
   const [first = "", ...rest] = text.split("\n");
   const width = label.length + LABEL_SEPARATOR.length;
 
-  const gaps = first.match(/[  ]{2,}/gu) ?? [];
+  const gaps = first.match(/[ \u00A0]{2,}/gu) ?? [];
   const widest = gaps.reduce((a, b) => (b.length > a.length ? b : a), "");
   const fitted = first.replace(
     widest,

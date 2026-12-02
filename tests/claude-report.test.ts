@@ -38,10 +38,22 @@ test("before the first request, the report holds the fresh render alone", async 
   expect(prompt).toContain("Agent text");
 });
 
-test("names the agent and what Agency did with each given section", async () => {
-  const {summary} = await report(null);
+test("a session that keeps no transcript shows the fresh render, as unknown", async () => {
+  const {summary, prompt} = await report("none kept");
+
+  expect(summary).toContain("keeps no transcript");
+  expect(prompt).toMatch(/^## Fresh render\n/u);
+});
+
+test("names the agent, what Agency did with each given section, and names that matched none", async () => {
+  const {summary} = await report(
+    null,
+    '{{% claude_section "memory" %}}\n{{% claude_section "absent" %}}\nAgent text',
+  );
 
   expect(summary).toMatch(/^Agent: Main \(main\)/u);
+  expect(summary).toContain('claude_section "absent"');
+  expect(summary).toContain('claude.excludeSections "typo"');
   expect(tableRows(summary)).toEqual([
     ["lean_body", "shared", "11", "kept"],
     ["pronouns", "session", "8", "excluded"],
@@ -80,10 +92,10 @@ test("the last request decides what was sent", async () => {
   const older = [IDENTITY, "Shared text", "Memory\n\nOlder agent text"];
 
   const {summary} = await report([
-    requestWith(older, "first"),
-    requestWith(SENT_AS_FRESH, "second"),
+    requestWith(SENT_AS_FRESH, "first"),
+    requestWith(older, "second"),
     // A later request reuses a shape by its hash, without a new shape record.
-    {type: "api-request", shapeHash: "second"},
+    {type: "api-request", shapeHash: "first"},
   ]);
 
   expect(summary).toContain("matches a fresh render");
@@ -117,10 +129,11 @@ function requestWith(system: readonly string[], shapeHash = "hash") {
 
 /**
  * Reports on a scratch Agency folder whose agent places `memory` and excludes
- * `pronouns`. `records` is the transcript, or null for a session without one.
+ * `pronouns`. `records` is the transcript, null before the first request, or
+ * "none kept" for a session that keeps no transcript.
  */
 async function report(
-  records: readonly unknown[] | null,
+  records: readonly unknown[] | "none kept" | null,
   agentFile = '{{% claude_section "memory" %}}\nAgent text',
 ) {
   const root = await mkdtemp(path.join(tmpdir(), "agency-report-"));
@@ -137,14 +150,15 @@ async function report(
       "  main:",
       "    name: Main",
       "    mode: primary",
-      "    claude.excludeSections: [pronouns]",
+      "    claude.excludeSections: [pronouns, typo]",
       "",
     ].join("\n"),
   );
   vi.stubEnv(AGENCY_DIR_ENV, globalDir);
 
-  const transcriptPath = path.join(root, "transcript.jsonl");
-  if (records !== null) {
+  const transcriptPath =
+    records === "none kept" ? "" : path.join(root, "transcript.jsonl");
+  if (records !== null && records !== "none kept") {
     const lines = records.flat().map((record) => JSON.stringify(record));
     await writeFile(transcriptPath, `${lines.join("\n")}\n`);
   }

@@ -3,8 +3,13 @@ import {createInterface} from "node:readline";
 import {z} from "zod";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {pathExists} from "@reemus/harness-agency-core/utils/filesystem";
-import {SectionScopeSchema} from "./layout.js";
+import {type Arrangement, SectionScopeSchema} from "./layout.js";
 import {renderClaudePrompt, type RenderResponse} from "./prompt.js";
+
+const SCOPES = ["shared", "session"] as const;
+
+/** What joins a side's sections in a request, and the parts of a report. */
+const SECTION_BREAK = "\n\n";
 
 export const ReportRequestSchema = z.strictObject({
   command: z.literal("report"),
@@ -53,31 +58,50 @@ export async function reportPrompt(
   request: ReportRequest,
 ): Promise<PromptReport> {
   const [sent, outcome] = await Promise.all([
-    pathExists(request.transcriptPath).then((exists) =>
-      exists ? readSentBlocks(request.transcriptPath) : null,
-    ),
+    readSent(request.transcriptPath, request.fresh),
     renderClaudePrompt({
       cwd: request.cwd,
       model: request.model,
       sections: request.given.map(({id, scope}) => ({id, scope})),
     }).catch((error: unknown): Outcome => ({error: errorMessage(error)})),
   ]);
-  const extras = sent === null ? null : findExtras(request.fresh, sent);
-  const unmatched = unmatchedLine(outcome);
+  const arrangement =
+    "error" in outcome || outcome.agent === null ? null : outcome;
 
   return {
     summary: [
       agentLine(outcome),
-      statusLine(sent, extras),
+      sentLine(sent),
       "Sections Claude Code gave:",
-      sectionTable(request.given, outcome),
-      ...(unmatched === null ? [] : [unmatched]),
+      sectionTable(request.given, arrangement),
+      ...unmatchedLines(arrangement),
     ].join(SECTION_BREAK),
-    prompt: promptViews(request.fresh, sent, extras).join(SECTION_BREAK),
+    prompt: promptViews(request.fresh, sent).join(SECTION_BREAK),
   };
 }
 
 // ─── The Sent Prompt ───
+
+type Sent =
+  /** `extras` is null when the blocks do not hold the fresh render. */
+  | {state: "sent"; blocks: readonly string[]; extras: SentExtras | null}
+  | {state: "not-sent"}
+  /** The session keeps no transcript to read a request from. */
+  | {state: "unreadable"};
+
+async function readSent(
+  transcriptPath: string,
+  fresh: readonly FreshSection[],
+): Promise<Sent> {
+  if (transcriptPath === "") return {state: "unreadable"};
+
+  const blocks = (await pathExists(transcriptPath))
+    ? await readSentBlocks(transcriptPath)
+    : null;
+  return blocks === null
+    ? {state: "not-sent"}
+    : {state: "sent", blocks, extras: findExtras(fresh, blocks)};
+}
 
 const ShapeRecordSchema = z.object({
   type: z.literal("api-request-shape"),
@@ -129,8 +153,6 @@ async function readSentBlocks(transcriptPath: string) {
   return blocks;
 }
 
-const SCOPES = ["shared", "session"] as const;
-
 /** What a sent prompt holds besides the sections of a fresh render. */
 type SentExtras = {
   /** The block Claude Code sends ahead of the sections, when it sends one. */
@@ -170,9 +192,6 @@ function findExtras(
   return {opening: own === 1 ? (blocks[0] ?? null) : null, after};
 }
 
-const SECTION_BREAK = "\n\n";
-const AFTER_PREVIEW_LENGTH = 60;
-
 function joinSections(
   sections: readonly FreshSection[],
   scope: FreshSection["scope"],
@@ -184,6 +203,8 @@ function joinSections(
 }
 
 // ─── Wording ───
+
+const AFTER_PREVIEW_LENGTH = 60;
 
 function agentLine(outcome: Outcome) {
   if ("error" in outcome) {
@@ -197,34 +218,38 @@ function agentLine(outcome: Outcome) {
   return `Agent: ${name === null ? id : `${name} (${id})`}`;
 }
 
-function statusLine(sent: readonly string[] | null, extras: SentExtras | null) {
-  if (sent === null) {
+function sentLine(sent: Sent) {
+  if (sent.state === "unreadable") {
+    return "This session keeps no transcript, so the prompt it sent cannot be read. The fresh render is what a new session would send.";
+  }
+  if (sent.state === "not-sent") {
     return "This session has sent no request yet. The fresh render is what its first request would send.";
   }
-  if (extras === null) {
+  if (sent.extras === null) {
     return "The prompt this session sent differs from a fresh render. A change reaches the prompt in a new session, or after /clear or /compact.";
   }
 
-  const [after] = extras.after;
+  const [after] = sent.extras.after;
   if (!after) return "The prompt this session sent matches a fresh render.";
 
-  // Claude Code adds text there as it sends, and so does an edit that removed
-  // the agent's last sections. Its first words tell the two apart.
-  const added = extras.after.reduce((sum, {text}) => sum + text.length, 0);
+  // The transcript cannot tell the two causes apart. The first words can.
+  const added = sent.extras.after.reduce((sum, {text}) => sum + text.length, 0);
   const start = after.text.split("\n", 1)[0]?.slice(0, AFTER_PREVIEW_LENGTH);
-  return `The prompt this session sent holds every section of a fresh render, and ${added.toLocaleString("en-US")} more characters after them, which start: ${start}`;
+  return `The prompt this session sent holds every section of a fresh render, then ${added.toLocaleString("en-US")} more characters. Claude Code adds text there as it sends, and so does an edit that removed the end of the agent. They start: ${start}`;
 }
 
-function unmatchedLine(outcome: Outcome) {
-  if ("error" in outcome || outcome.agent === null) return null;
-
+function unmatchedLines(arrangement: Arrangement | null) {
   const names = [
-    ...outcome.unmatched.tags.map((id) => `claude_section "${id}"`),
-    ...outcome.unmatched.excludes.map((id) => `claude.excludeSections "${id}"`),
+    ...(arrangement?.unmatched.tags ?? []).map(
+      (id) => `claude_section "${id}"`,
+    ),
+    ...(arrangement?.unmatched.excludes ?? []).map(
+      (id) => `claude.excludeSections "${id}"`,
+    ),
   ];
   return names.length === 0
-    ? null
-    : `Matched no section Claude Code gave: ${names.join(", ")}`;
+    ? []
+    : [`Matched no section Claude Code gave: ${names.join(", ")}`];
 }
 
 // ─── The Section Table ───
@@ -233,14 +258,14 @@ const TABLE_HEAD = ["Section", "Side", "Characters", "Agency"];
 
 /**
  * A fenced table with aligned columns, which stays compact where Markdown is
- * drawn.
+ * drawn. With no arrangement, Claude Code's sections stand as given.
  */
-function sectionTable(given: ReportRequest["given"], outcome: Outcome) {
-  const isArranged = !("error" in outcome) && outcome.agent !== null;
-  const placed = new Set(isArranged ? outcome.placed : []);
-  const arranged = new Set(
-    isArranged ? outcome.sections.map(({id}) => id) : given.map(({id}) => id),
-  );
+function sectionTable(
+  given: ReportRequest["given"],
+  arrangement: Arrangement | null,
+) {
+  const placed = new Set(arrangement?.placed);
+  const arranged = new Set((arrangement?.sections ?? given).map(({id}) => id));
 
   const rows = given.map(({id, scope, size}) => {
     let action = "excluded";
@@ -266,16 +291,13 @@ function sectionTable(given: ReportRequest["given"], outcome: Outcome) {
 
 // ─── The Prompt's Text ───
 
-function promptViews(
-  fresh: readonly FreshSection[],
-  sent: readonly string[] | null,
-  extras: SentExtras | null,
-) {
+function promptViews(fresh: readonly FreshSection[], sent: Sent) {
   const sectionView = ({id, scope, text}: FreshSection) => [
     `### \`${id}\` (${scope})`,
     fenced(text),
   ];
 
+  const extras = sent.state === "sent" ? sent.extras : null;
   if (extras !== null) {
     const view = ["## Sent, with every section of a fresh render"];
     if (extras.opening !== null) {
@@ -299,18 +321,20 @@ function promptViews(
 
   // A request record holds joined text without section ids.
   const sentView =
-    sent === null
-      ? []
-      : [
+    sent.state === "sent"
+      ? [
           "## Sent",
-          ...sent.flatMap((block, index) => [
+          ...sent.blocks.flatMap((block, index) => [
             `### Block ${index + 1}`,
             fenced(block),
           ]),
-        ];
+        ]
+      : [];
   return [
     ...sentView,
-    "## Fresh render, not sent",
+    sent.state === "unreadable"
+      ? "## Fresh render"
+      : "## Fresh render, not sent",
     ...fresh.flatMap(sectionView),
   ];
 }

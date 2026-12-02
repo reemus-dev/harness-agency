@@ -55,7 +55,8 @@ and says whether they differ. It prints:
   `claude.excludeSections`
 - each name in a tag or in `claude.excludeSections` that matched no section
 - the text of the sent prompt, section by section, and of the fresh render when
-  the two differ
+  the two differ. Claude Code draws the first 100,000 characters of one row and
+  says how many it left out
 
 In the fullscreen terminal layout and in the desktop app, the prompt's text
 starts closed. Click `▸ Prompt text` to open it, and `▾ System prompt` to close
