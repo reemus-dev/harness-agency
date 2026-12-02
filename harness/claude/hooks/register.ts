@@ -50,9 +50,15 @@ export const register: Register = (on) => {
     });
     // The label shows which agent a first prompt would get, and a broken
     // agent shows its reason while an edit can still reach this session.
-    void renderPrompt($, await $.session.model(), []).catch((error: unknown) =>
-      noticeUnchanged($, error),
-    );
+    void (async () => {
+      try {
+        const response = await renderPrompt($, await $.session.model(), []);
+        // A prompt composed meanwhile shows its own, newer answer.
+        if (!lastGiven) await showAgent($, response.agent);
+      } catch (error) {
+        noticeUnchanged($, error);
+      }
+    })();
 
     return started;
   });
@@ -75,9 +81,13 @@ export const register: Register = (on) => {
         lastGiven.map(({id, scope}) => ({id, scope})),
       );
 
-      return response.agent === null
-        ? composed
-        : {sections: fillSections(response.sections, composed.sections)};
+      const arranged =
+        response.agent === null
+          ? composed
+          : {sections: fillSections(response.sections, composed.sections)};
+      await showAgent($, response.agent);
+
+      return arranged;
     } catch (error) {
       noticeUnchanged($, error);
       return composed;
@@ -184,7 +194,7 @@ export const register: Register = (on) => {
   );
 };
 
-/** Renders the default agent, and shows it as the session's agent. */
+/** Has the script render the default agent and arrange these sections. */
 async function renderPrompt(
   $: EngineInterface,
   model: string,
@@ -200,11 +210,14 @@ async function renderPrompt(
     throw new TypeError("the script printed an unexpected shape");
   }
 
-  const label =
-    response.agent === null ? null : (response.agent.name ?? response.agent.id);
-  await update($, agentLabel, () => label);
-
   return response;
+}
+
+/** Shows the agent as the session's, or shows none. */
+async function showAgent($: EngineInterface, agent: RenderResponse["agent"]) {
+  await update($, agentLabel, () =>
+    agent === null ? null : (agent.name ?? agent.id),
+  );
 }
 
 /**
@@ -289,8 +302,13 @@ function isRenderResponse(value: unknown): value is RenderResponse {
   }
   if (value.agent === null) return true;
 
+  const {agent} = value;
   return (
-    typeof value.agent === "object" &&
+    typeof agent === "object" &&
+    "id" in agent &&
+    typeof agent.id === "string" &&
+    "name" in agent &&
+    (agent.name === null || typeof agent.name === "string") &&
     "sections" in value &&
     Array.isArray(value.sections) &&
     value.sections.every(isArrangedSection)

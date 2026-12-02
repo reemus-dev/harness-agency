@@ -87,23 +87,26 @@ test("a failed render shows its reason and leaves the prompt as composed", async
   ]);
 });
 
-test("output that is not the answer's shape counts as a failed render", async ($, on) => {
-  const toasts: string[] = [];
-  on("prompt.compose", () => ({sections: ENGINE_SECTIONS}));
-  on("session.root", () => ({value: PROJECT}));
-  on("process.run", () =>
-    exited(0, {stdout: JSON.stringify({agent: AGENT, sections: [{id: 1}]})}),
-  );
-  on("ui.toast", (_, e) => {
-    toasts.push(e.text);
-    return {value: undefined};
+for (const [name, answer] of [
+  ["a section", {agent: AGENT, sections: [{id: 1}]}],
+  ["an agent", {agent: {}, sections: [{id: "memory", scope: "shared"}]}],
+] as const) {
+  test(`${name} that is not the answer's shape counts as a failed render`, async ($, on) => {
+    const toasts: string[] = [];
+    on("prompt.compose", () => ({sections: ENGINE_SECTIONS}));
+    on("session.root", () => ({value: PROJECT}));
+    on("process.run", () => exited(0, {stdout: JSON.stringify(answer)}));
+    on("ui.toast", (_, e) => {
+      toasts.push(e.text);
+      return {value: undefined};
+    });
+
+    const composed = await $.prompt.compose(COMPOSE);
+
+    expect(composed.sections).toEqual(ENGINE_SECTIONS);
+    expect(toasts).toHaveLength(1);
   });
-
-  const composed = await $.prompt.compose(COMPOSE);
-
-  expect(composed.sections).toEqual(ENGINE_SECTIONS);
-  expect(toasts).toHaveLength(1);
-});
+}
 
 test("a teammate's prompt is left as composed, without a render", async ($, on) => {
   let runs = 0;
