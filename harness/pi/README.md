@@ -25,7 +25,9 @@ in-UI child status is the remaining piece — see `future.md`.
 
 ## Configuration layout
 
-Agency loads configuration from a global directory and the current project:
+Agency loads configuration from a global directory and the current project. The
+`AGENCY_DIR` environment variable names another global directory in place of
+`~/.agents/agency`, and sessions and state follow it:
 
 ```txt
 ~/.agents/agency/
@@ -67,12 +69,17 @@ Rules:
 
 ## Settings
 
+In `settings.yaml`, each key that belongs to Pi carries the `pi.` prefix, such
+as `pi.models`. A key without a prefix means the same on every harness. The text
+below names Pi's keys without the prefix. The
+[reference](../../docs/reference.md) lists every key against each harness.
+
 Example `settings.yaml`:
 
 ```yaml
 defaultAgent: planner
-tools: {include: [grep]}
-skills: {base: all}
+pi.tools: {include: [grep]}
+pi.skills: {base: all}
 disableAgents:
   - frontend-designer
   - code-reflector
@@ -81,10 +88,10 @@ agents:
     name: Planner
     description: Plans grounded implementation work
     mode: primary
-    models:
+    pi.models:
       - model: anthropic/claude-sonnet-4-5
         thinking: high
-    tools:
+    pi.tools:
       include: [read, grep, find, ls]
       exclude: [bash, write, edit]
     # Skills use the top-level selection.
@@ -99,6 +106,8 @@ Values:
 - `defaultAgent: null` explicitly disables any inherited default and uses plain
   Pi.
 - Missing `defaultAgent` means no default from that scope.
+- `pi.defaultAgent` replaces `defaultAgent` on Pi, with the same values. Use it
+  when Pi and another harness start with different agents.
 
 Set `AGENCY_AGENT_ID` to select a primary-session startup agent for one Pi
 process:
@@ -199,7 +208,7 @@ settings merge. The remaining defaults are applied after that merge:
 A subagent can set its base permission modes through `env`:
 
 ```yaml
-env:
+pi.env:
   PI_PERMISSION_WRITE_MODE: ask
   PI_PERMISSION_BASH_MODE: ask
 ```
@@ -218,7 +227,7 @@ applied an agent, including after a resume.
 Every agent defines at least one model and thinking pair:
 
 ```yaml
-models:
+pi.models:
   - model: openai/gpt-5.6-luna
     thinking: high
 ```
@@ -227,7 +236,7 @@ A subagent pool with multiple targets uses equal round-robin selection for each
 new conversation:
 
 ```yaml
-models:
+pi.models:
   - model: synthetic/hf:moonshotai/Kimi-K3
     thinking: max
   - model: kimi-code/kimi-k3
@@ -239,7 +248,7 @@ models:
 Each target can override the base agent environment for the child process:
 
 ```yaml
-models:
+pi.models:
   - model: kimi-coding/k3-256k
     thinking: high
   - model: synthetic/hf:zai-org/GLM-5.2
@@ -249,7 +258,7 @@ models:
     env:
       PI_PERMISSION_BASH_MODE: allow
       PI_PERMISSION_WRITE_MODE: allow
-env:
+pi.env:
   PI_PERMISSION_BASH_MODE: ask
   PI_PERMISSION_WRITE_MODE: ask
 ```
@@ -268,7 +277,7 @@ Variants let the primary agent select a task-appropriate model pool while
 retaining the same subagent prompt and capabilities:
 
 ```yaml
-variants:
+pi.variants:
   large:
     description: Use for difficult synthesis and high-risk work
     models:
@@ -322,7 +331,7 @@ Selectors match registered tool names with glob support. Exclusions win,
 duplicates are removed, and unmatched selectors warn.
 
 ```yaml
-tools:
+pi.tools:
   include: [grep, find, ls]
   exclude: [powershell]
 ```
@@ -342,7 +351,7 @@ For execution restrictions in Agency-spawned children, use Pi's exact-name
 exclusion flag:
 
 ```yaml
-flags: ["--exclude-tools", "powershell,grep"]
+pi.flags: ["--exclude-tools", "powershell,grep"]
 ```
 
 Pi excludes these names from runtime availability, including later registrations
@@ -369,11 +378,11 @@ Selection is `(base ∪ include) − exclude`. Exclusions win, duplicates are
 removed, and Agency remains mandatory in spawned children.
 
 ```yaml
-skills:
+pi.skills:
   base: none
   include: ["author-*", .agents/skills/local-review/SKILL.md]
   exclude: [author-compress]
-extensions:
+pi.extensions:
   base: default
   include: [./extensions/extra.ts, npm:pi-extra-package]
   exclude: [npm:pi-observational-memory, builtin:mcp]
@@ -1080,10 +1089,10 @@ agents:
     name: Planner
     description: Planning agent
     mode: primary
-    models:
+    pi.models:
       - model: default
         thinking: high
-    tools:
+    pi.tools:
       include: [read, grep, find, ls]
       exclude: [bash, write, edit]
 ```

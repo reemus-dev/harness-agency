@@ -2,6 +2,23 @@
 
 > Sorted from newest to oldest
 
+- (breaking) Settings keys that belong to Pi take a `pi.` prefix in
+  `settings.yaml`: `pi.models`, `pi.variants`, `pi.tools`, `pi.skills`,
+  `pi.extensions`, `pi.flags`, and `pi.env` under an agent, and `pi.tools` and
+  `pi.skills` at the top level. The shared keys keep their names. A Pi key
+  without the prefix is an error, and a `claude.` key is skipped
+
+- (enhancement) Add the agent key `harnesses`, which lists the harnesses an
+  agent is for, and `pi.defaultAgent`, which replaces `defaultAgent` on Pi
+
+- (enhancement) `AGENCY_DIR` names the global Agency folder in place of
+  `~/.agents/agency`. Sessions and state follow it, and every subagent receives
+  it
+
+- (enhancement) Add the template variables `harness`, `harnessName`, `isPi`, and
+  `isClaude`. Accept the tags `claude_section`, `claude_sections_remaining`, and
+  `claude_cache_boundary`, which render nothing on Pi
+
 - (enhancement) Launch subagents in Rex when the caller runs inside Rex, in a
   dedicated `agency` session, and in Herdr otherwise. `pi-agency wait` and
   `stop` close tabs through the multiplexer recorded in the run, from any shell.

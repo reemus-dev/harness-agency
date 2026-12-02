@@ -4,6 +4,17 @@ Findings from a full review of the extension. We are aware of these issues, but
 they don't seem high value enough or worthwhile actually addressing. They are
 recorded here so they aren't re-discovered and re-litigated in future reviews.
 
+## Fix before the first publish
+
+- **Project settings bypass Pi's trust prompt for extensions.** A project's
+  `.agents/agency/settings.yaml` can give an agent `--extension <path>` through
+  `pi.flags`, or a source through `pi.extensions`. Agency passes it to the
+  subagent's `pi` command, so the child loads that code without the prompt Pi
+  shows before it trusts a project's own extensions. Opening a cloned repository
+  and spawning its subagent would run the repository's code. Ask before a
+  project scope adds an extension, or take extension sources from the global
+  scope only.
+
 ## Correctness / robustness
 
 | #   | Where                                                          | Issue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |

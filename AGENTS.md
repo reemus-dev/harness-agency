@@ -21,8 +21,13 @@ Harness packages import the first two from `@reemus/harness-agency-core` and a
 helper from `@reemus/harness-agency-core/utils/<module>`. A helper stays in a
 harness package only when it needs that harness's types or packages.
 
-Each harness builds its own template variables: `harness/pi/src/prompt/` for Pi,
-`harness/claude/src/prompt.ts` for Claude Code.
+Each harness declares its own settings keys, `harness/pi/src/config.ts` and
+`harness/claude/src/config.ts`, and the core loads them from their prefixed
+form. Each adds its own template variables to the shared ones:
+`harness/pi/src/prompt/` for Pi, `harness/claude/src/prompt.ts` for Claude Code.
+
+[`docs/reference.md`](docs/reference.md) lists every settings key, variable,
+tag, and command against each harness. Update it with any change to one.
 
 ## Design constraints
 
