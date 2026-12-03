@@ -1,18 +1,34 @@
 {
   "name": "@reemus/pi-agency",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Swappable agent definitions and subagents for Pi, with a CLI that runs Pi subagents from any shell",
   "keywords": [
-    "pi-package"
+    "agents",
+    "pi",
+    "pi-package",
+    "subagents",
+    "system-prompt"
   ],
+  "homepage": "https://github.com/reemus-dev/harness-agency/tree/main/harness/pi#readme",
+  "bugs": "https://github.com/reemus-dev/harness-agency/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reemus-dev/harness-agency.git",
+    "directory": "harness/pi"
+  },
   "bin": {
     "pi-agency": "./dist/cli.mjs"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md",
+    "THIRD_PARTY_LICENSES.md"
   ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown"
   },
@@ -31,10 +47,10 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@earendil-works/pi-agent-core": "*",
-    "@earendil-works/pi-ai": "*",
-    "@earendil-works/pi-coding-agent": "*",
-    "@earendil-works/pi-tui": "*",
+    "@earendil-works/pi-agent-core": ">=1.6.1",
+    "@earendil-works/pi-ai": ">=1.6.1",
+    "@earendil-works/pi-coding-agent": ">=1.6.1",
+    "@earendil-works/pi-tui": ">=1.6.1",
     "typebox": "*"
   },
   "peerDependenciesMeta": {

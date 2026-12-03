@@ -1,7 +1,9 @@
 {
   "name": "agency",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Renders the active Agency agent into Claude Code's system prompt",
+  "homepage": "https://github.com/reemus-dev/harness-agency/tree/main/harness/claude#readme",
+  "repository": "https://github.com/reemus-dev/harness-agency",
   "license": "MIT",
   "types": "./types/index.d.ts"
 }

@@ -11,6 +11,9 @@
 # npm pack output
 *.tgz
 
+# Written by each package's build
+THIRD_PARTY_LICENSES.md
+
 # ── Node ──────
 
 node_modules/

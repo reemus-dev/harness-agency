@@ -1,16 +1,34 @@
 {
   "name": "@reemus/claude-agency",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Renders the active Agency agent into Claude Code's system prompt",
+  "keywords": [
+    "agents",
+    "claude-code",
+    "claude-code-plugin",
+    "system-prompt"
+  ],
+  "homepage": "https://github.com/reemus-dev/harness-agency/tree/main/harness/claude#readme",
+  "bugs": "https://github.com/reemus-dev/harness-agency/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reemus-dev/harness-agency.git",
+    "directory": "harness/claude"
+  },
   "files": [
     ".claude-plugin/plugin.json",
     "hooks/hooks.json",
     "hooks/register.ts",
     "types/index.d.ts",
-    "dist"
+    "dist",
+    "CHANGELOG.md",
+    "THIRD_PARTY_LICENSES.md"
   ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown"
   },

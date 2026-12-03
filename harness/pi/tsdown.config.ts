@@ -1,4 +1,6 @@
+import path from "node:path";
 import {defineConfig, type UserConfig} from "tsdown";
+import {thirdPartyLicenses} from "../../scripts/third-party-licenses.ts";
 
 const PI_PACKAGES = [/^@earendil-works\//u, "typebox"];
 
@@ -8,6 +10,11 @@ const SHARED: UserConfig = {
   target: "node24",
   outDir: "dist",
   dts: false,
+  plugins: [
+    thirdPartyLicenses(
+      path.join(import.meta.dirname, "THIRD_PARTY_LICENSES.md"),
+    ),
+  ],
 };
 
 // Every build inlines its dependencies, the private core included.

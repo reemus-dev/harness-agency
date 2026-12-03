@@ -1,0 +1,17 @@
+{
+  "name": "harness-agency",
+  "description": "Agency for Claude Code: swappable agent definitions rendered into the system prompt",
+  "owner": {
+    "name": "reemus-dev"
+  },
+  "plugins": [
+    {
+      "name": "agency",
+      "description": "Renders the active Agency agent into Claude Code's system prompt",
+      "source": {
+        "source": "npm",
+        "package": "@reemus/claude-agency"
+      }
+    }
+  ]
+}

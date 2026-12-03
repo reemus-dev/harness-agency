@@ -89,13 +89,20 @@ function checkPi(temp: string) {
   const {dir, files} = pack(PI_DIR, temp);
   const manifest = readManifest(dir);
 
+  const docs = [
+    "package.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "THIRD_PARTY_LICENSES.md",
+  ];
+  for (const doc of docs) expectPacked(files, doc);
   const unexpected = files.filter(
     (file) =>
-      !["package.json", "README.md", "LICENSE"].includes(file.path) &&
-      !/^dist\/[^/]+\.mjs$/u.test(file.path),
+      !docs.includes(file.path) && !/^dist\/[^/]+\.mjs$/u.test(file.path),
   );
   if (unexpected.length > 0) {
-    fail(`pi packs more than its build: ${unexpected[0]?.path}`);
+    fail(`pi packs more than its build and docs: ${unexpected[0]?.path}`);
   }
 
   const bin = isRecord(manifest.bin) ? manifest.bin["pi-agency"] : undefined;
@@ -169,8 +176,10 @@ function checkClaude(temp: string) {
   const {dir, files} = pack(CLAUDE_DIR, temp);
   const expected = [
     ".claude-plugin/plugin.json",
+    "CHANGELOG.md",
     "LICENSE",
     "README.md",
+    "THIRD_PARTY_LICENSES.md",
     "dist/script.mjs",
     "hooks/hooks.json",
     "hooks/register.ts",
