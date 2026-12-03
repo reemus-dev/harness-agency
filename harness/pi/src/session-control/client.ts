@@ -7,6 +7,7 @@ import {
   type ControlEndEvent,
   type ControlReply,
   type ControlRequest,
+  type ControlStartData,
   type ControlStatus,
   decodeControlEndEventLine,
   decodeControlReplyLine,
@@ -29,6 +30,13 @@ type OperationScope = {
   signal: AbortSignal;
   close(): void;
 };
+
+/** A request without its envelope, as each command method supplies it. */
+type ControlRequestBody = ControlRequest extends infer R
+  ? R extends ControlRequest
+    ? Omit<R, "v" | "type" | "id">
+    : never
+  : never;
 
 type PendingReply = {
   resolve(reply: ControlReply): void;
@@ -78,7 +86,7 @@ export class ControlSocketClient {
 
   /** Requests the current child status over the connected socket. */
   async status(options: ControlClientOptions = {}): Promise<ControlStatus> {
-    const reply = await this.request("status", options);
+    const reply = await this.request({command: "status"}, options);
 
     if (!reply.ok) {
       throw new TypeError(reply.error);
@@ -96,7 +104,7 @@ export class ControlSocketClient {
 
   /** Requests child abort over the connected socket. */
   async abort(options: ControlClientOptions = {}): Promise<void> {
-    const reply = await this.request("abort", options);
+    const reply = await this.request({command: "abort"}, options);
 
     if (!reply.ok) {
       throw new TypeError(reply.error);
@@ -105,6 +113,18 @@ export class ControlSocketClient {
     if ("data" in reply) {
       throw new TypeError("Abort request received a status reply");
     }
+  }
+
+  /**
+   * Hands the child its task. Rejects with the child's reason when it cannot
+   * run it, such as a failed activation or another Agency version.
+   */
+  async start(
+    data: ControlStartData,
+    options: ControlClientOptions = {},
+  ): Promise<void> {
+    const reply = await this.request({command: "start", data}, options);
+    if (!reply.ok) throw new Error(reply.error);
   }
 
   /** Waits for the terminal child lifecycle event. */
@@ -171,7 +191,7 @@ export class ControlSocketClient {
   }
 
   private async request(
-    command: ControlRequest["command"],
+    body: ControlRequestBody,
     options: ControlClientOptions,
   ): Promise<ControlReply> {
     const scope = createScope(
@@ -182,7 +202,7 @@ export class ControlSocketClient {
       v: CONTROL_PROTOCOL_VERSION,
       type: "request",
       id: randomUUID(),
-      command,
+      ...body,
     };
 
     try {

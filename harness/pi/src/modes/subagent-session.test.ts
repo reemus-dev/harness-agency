@@ -1,10 +1,11 @@
-import {mkdtemp, readdir, readFile, rm} from "node:fs/promises";
+import {mkdtemp, readdir, readFile, rm, writeFile} from "node:fs/promises";
 import net from "node:net";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, type Mock, test, vi} from "vitest";
 import type {AgentMessage} from "@earendil-works/pi-agent-core";
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
+import {AGENCY_VERSION} from "../constants.js";
 import {
   CONTROL_PROTOCOL_VERSION,
   type ControlRequest,
@@ -97,7 +98,7 @@ describe("SubagentSession", () => {
 
   test("socket abort while running latches until agent settles", async () => {
     const ctx = fakeContext();
-    const {session, client} = await startSession(ctx);
+    const {session, client} = await startSession({ctx});
     session.onAgentStart();
 
     await sendRequest(client, abortRequest("abort-1"));
@@ -129,7 +130,7 @@ describe("SubagentSession", () => {
 
   test("socket abort while idle does not latch into the next turn", async () => {
     const ctx = fakeContext();
-    const {session, client} = await startSession(ctx);
+    const {session, client} = await startSession({ctx});
 
     await sendRequest(client, abortRequest("abort-1"));
     await expect(readJsonLine(client)).resolves.toMatchObject({
@@ -228,7 +229,7 @@ describe("SubagentSession", () => {
   test("persists the final status to the end file", async () => {
     const dir = await tempDir();
     const endFilePath = path.join(dir, "end-1.json");
-    const {session, client} = await startSession(fakeContext(), endFilePath);
+    const {session, client} = await startSession({endFilePath});
 
     settleAgent(session, [
       assistantMessage({stopReason: "stop", text: "done"}),
@@ -243,7 +244,7 @@ describe("SubagentSession", () => {
   test("still emits the end event when the end file cannot be written", async () => {
     const endFilePath = path.join(await tempDir(), "missing", "end-1.json");
     const logError = vi.spyOn(console, "error").mockImplementation(() => {});
-    const {session, client} = await startSession(fakeContext(), endFilePath);
+    const {session, client} = await startSession({endFilePath});
 
     settleAgent(session, [
       assistantMessage({stopReason: "stop", text: "done"}),
@@ -275,7 +276,7 @@ describe("SubagentSession", () => {
 
   test("render failure is not overwritten by a later socket abort", async () => {
     const ctx = fakeContext();
-    const {session, client} = await startSession(ctx);
+    const {session, client} = await startSession({ctx});
     session.onAgentStart();
     session.onRenderFailure("Unknown variable: project");
 
@@ -310,7 +311,7 @@ describe("SubagentSession", () => {
 
   test("activation failure followed by startup abort emits no second terminal event", async () => {
     const ctx = fakeContext();
-    const {session, client} = await startSession(ctx);
+    const {session, client} = await startSession({ctx});
 
     session.emitActivationFailed("missing agent");
     await expect(readJsonLine(client)).resolves.toMatchObject({
@@ -337,6 +338,61 @@ describe("SubagentSession", () => {
     expect(ctx.abort).toHaveBeenCalledTimes(1);
   });
 
+  test("start rejects a parent of another Agency version", async () => {
+    const sendPrompt = vi.fn();
+    const {session, client} = await startSession({sendPrompt});
+    session.markReady();
+
+    await sendRequest(client, await startRequest("start-1", "0.0.0-other"));
+
+    await expect(readJsonLine(client)).resolves.toMatchObject({
+      id: "start-1",
+      ok: false,
+      error: expect.stringContaining("0.0.0-other"),
+    });
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test("start submits the task once Pi is ready, and replies once it begins", async () => {
+    const sendPrompt = vi.fn();
+    const {session, client} = await startSession({sendPrompt});
+    let replied = false;
+    const reply = readJsonLine(client).finally(() => {
+      replied = true;
+    });
+
+    await sendRequest(client, await startRequest("start-1"));
+    await expect(noReplyWithin(reply)).resolves.toBe(true);
+    expect(sendPrompt).not.toHaveBeenCalled();
+
+    session.markReady();
+    await vi.waitFor(() => expect(sendPrompt).toHaveBeenCalledWith(TASK));
+    expect(replied).toBe(false);
+
+    session.onAgentStart();
+    await expect(reply).resolves.toMatchObject({id: "start-1", ok: true});
+  });
+
+  test("abort before Pi is ready cancels the pending task", async () => {
+    const sendPrompt = vi.fn();
+    const {session, client, socketPath} = await startSession({sendPrompt});
+    const abortClient = await connectClient(socketPath);
+
+    await sendRequest(client, await startRequest("start-1"));
+    await sendRequest(abortClient, abortRequest("abort-1"));
+    await expect(readJsonLine(abortClient)).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(readJsonLine(client)).resolves.toMatchObject({
+      id: "start-1",
+      ok: false,
+    });
+
+    session.markReady();
+    await expect(noJsonLine(client)).resolves.toBe(true);
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
   test("stop closes socket without emitting a terminal event", async () => {
     const {session, client} = await startSession();
 
@@ -354,22 +410,34 @@ function settleAgent(
   session.onAgentSettled();
 }
 
-function createSession(controlSocketPath?: string, endFilePath?: string) {
+function createSession(
+  controlSocketPath?: string,
+  endFilePath?: string,
+  sendPrompt: (prompt: string) => void = () => {},
+) {
   return new SubagentSession({
     type: "active",
     agentId: "scout",
     controlSocketPath,
     endFilePath,
+    sendPrompt,
   });
 }
 
-async function startSession(ctx = fakeContext(), endFilePath?: string) {
+async function startSession(
+  options: {
+    ctx?: ReturnType<typeof fakeContext>;
+    endFilePath?: string;
+    sendPrompt?: (prompt: string) => void;
+  } = {},
+) {
+  const {ctx = fakeContext(), endFilePath, sendPrompt} = options;
   const socketPath = await tempSocketPath();
-  const session = createSession(socketPath, endFilePath);
+  const session = createSession(socketPath, endFilePath, sendPrompt);
   sessions.push(session);
   await session.start(ctx);
   const client = await connectClient(socketPath);
-  return {session, client, ctx};
+  return {session, client, ctx, socketPath};
 }
 
 function fakeContext() {
@@ -402,6 +470,23 @@ function statusRequest(id: string): ControlRequest {
 
 function abortRequest(id: string): ControlRequest {
   return {v: CONTROL_PROTOCOL_VERSION, type: "request", id, command: "abort"};
+}
+
+const TASK = "Survey the repository.";
+
+async function startRequest(
+  id: string,
+  agencyVersion = AGENCY_VERSION,
+): Promise<ControlRequest> {
+  const promptPath = path.join(await tempDir(), "prompt.md");
+  await writeFile(promptPath, TASK, "utf8");
+  return {
+    v: CONTROL_PROTOCOL_VERSION,
+    type: "request",
+    id,
+    command: "start",
+    data: {agencyVersion, promptPath},
+  };
 }
 
 async function tempDir() {
@@ -453,9 +538,12 @@ async function readJsonLine(client: net.Socket) {
 }
 
 async function noJsonLine(client: net.Socket) {
+  return noReplyWithin(readJsonLine(client));
+}
+
+async function noReplyWithin(reply: Promise<unknown>) {
   const timeout = new Promise<true>((resolve) => {
     setTimeout(() => resolve(true), 20);
   });
-  const line = readJsonLine(client).then(() => false);
-  return Promise.race([timeout, line]);
+  return Promise.race([timeout, reply.then(() => false)]);
 }

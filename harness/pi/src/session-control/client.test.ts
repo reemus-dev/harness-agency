@@ -8,7 +8,7 @@ import {
   type ControlMessage,
   type ControlRequest,
   type ControlStatus,
-  createControlAbortReply,
+  createControlAcceptedReply,
   createControlEndEvent,
   createControlErrorReply,
   createControlStatusReply,
@@ -98,7 +98,7 @@ describe("control client", () => {
 
       const abortRequest = await readControlRequest(socket);
       expect(abortRequest.command).toBe("abort");
-      writeMessage(socket, createControlAbortReply(abortRequest.id));
+      writeMessage(socket, createControlAcceptedReply(abortRequest.id));
     });
 
     const client = await ControlSocketClient.connect(socketPath, {

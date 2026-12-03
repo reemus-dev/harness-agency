@@ -22,7 +22,7 @@ const RESERVED_PI_OPTIONS = [
 
 /**
  * Parses extra Pi flags with Pi's own parser, rejecting diagnostics, reserved
- * options, and prompt arguments (the prompt is Agency's final `@file`).
+ * options, and prompt arguments (the child's Agency submits the task).
  */
 export function parsePiArgs(piArgs: readonly string[]): Args {
   const parsed = parseArgs([...piArgs]);

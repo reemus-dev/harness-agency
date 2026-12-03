@@ -3,6 +3,7 @@ import {execFile} from "node:child_process";
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -13,7 +14,11 @@ import path from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
 import {afterEach, describe, expect, test} from "vitest";
 import {stringify as stringifyYaml} from "yaml";
-import {agencySessionsRoot, slugifyAbsolutePath} from "../src/constants.js";
+import {
+  AGENCY_PI_EXTENSION_ENV,
+  agencySessionsRoot,
+  slugifyAbsolutePath,
+} from "../src/constants.js";
 import type {LaunchRef} from "../src/launchers/refs.js";
 import {closeLaunch} from "../src/launchers/registry.js";
 import {PACKAGE_DIR} from "../src/package-dir.js";
@@ -23,6 +28,7 @@ const RUN_E2E = process.env.AGENCY_E2E === "1";
 const CLI_PATH = path.join(PACKAGE_DIR, "dist/cli.mjs");
 const MODEL_ID = "opencode-go/deepseek-v4.1-flash";
 const SMOKE_FILE_SENTINEL = "AGENCY_CLI_E2E_SENTINEL_3b91d4";
+const UNRUN_TASK_SENTINEL = "AGENCY_CLI_E2E_UNRUN_7c2e05";
 const TEST_TIMEOUT_MS = 360_000;
 const WAIT_TIMEOUT_MS = 180_000;
 const POLL_INTERVAL_MS = 250;
@@ -168,6 +174,40 @@ describe.skipIf(!RUN_E2E)("pi-agency CLI E2E (real Pi)", () => {
   );
 });
 
+// A child whose Pi loads no Agency stays idle Pi, and must not get its task.
+describe.skipIf(!RUN_E2E)("pi-agency CLI E2E without Agency (real Pi)", () => {
+  test(
+    "fails start and never hands the task to a child without Agency",
+    async () => {
+      const project = await createProject();
+      // Loads like an extension, but is not Agency.
+      const notAgency = path.join(path.dirname(project.cwd), "not-agency.mjs");
+      await writeFile(notAgency, "export default function () {}\n", "utf8");
+
+      const started = await cli(
+        [
+          "start",
+          project.agentId,
+          "--cwd",
+          project.cwd,
+          `Reply with only ${UNRUN_TASK_SENTINEL}.`,
+          "--",
+          ...APPROVE_PROJECT,
+        ],
+        {env: {[AGENCY_PI_EXTENSION_ENV]: notAgency}},
+      );
+      expect(started.code).toBe(1);
+      expect(started.stdout).toBe("");
+      expect(started.stderr).toContain("did not start Agency");
+
+      for (const file of await sessionFiles(project.sessionsDir)) {
+        expect(await readFile(file, "utf8")).not.toContain(UNRUN_TASK_SENTINEL);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+});
+
 // ─── Project ───
 
 async function createProject() {
@@ -216,17 +256,32 @@ async function createProject() {
     "utf8",
   );
 
-  return {cwd, agentId, track: (id: string) => ids.push(id)};
+  return {cwd, agentId, sessionsDir, track: (id: string) => ids.push(id)};
+}
+
+/** The Pi session files of every run in a project's sessions folder. */
+async function sessionFiles(sessionsDir: string): Promise<string[]> {
+  const entries = await readdir(sessionsDir, {recursive: true}).catch(() => []);
+  return entries
+    .filter((entry) => path.basename(entry) === "session.jsonl")
+    .map((entry) => path.join(sessionsDir, entry));
 }
 
 // ─── CLI ───
 
-function cli(args: string[], options: {input?: string} = {}) {
+function cli(
+  args: string[],
+  options: {input?: string; env?: Record<string, string>} = {},
+) {
   return new Promise<CliResult>((resolve) => {
     const child = execFile(
       CLI_PATH,
       args,
-      {encoding: "utf8", timeout: WAIT_TIMEOUT_MS},
+      {
+        encoding: "utf8",
+        timeout: WAIT_TIMEOUT_MS,
+        env: {...process.env, ...options.env},
+      },
       (error, stdout, stderr) => {
         let code = 0;
         if (typeof error?.code === "number") {

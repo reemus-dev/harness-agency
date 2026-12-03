@@ -6,8 +6,9 @@ import {
   type ControlEndEvent,
   type ControlReply,
   type ControlRequest,
+  type ControlStartData,
   type ControlStatus,
-  createControlAbortReply,
+  createControlAcceptedReply,
   createControlErrorReply,
   createControlStatusReply,
   decodeControlRequestLine,
@@ -19,6 +20,11 @@ import {
 export type ControlServerHandlers = {
   status(): ControlStatus;
   abort(): void | Promise<void>;
+  /**
+   * Accepts the task, or rejects with the reason the child cannot run it.
+   * `signal` aborts when the requesting client disconnects.
+   */
+  start(data: ControlStartData, signal: AbortSignal): Promise<void>;
 };
 
 /**
@@ -173,8 +179,12 @@ export class ControlSocketServer {
         }
         case "abort": {
           await this.handlers.abort();
-          const reply = createControlAbortReply(req.id);
-          writeSocketMessage(socket, reply);
+          writeSocketMessage(socket, createControlAcceptedReply(req.id));
+          return;
+        }
+        case "start": {
+          await this.handlers.start(req.data, closeSignal(socket));
+          writeSocketMessage(socket, createControlAcceptedReply(req.id));
           return;
         }
       }
@@ -240,4 +250,17 @@ function writeSocketMessage(
   msg: ControlReply | ControlEndEvent,
 ) {
   socket.write(encodeControlMessage(msg));
+}
+
+/** Aborts when the client disconnects, so a pending request can stop. */
+function closeSignal(socket: net.Socket): AbortSignal {
+  const controller = new AbortController();
+  if (socket.destroyed) {
+    controller.abort(new Error("The control client disconnected"));
+  } else {
+    socket.once("close", () =>
+      controller.abort(new Error("The control client disconnected")),
+    );
+  }
+  return controller.signal;
 }

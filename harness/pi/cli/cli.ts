@@ -9,6 +9,7 @@ import {
   type RunMainOptions,
 } from "citty";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
+import {AGENCY_VERSION} from "../src/constants.js";
 import {agentCommand, agentsCommand} from "./cmds/agents.js";
 import {listCommand, statusCommand} from "./cmds/list.js";
 import {continueCommand, startCommand} from "./cmds/start.js";
@@ -28,9 +29,8 @@ const GUIDE = unindent`
 
   Each subagent is a full Pi session in a multiplexer tab, with the extensions
   its agent selects. Their prompts, such as a permission extension's approvals,
-  appear in its tab. A caller inside Rex
-  starts subagents in Rex, any other caller in Herdr, which must be running.
-  wait and stop work from anywhere.
+  appear in its tab. A caller inside Rex starts subagents in Rex, any other
+  caller in Herdr, which must be running. wait and stop work from anywhere.
 
   ## Run several at once
 
@@ -66,9 +66,8 @@ const RECEIPT_OUTPUT = unindent`
     arguments, and values Pi would ignore are rejected.
 
   OUTPUT
-    The subagent ID on stdout, once the child's control socket is up, so a
-    child that fails to start fails this command. A child that starts but
-    cannot activate its agent reports the failure through wait. --json prints a
+    The subagent ID on stdout, once the child has begun its task. A child that
+    cannot begin it fails this command and closes its tab. --json prints a
     receipt instead:
     {"id", "agent", "invocation", "session"}. The child keeps running in its
     tab; collect it with wait or stop.
@@ -144,6 +143,7 @@ const OUTPUT_HELP = new Map<CommandDef<any>, string>([
 const command = defineCommand({
   meta: {
     name: "pi-agency",
+    version: AGENCY_VERSION,
     description:
       "Start and manage Agency subagents as Pi sessions in Rex or Herdr tabs.",
   },

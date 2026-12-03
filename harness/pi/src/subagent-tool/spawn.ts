@@ -191,7 +191,6 @@ function buildSpawnCommand(
       ...input.agent.settings.flags,
       ...(input.piArgs ?? []),
       ...(extensions.trustFlag ? [extensions.trustFlag] : []),
-      `@${run.promptPath}`,
     ],
     env,
   };

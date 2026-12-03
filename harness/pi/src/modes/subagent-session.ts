@@ -1,10 +1,13 @@
 import {renameSync, rmSync, writeFileSync} from "node:fs";
+import {readFile} from "node:fs/promises";
 import type {AgentMessage} from "@earendil-works/pi-agent-core";
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
+import {AGENCY_VERSION} from "../constants.js";
 import {
   type ControlActivity,
   type ControlEndEvent,
+  type ControlStartData,
   type ControlStatus,
   createControlEndEvent,
 } from "../session-control/protocol.js";
@@ -17,6 +20,8 @@ export type SubagentSessionOptions =
       agentId: string;
       controlSocketPath: string | undefined;
       endFilePath: string | undefined;
+      /** Submits the parent's task as the user's message. */
+      sendPrompt(prompt: string): void;
     }
   | {type: "invalid"};
 
@@ -48,8 +53,18 @@ export class SubagentSession {
     type: "active",
     condition: {type: "normal"},
   };
+  /** Settles once Pi has finished starting up, or startup has failed. */
+  private readonly ready = Promise.withResolvers<void>();
+  /** Settles once the parent's task begins its first run. */
+  private readonly taskBegun = Promise.withResolvers<void>();
+  /** Stops a pending task handoff on abort or session end. */
+  private readonly handoffCancellation = new AbortController();
+  private taskRequested = false;
 
-  constructor(private readonly options: SubagentSessionOptions) {}
+  constructor(private readonly options: SubagentSessionOptions) {
+    // A failed startup with no parent waiting must not reject unhandled.
+    this.ready.promise.catch(() => {});
+  }
 
   /** Control-socket status snapshot from the Agency-owned state. */
   status(): ControlStatus {
@@ -89,6 +104,7 @@ export class SubagentSession {
     const server = new ControlSocketServer(controlSocketPath, {
       status: () => this.status(),
       abort: () => this.requestAbort(ctx),
+      start: (data, signal) => this.startTask(data, signal),
     });
 
     await server.start();
@@ -97,16 +113,73 @@ export class SubagentSession {
 
   /** Closes the control socket without emitting a terminal event. */
   async stop() {
+    this.handoffCancellation.abort(
+      new Error("The subagent session ended before its task began"),
+    );
     const server = this.server;
     this.server = undefined;
     if (!server) return;
     await server.close();
   }
 
+  /**
+   * Lets the parent hand over its task once Pi has finished starting up. An
+   * earlier startup failure has already settled this.
+   */
+  markReady() {
+    this.ready.resolve();
+  }
+
   /** Marks startup as failed so future turns abort instead of running plain Pi. */
   failStartup(ctx: ExtensionContext, reason: string) {
     this.state = {type: "startup_failed"};
+    this.ready.reject(new Error(reason));
     reportStartupFailure(ctx, reason);
+  }
+
+  /**
+   * Submits the parent's task once Pi is ready, and resolves once the task
+   * begins its first run. Pi reports a rejected submission, such as a missing
+   * model, only in its own UI, so a task that never begins leaves this pending
+   * until the parent's deadline. The version check comes first, since a child
+   * of another version may also fail to start for reasons that version
+   * explains.
+   */
+  private async startTask(data: ControlStartData, signal: AbortSignal) {
+    if (this.options.type === "invalid") {
+      throw new TypeError("Invalid subagent sessions do not accept a task");
+    }
+    if (data.agencyVersion !== AGENCY_VERSION) {
+      throw new Error(
+        `The subagent's Pi loaded Agency ${AGENCY_VERSION}, but its parent runs Agency ${data.agencyVersion}. Install the same version in Pi and for pi-agency.`,
+      );
+    }
+    if (this.taskRequested) {
+      throw new Error("The subagent has already received its task");
+    }
+    this.taskRequested = true;
+
+    const cancelled = AbortSignal.any([
+      signal,
+      this.handoffCancellation.signal,
+    ]);
+
+    await untilAborted(this.ready.promise, cancelled);
+    const prompt = await readFile(data.promptPath, {
+      encoding: "utf8",
+      signal: cancelled,
+    });
+
+    cancelled.throwIfAborted();
+    if (this.endEvent) {
+      throw new Error("The subagent ended before its task began");
+    }
+
+    // Busy from here, so an abort before the run begins is latched for
+    // `turn_start` rather than lost.
+    this.idle = false;
+    this.options.sendPrompt(prompt);
+    await untilAborted(this.taskBegun.promise, cancelled);
   }
 
   // ── Lifecycle ─────────
@@ -114,6 +187,7 @@ export class SubagentSession {
   /** Marks the child busy for socket status replies. */
   onAgentStart() {
     this.idle = false;
+    this.taskBegun.resolve();
   }
 
   /** Records a started tool call for live socket status. */
@@ -307,8 +381,14 @@ export class SubagentSession {
     }
   }
 
-  /** Accepts socket abort requests using immediate and latched abort paths. */
+  /**
+   * Accepts socket abort requests using immediate and latched abort paths. A
+   * task still waiting for Pi to be ready is never submitted.
+   */
   private requestAbort(ctx: ExtensionContext) {
+    this.handoffCancellation.abort(
+      new Error("The parent aborted the subagent before its task began"),
+    );
     if (
       this.state.type === "active" &&
       this.state.condition.type === "normal" &&
@@ -318,6 +398,17 @@ export class SubagentSession {
     }
     ctx.abort();
   }
+}
+
+/** Waits for `promise`, but rejects with the abort reason once `signal` aborts. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted();
+  const {promise: aborted, reject} = Promise.withResolvers<never>();
+  const onAbort = () => reject(signal.reason);
+  signal.addEventListener("abort", onAbort, {once: true});
+  return Promise.race([promise, aborted]).finally(() =>
+    signal.removeEventListener("abort", onAbort),
+  );
 }
 
 /** Content blocks of an assistant agent message. */

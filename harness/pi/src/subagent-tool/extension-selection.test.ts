@@ -208,7 +208,7 @@ test("names the built-in extensions of the installed Pi", async () => {
   );
 });
 
-test("passes Pi extension source selectors through unchanged", async () => {
+test("passes include sources through unchanged and keeps the Agency Pi loads", async () => {
   const sources = [
     "./relative.ts",
     "npm:@scope/extensions@^2.0.0",
@@ -224,11 +224,7 @@ test("passes Pi extension source selectors through unchanged", async () => {
       projectTrusted: false,
     }),
   ).resolves.toEqual({
-    argv: [
-      "-e",
-      "/tmp/agency.ts",
-      ...sources.flatMap((source) => ["-e", source]),
-    ],
+    argv: sources.flatMap((source) => ["-e", source]),
   });
 });
 

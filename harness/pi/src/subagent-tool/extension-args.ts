@@ -39,7 +39,11 @@ export function needsDiscovery(
   );
 }
 
-/** The arguments for a selection that removes nothing, which needs no Pi. */
+/**
+ * The arguments for a selection that removes nothing, which needs no Pi. The
+ * child keeps the Agency that Pi loads, unless `base: none` leaves Pi's
+ * extensions out, and then it loads `agencyExtensionPath`.
+ */
 export function extensionArgsWithoutExclusions(
   params: Pick<
     ExtensionSelectionParams,
@@ -47,17 +51,16 @@ export function extensionArgsWithoutExclusions(
   >,
 ): ExtensionArgs {
   const {agencyExtensionPath, selection, flags} = params;
-  const explicit =
-    selection.base === "none" || (selection.include?.length ?? 0) > 0;
-  if (!explicit) return {argv: []};
+  const none = selection.base === "none";
+  if (!none && (selection.include?.length ?? 0) === 0) return {argv: []};
 
   assertNoExtensionFlags(flags);
 
-  const extensionSources = new Set([agencyExtensionPath]);
+  const extensionSources = new Set(none ? [agencyExtensionPath] : []);
   for (const source of selection.include ?? []) extensionSources.add(source);
   return {
     argv: [
-      ...(selection.base === "none" ? ["--no-extensions"] : []),
+      ...(none ? ["--no-extensions"] : []),
       ...extensionSources.values().flatMap((source) => ["-e", source]),
     ],
   };

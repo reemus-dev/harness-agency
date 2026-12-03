@@ -430,9 +430,10 @@ matching ignores the version. Git and URL exclusions are unsupported. Relative
 local sources resolve from the child cwd, and symlink aliases match by real
 path.
 
-Explicit filesystem extensions load before discovered ones, with Agency first
-whenever Agency constructs a selection. Pi loads built-in factories after
-filesystem extensions. Agency rejects extension-selection CLI flags (`-e`,
+Explicit filesystem extensions load before discovered ones. With `base: none` or
+exclusions, Agency constructs the selection and loads first. Includes with the
+default base load before the Agency Pi discovers. Pi loads built-in factories
+after filesystem extensions. Agency rejects extension-selection CLI flags (`-e`,
 `--extension`, `--no-extensions`, `-ne`), in an agent's `flags` or after `--` on
 the CLI, when they meet `base: none` or a non-empty `include`/`exclude`.
 
@@ -878,7 +879,14 @@ Supported requests:
 ```ts
 type ControlRequest =
   | {v: 1; type: "request"; id: string; command: "status"}
-  | {v: 1; type: "request"; id: string; command: "abort"};
+  | {v: 1; type: "request"; id: string; command: "abort"}
+  | {
+      v: 1;
+      type: "request";
+      id: string;
+      command: "start";
+      data: {agencyVersion: string; promptPath: string};
+    };
 ```
 
 Replies:
@@ -886,6 +894,15 @@ Replies:
 - `status` returns `{idle, agentId}` from Agency-owned child state.
 - `abort` replies `ok: true` when the request is accepted. Acceptance is not
   completion. Clients wait for the terminal `end` event.
+- `start` hands the child its task: the prompt file to submit as the user's
+  message. The child submits it once its agent is active and Pi has finished
+  starting up, and replies `ok: true` once the task's run begins. It replies
+  `ok: false` when its Agency version differs from `agencyVersion`, when
+  activation failed, when it already has its task, or when an abort or session
+  end comes first. Pi shows a rejected submission, such as a missing model, only
+  in its own UI, so the child never replies and the parent's deadline applies. A
+  parent launches the child with no prompt, so a child without a working Agency
+  never runs the task.
 - Invalid requests with an `id` receive `ok: false` error replies.
 
 The child broadcasts at most one terminal event to connected clients. Agent
@@ -1051,6 +1068,19 @@ splits the subagent tool's single blocking call into separate commands, so a
 caller can start several subagents, check on them, and collect them later. Run
 `pi-agency --help` for the command reference and a usage guide.
 
+Install it with `npm i -g @reemus/pi-agency`. It needs Node 24 or newer and the
+`pi` on your `PATH`. A child runs the Agency that Pi loads, so install the same
+version in Pi:
+
+```sh
+npm i -g @reemus/pi-agency
+pi install npm:@reemus/pi-agency
+```
+
+An agent whose `pi.extensions` has `base: none` or exclusions loads the CLI's
+own copy instead. A child without Agency, or with another version, fails
+`start`.
+
 | Command                                  | Purpose                                                      |
 | ---------------------------------------- | ------------------------------------------------------------ |
 | `agents` / `agent <id>`                  | List spawnable agents in short form / show one in full       |
@@ -1061,11 +1091,12 @@ caller can start several subagents, check on them, and collect them later. Run
 
 Behavior:
 
-- **Lifecycle.** `start` launches the child, waits for its control socket, and
-  exits with the tab still open. `wait` and `stop` read the result, close the
-  tab, and mark the invocation collected. `wait` on a collected subagent
-  reprints its result from the end file. `continue` requires the previous
-  invocation to be collected first.
+- **Lifecycle.** `start` launches the child, hands it the task once its Agency
+  has activated the agent, and exits with the tab still open once the task has
+  begun. `wait` and `stop` read the result, close the tab, and mark the
+  invocation collected. `wait` on a collected subagent reprints its result from
+  the end file. `continue` requires the previous invocation to be collected
+  first.
 - **Caller independence.** No parent session is involved. Any process can start,
   inspect, or collect any subagent by ID. `start` and `continue` pick the
   caller's multiplexer like the subagent tool, so outside Rex, Herdr must be

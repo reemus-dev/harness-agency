@@ -135,6 +135,7 @@ async function startSubagentSession(
     agentId: mode.agentId,
     controlSocketPath: mode.controlSocketPath,
     endFilePath: mode.endFilePath,
+    sendPrompt: (prompt) => pi.sendUserMessage(prompt),
   });
 
   try {
@@ -226,6 +227,14 @@ function registerLifecycle(
         throw new TypeError(`Unhandled mode: ${(mode as {kind: string}).kind}`);
       }
     }
+  });
+
+  // Pi discovers resources only after every extension's `session_start`
+  // handler has finished, so a subagent's task released here waits for the
+  // other extensions' startup.
+  // [UNTIL] Pi emits an event once session startup completes.
+  pi.on("resources_discover", () => {
+    subagent?.markReady();
   });
 
   pi.on("session_shutdown", async () => {

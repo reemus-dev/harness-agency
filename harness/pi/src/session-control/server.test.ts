@@ -196,6 +196,7 @@ describe("ControlSocketServer", () => {
     const server = new ControlSocketServer(socketPath, {
       status: () => DEFAULT_STATUS,
       abort: () => {},
+      start: async () => {},
     });
 
     await expect(server.start()).rejects.toThrow(/not a socket/u);
@@ -237,6 +238,7 @@ describe("ControlSocketServer", () => {
     const server = new ControlSocketServer(socketPath, {
       status: () => DEFAULT_STATUS,
       abort: () => {},
+      start: async () => {},
     });
 
     await expect(server.start()).rejects.toThrow(/already exists and is live/u);
@@ -265,6 +267,7 @@ async function startControlServer(
   const server = new ControlSocketServer(socketPath, {
     status: () => status,
     abort,
+    start: async () => {},
   });
   await server.start();
   return server;

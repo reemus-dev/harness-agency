@@ -10,6 +10,7 @@ import {lstat, mkdir, realpath} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {globalAgencyDir} from "@reemus/harness-agency-core";
+import packageJson from "../package.json" with {type: "json"};
 
 /** Custom session entry tag for the persisted Agency selection. */
 export const ACTIVE_AGENT_SELECTION_ENTRY_TYPE = "agency:active-agent";
@@ -63,6 +64,12 @@ export const AGENCY_PROJECT_TRUST_ENV = "AGENCY_PROJECT_TRUST";
 
 /** The npm name of this package, which marks a copy of Agency among extensions. */
 export const AGENCY_PACKAGE_NAME = "@reemus/pi-agency";
+
+/**
+ * This copy's version. A parent hands a child its task only when the child's
+ * Agency has the same version.
+ */
+export const AGENCY_VERSION = packageJson.version;
 
 // ── Agency directory roots ─────────
 // Shared so config-loading, spawn, and prune all resolve the same

@@ -112,7 +112,22 @@ const ControlStatusReplySchema = ControlReplyBaseSchema.extend({
 const ControlAbortRequestSchema = ControlRequestBaseSchema.extend({
   command: z.literal("abort"),
 });
-const ControlAbortReplySchema = ControlReplyBaseSchema.extend({
+
+/**
+ * Hands the child its task. The child accepts it only once its agent is active
+ * and its Agency has the parent's version, so a child without a working Agency
+ * never runs the task as plain Pi.
+ */
+const ControlStartRequestSchema = ControlRequestBaseSchema.extend({
+  command: z.literal("start"),
+  data: z.strictObject({
+    agencyVersion: z.string(),
+    promptPath: z.string(),
+  }),
+});
+
+/** Accepts an `abort` or `start` request. */
+const ControlAcceptedReplySchema = ControlReplyBaseSchema.extend({
   ok: z.literal(true),
   data: z.undefined().optional(),
 });
@@ -120,15 +135,19 @@ const ControlAbortReplySchema = ControlReplyBaseSchema.extend({
 const ControlRequestSchema = z.discriminatedUnion("command", [
   ControlStatusRequestSchema,
   ControlAbortRequestSchema,
+  ControlStartRequestSchema,
 ]);
 const ControlReplySchema = z.union([
   ControlStatusReplySchema,
-  ControlAbortReplySchema,
+  ControlAcceptedReplySchema,
   ControlErrorReplySchema,
 ]);
 
 export type ControlRequest = z.infer<typeof ControlRequestSchema>;
 export type ControlReply = z.infer<typeof ControlReplySchema>;
+export type ControlStartData = z.infer<
+  typeof ControlStartRequestSchema
+>["data"];
 
 /** One observed activity entry in the child's live run log. */
 export type ControlActivity = z.infer<typeof ControlActivitySchema>;
@@ -136,15 +155,17 @@ export type ControlActivity = z.infer<typeof ControlActivitySchema>;
 export type ControlStatus = z.infer<typeof ControlStatusSchema>;
 export type ControlEndStatus = z.infer<typeof ControlEndStatusSchema>;
 type ControlStatusReply = z.infer<typeof ControlStatusReplySchema>;
-type ControlAbortReply = z.infer<typeof ControlAbortReplySchema>;
+type ControlAcceptedReply = z.infer<typeof ControlAcceptedReplySchema>;
 type ControlErrorReply = z.infer<typeof ControlErrorReplySchema>;
 
 // ── Messages ─────────
 
 export type ControlMessage = ControlRequest | ControlReply | ControlEndEvent;
 
-/** Creates the success reply for an accepted abort request. */
-export function createControlAbortReply(requestId: string): ControlAbortReply {
+/** Creates the success reply for an accepted `abort` or `start` request. */
+export function createControlAcceptedReply(
+  requestId: string,
+): ControlAcceptedReply {
   return {
     v: CONTROL_PROTOCOL_VERSION,
     id: requestId,

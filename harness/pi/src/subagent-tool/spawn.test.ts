@@ -20,7 +20,6 @@ import {
   prepareSubagentSpawn,
   sessionStem,
   SubagentPreparationError,
-  type SubagentSpawnCommand,
   type SubagentSpawnDetails,
   type SubagentSpawnParams,
 } from "./spawn.js";
@@ -80,7 +79,7 @@ afterEach(async () => {
 });
 
 describe("prepareSubagentSpawn", () => {
-  test("puts the extension arguments first and their trust flag before the prompt", async () => {
+  test("puts the extension arguments first and their trust flag last", async () => {
     const {command, details} = await prepareSpawn({
       agent: agent({flags: ["--no-approve"]}),
       extensions: {
@@ -99,7 +98,6 @@ describe("prepareSubagentSpawn", () => {
       details.sessionPath,
       "--no-approve",
       "--no-approve",
-      `@${details.promptPath}`,
     ]);
   });
 
@@ -116,11 +114,7 @@ describe("prepareSubagentSpawn", () => {
       command: "pi",
       cwd: CWD,
     });
-    expect(command.argv).toEqual([
-      "--session",
-      details.sessionPath,
-      `@${details.promptPath}`,
-    ]);
+    expect(command.argv).toEqual(["--session", details.sessionPath]);
     expect(command.env).toMatchObject({
       [AGENCY_SUBAGENT_ID_ENV]: "scout",
       [AGENCY_PARENT_SESSION_ID_ENV]: SESSION_ID,
@@ -148,7 +142,6 @@ describe("prepareSubagentSpawn", () => {
       "opencode-go/deepseek-v4-flash",
       "--thinking",
       "high",
-      `@${details.promptPath}`,
     ]);
     await expectRun({command, details}, prompt);
   });
@@ -167,7 +160,6 @@ describe("prepareSubagentSpawn", () => {
       cwd: CWD,
     });
 
-    expect(first.command.argv).toContain(`@${first.details.promptPath}`);
     expect(first.command.argv).not.toContain(firstPrompt);
     expect(first.details.dir).not.toBe(second.details.dir);
     expect(first.details.continuationId).toMatch(/^[0-9a-f]{16}$/u);
@@ -231,7 +223,6 @@ describe("prepareSubagentSpawn", () => {
       "--thinking",
       "high",
       ...flags,
-      `@${first.details.promptPath}`,
     ]);
     await writeFile(first.details.sessionPath, "{}\n", "utf8");
 
@@ -270,7 +261,6 @@ describe("prepareSubagentSpawn", () => {
       "--session",
       second.details.sessionPath,
       ...flags,
-      `@${second.details.promptPath}`,
     ]);
     expect(second.command.env).toMatchObject({
       BASE_ENV: "second",
@@ -459,7 +449,7 @@ describe("prepareSubagentSpawn", () => {
 
   test("appends Pi flags after agent flags so they win", async () => {
     const piArgs = ["--model", "other/model", "--thinking", "low"];
-    const {command, details} = await prepareSpawn({
+    const {command} = await prepareSpawn({
       agent: agent({flags: ["--thinking", "high"]}),
       modelTarget: {model: "provider/model", thinking: "high", env: {}},
       piArgs,
@@ -467,13 +457,10 @@ describe("prepareSubagentSpawn", () => {
       cwd: CWD,
     });
 
-    expect(command.argv.slice(-piArgs.length - 1)).toEqual([
-      ...piArgs,
-      `@${details.promptPath}`,
-    ]);
+    expect(command.argv.slice(-piArgs.length)).toEqual(piArgs);
   });
 
-  test("keeps agent flags before final prompt file", async () => {
+  test("places agent flags after the session", async () => {
     const prompt = "Final prompt";
     const {command, details} = await prepareSpawn({
       agent: agent({flags: ["--model", "openai/gpt-5", "--no-skills"]}),
@@ -488,7 +475,6 @@ describe("prepareSubagentSpawn", () => {
       "--model",
       "openai/gpt-5",
       "--no-skills",
-      `@${details.promptPath}`,
     ]);
     expect(Array.isArray(command.argv)).toBe(true);
   });
@@ -524,7 +510,8 @@ async function expectRun(
   const {command, details} = prepared;
 
   expectRunPaths(details);
-  expect(promptFilePath(command)).toBe(details.promptPath);
+  // The child's Agency submits the prompt, so Pi's command line never holds it.
+  expect(command.argv).not.toContain(`@${details.promptPath}`);
   await expect(readFile(details.promptPath, "utf8")).resolves.toBe(prompt);
 
   const dirMode = (await stat(details.dir)).mode & 0o777;
@@ -542,16 +529,6 @@ function expectRunPaths(run: SubagentSpawnDetails): void {
   expect(path.isAbsolute(run.stderrLogPath)).toBe(true);
   expect(run.continuationId).toBe(path.basename(run.dir));
   expect(run.invocation).toBeGreaterThan(0);
-}
-
-function promptFilePath(command: SubagentSpawnCommand): string {
-  const promptArg = command.argv.at(-1);
-  if (!promptArg?.startsWith("@")) {
-    throw new TypeError(
-      "Expected final argv item to be a prompt file reference",
-    );
-  }
-  return promptArg.slice(1);
 }
 
 function agent(settings: Partial<Agent["settings"]>): Agent {

@@ -110,9 +110,9 @@ topology, not a second prompt format. User-facing behavior is in `README.md`.
 - `before_agent_start` handlers share mutable prompt options in load order.
   Later writes to the same field or section win. A forced prompt string
   overrides structured composition.
-- TUI mode takes a positional initial prompt and stays alive after the turn. RPC
-  mode does not. The prompt is passed as a final `@file` argv item to avoid
-  `@`/`-` ambiguity.
+- TUI mode stays alive after the turn. RPC mode does not. A child starts with no
+  prompt on its argv. Its Agency submits the parent's task through the control
+  socket, so a child without a working Agency never runs it.
 - Pi creates the session file on the first user message. Monitors must tolerate
   it missing before then.
 - Interactive shutdown exits 0 regardless of `process.exitCode`. Detect child

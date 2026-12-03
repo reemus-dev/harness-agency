@@ -1,8 +1,10 @@
 import {readFile} from "node:fs/promises";
 import {stripVTControlCharacters} from "node:util";
+import {TimeoutError} from "es-toolkit";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
 import type {Agent, AgentModelTarget} from "../config.js";
+import {AGENCY_PACKAGE_NAME, AGENCY_VERSION} from "../constants.js";
 import type {
   SubagentLauncher,
   SubagentLaunchHandle,
@@ -20,7 +22,10 @@ import {
   type SubagentSpawnParams,
 } from "./spawn.js";
 
-/** Backstop deadline for a live child that never binds its control socket. */
+/**
+ * Backstop deadline for a child to bind its control socket, and again for it to
+ * begin its task.
+ */
 const STARTUP_TIMEOUT_MS = 30_000;
 
 export const RESPONSE_MAX_LINES = 2000;
@@ -116,6 +121,20 @@ export class Subagent {
         handle,
         signal,
       });
+      // The child gets its task only from its own Agency, so a child whose
+      // Agency is missing, broken, or another version never runs it.
+      await socket
+        .start(
+          {agencyVersion: AGENCY_VERSION, promptPath: details.promptPath},
+          {signal, timeoutMs: STARTUP_TIMEOUT_MS},
+        )
+        .catch((cause: unknown) => {
+          if (!(cause instanceof TimeoutError)) throw cause;
+          throw new TypeError(
+            `The subagent's Pi did not begin its task within ${STARTUP_TIMEOUT_MS / 1000} s. Check that Pi has the subagent's model and credentials for it.`,
+            {cause},
+          );
+        });
 
       signal?.throwIfAborted();
 
@@ -253,6 +272,12 @@ async function connectControlSocket(params: {
     connectCancellation.abort();
     exitWatch.abort();
     connectedClient?.close();
+    if (cause instanceof TimeoutError) {
+      throw new TypeError(
+        `The subagent's Pi did not start Agency within ${STARTUP_TIMEOUT_MS / 1000} s, so it got no task. Check that Pi loads Agency, such as with \`pi install npm:${AGENCY_PACKAGE_NAME}\`.`,
+        {cause},
+      );
+    }
     throw cause;
   }
 }

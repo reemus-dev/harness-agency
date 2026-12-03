@@ -113,6 +113,7 @@ describe("Subagent.create", () => {
     const socket = {
       abort: vi.fn(),
       close: vi.fn(),
+      start: vi.fn(() => Promise.resolve()),
       status: vi.fn(),
       waitForEnd: vi.fn(),
     };
