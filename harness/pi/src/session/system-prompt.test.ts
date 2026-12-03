@@ -268,6 +268,7 @@ test("a subagent reload that keeps the existing definition also keeps its order"
       controlSocketPath: undefined,
       endFilePath: undefined,
     }),
+    projectTrusted: true,
   });
   const first = await runtime.renderActiveAgentSystemPrompt({
     ctx: f.ctx,
@@ -623,15 +624,15 @@ async function fixture() {
     agentsPath: path.join(root, scope, "agents"),
     templatesPath: path.join(root, scope, "templates"),
   });
-  const dirs = {global: dir("global"), project: dir("project")};
-  await mkdir(dirs.project.templatesPath, {recursive: true});
-  const policyPath = path.join(dirs.project.templatesPath, "policy.md");
-  const previewPath = path.join(dirs.project.templatesPath, "preview.md");
+  const projectDir = dir("project");
+  await mkdir(projectDir.templatesPath, {recursive: true});
+  const policyPath = path.join(projectDir.templatesPath, "policy.md");
+  const previewPath = path.join(projectDir.templatesPath, "preview.md");
   await writeFile(policyPath, "Section policy");
   await writeFile(previewPath, "Preview-only policy");
   const agent: Agent = {
     id: "planner",
-    path: path.join(dirs.project.agentsPath, "planner.md"),
+    path: path.join(projectDir.agentsPath, "planner.md"),
     scope: "project",
     settings: {
       mode: "primary",
@@ -652,7 +653,7 @@ async function fixture() {
   const other: Agent = {
     ...agent,
     id: "reviewer",
-    path: path.join(dirs.project.agentsPath, "reviewer.md"),
+    path: path.join(projectDir.agentsPath, "reviewer.md"),
     settings: {
       mode: "primary",
       metadata: {},
@@ -672,7 +673,7 @@ async function fixture() {
     disabledAgents: [],
     invalidAgents: [],
     agentOverrides: [],
-    dirs,
+    dirs: [dir("global"), projectDir],
   };
   vi.mocked(loadAgencyConfig).mockResolvedValue(config);
   const skills = ["alpha", "beta"].map((name): Skill => ({
@@ -755,6 +756,7 @@ async function fixture() {
     modelRegistry: {getAll: () => [model]},
     sessionManager: {getBranch: () => []},
     isIdle: () => !active,
+    isProjectTrusted: () => true,
     waitForIdle: async () => {
       if (active)
         await new Promise<void>((resolve) => idleWaiters.push(resolve));

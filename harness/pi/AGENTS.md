@@ -51,7 +51,6 @@ build on top of the agent definitions.
 - Parent side: spawn preparation, Rex and Herdr launchers, and the `subagent`
   tool (foreground, parallel across conversations, resumable by continuation id,
   result via socket).
-- Remaining: in-UI child status — see `future.md`.
 
 ## Design posture
 
@@ -78,7 +77,6 @@ build on top of the agent definitions.
 
 Subagents build on the agent-definition core — same definitions, a runtime
 topology, not a second prompt format. User-facing behavior is in `README.md`.
-Upcoming and shelved work is in `future.md`.
 
 ### Design decisions
 
@@ -87,11 +85,12 @@ Upcoming and shelved work is in `future.md`.
 | Resolve extension exclusions before Pi starts                                    | The parent resolves and filters package resources using its environment and the shared cwd, pins non-interactive project trust, and launches Pi directly. Discovery does not execute extensions.                                                        |
 | Account login shell constructs the child environment                             | Matches a fresh terminal environment without copying primary Pi state. Exported project setup must run during login initialization, not only through prompt hooks.                                                                                      |
 | Agency socket is the active parent-child control plane                           | It carries readiness, status, abort, terminal reason, and `end.resultText`. RPC stdio is exclusive with the TUI and mux send-keys is brittle.                                                                                                           |
-| The subagent tool is foreground only, no global concurrency cap                  | Parallel tool calls run different conversations concurrently. One continuation cannot run twice at once. Background spawn inside Pi remains unbuilt — see `future.md`.                                                                                  |
+| The subagent tool is foreground only, no global concurrency cap                  | Parallel tool calls run different conversations concurrently. One continuation cannot run twice at once. Background spawn inside Pi remains unbuilt.                                                                                                    |
 | Parent allocates model targets only for new conversations                        | Durable locked cursors coordinate round-robin. Pi restores model/thinking on continuation while Agency reapplies the selected target env stored in `state.json`.                                                                                        |
 | `AGENCY_SUBAGENT_ID` takes a catalog id, no path form                            | The only payoff of a path form is out-of-catalog defs, which nothing needs yet. Re-adding it is additive.                                                                                                                                               |
 | Subagent activation fails fatally                                                | A child must never silently degrade to plain Pi. Inverts the primary-session "config errors never fatal" posture.                                                                                                                                       |
 | Agent settings are centralized and strictly validated                            | `settings.yaml` owns agent fields under `agents.<filename-id>`, with optional top-level `pi.tools` and `pi.skills` defaults below agent-specific properties across scopes. Markdown files are prompt-only Liquid templates with no frontmatter parsing. |
+| A project's Agency config needs Pi's project trust                               | It can run code when a subagent starts. Pi trusts folders it finds nothing to protect in without asking, so Agency decides once per session from Pi's decision, saved decisions, and `defaultProjectTrust`, and hands children its decision.            |
 | Project settings merge shallowly per agent property                              | A project can override selected properties while inheriting the rest. Maps and arrays replace wholesale, and project prompts replace independently by filename ID.                                                                                      |
 | Every child is a real Pi session. `AGENCY_SUBAGENT_ID=<id> pi` is human-runnable | Guarantees an escape hatch: any child can be observed, resumed, or driven by hand. Tool continuation relaunches a process against the same session file.                                                                                                |
 | `pi-agency` CLI is a second parent split across processes                        | `start` detaches with the tab open, and `wait`/`stop` close it. `run-<n>.json` hands the launch ref and paths between processes, so no parent session or caller-specific coupling is needed.                                                            |

@@ -1,5 +1,9 @@
 export {loadAgencyConfig} from "./config/load.js";
-export {AGENCY_DIR_ENV, globalAgencyDir} from "./config/dirs.js";
+export {
+  AGENCY_DIR_ENV,
+  globalAgencyDir,
+  projectAgencyDir,
+} from "./config/dirs.js";
 export {
   type AgentPromptOutput,
   type AgentPromptSources,

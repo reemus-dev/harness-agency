@@ -21,8 +21,7 @@ agent's id), plus a `subagent` tool that lets a primary session spawn one and
 collect its result. The `pi-agency` CLI starts and collects the same children
 from any shell, such as Claude Code or a plain terminal. A subagent is a runtime
 topology, not a separate prompt format. Child sessions expose a control socket
-for status, abort, and completion. Live in-UI child status is the remaining
-piece — see `future.md`.
+for status, abort, and completion. Live in-UI child status is not built yet.
 
 ## Configuration layout
 
@@ -67,6 +66,26 @@ Rules:
   the prompt filename stem. Project settings shallow-merge over global settings
   for the same ID, one supplied property at a time.
 - Project templates override global templates with the same extensionless name.
+
+### Project trust
+
+A project's `.agents/agency` can give an agent flags, environment variables, and
+extensions that run when a subagent starts. Agency therefore reads it only in a
+project Pi trusts. Pi asks about trust only when a folder holds a resource it
+protects, such as `.pi/settings.json` or `.agents/skills`, and trusts any other
+folder without asking. So Agency decides when a session starts, in this order:
+
+1. `--approve` or `--no-approve` given to Pi.
+2. Pi's own decision, when Pi found a protected resource. A "trust once" answer
+   counts.
+3. A decision saved for the folder or a parent, which `/trust` writes.
+4. `defaultProjectTrust`, where only `always` trusts.
+
+In a project it does not trust, Agency loads the global config alone, so an
+agent the project overrides runs as the global agent, and the project's own
+agents are absent. A notice says so at startup and on `/ag-reload`. Run `/trust`
+and restart Pi to load the project's config. A subagent follows its parent's
+decision.
 
 ## Settings
 
@@ -436,11 +455,11 @@ missing, just as normal Pi startup can. Remote includes cannot be combined with
 exclusions and `--offline` because Pi does not expose its offline
 temporary-cache resolver independently.
 
-Filtered launches use non-interactive project trust: explicit `--approve` or
-`--no-approve` wins, followed by saved trust and Pi's `defaultProjectTrust`.
-Undecided trust is denied. The same decision is passed to Pi, bypassing
-`project_trust` extension callbacks and interactive trust prompts for these
-launches. Launches without exclusions retain Pi's normal trust behavior.
+Filtered launches use the parent's [project trust](#project-trust) decision,
+which `--approve` or `--no-approve` in the agent's `flags` or after `--` on the
+CLI replaces. The same decision is passed to Pi, bypassing `project_trust`
+extension callbacks and interactive trust prompts for these launches. Launches
+without exclusions retain Pi's normal trust behavior.
 
 ## Prompt composition
 
@@ -1019,15 +1038,14 @@ Behavior:
 - **Cleanup.** On session shutdown, running children are killed and sockets
   closed. Continuation dirs persist for post-mortem and age-based pruning.
 
-Live in-UI child status is not yet wired — see `future.md`.
+Live in-UI child status is not yet wired.
 
 ## pi-agency CLI
 
 `pi-agency` is a second parent for the same children, usable from any shell. It
 splits the subagent tool's single blocking call into separate commands, so a
-caller can start several subagents, check on them, and collect them later.
-`task link-bin` links it into `~/.local/bin`. Run `pi-agency --help` for the
-command reference and a usage guide.
+caller can start several subagents, check on them, and collect them later. Run
+`pi-agency --help` for the command reference and a usage guide.
 
 | Command                                  | Purpose                                                      |
 | ---------------------------------------- | ------------------------------------------------------------ |
@@ -1049,6 +1067,13 @@ Behavior:
   caller's multiplexer like the subagent tool, so outside Rex, Herdr must be
   running. `wait` and `stop` close the tab through the multiplexer recorded in
   the run, from any shell.
+- **Project trust.** `agents`, `agent`, `start`, and `continue` read the
+  project's `.agents/agency` only when Pi trusts the project: `--approve` or
+  `--no-approve` after `--` on `start` and `continue`, then a saved decision,
+  then `defaultProjectTrust`. The CLI cannot ask extensions that decide trust.
+  In a project it does not trust, it uses the global config and says so on
+  stderr. Asking Pi takes about half a second, and only a project with
+  `.agents/agency` needs it.
 - **Storage.** Runs live under `<cwd>/cli/<continuationId>` in the same sessions
   root, with the same files as tool runs plus a `run-<invocation>.json` record
   holding the agent, model, the tab's multiplexer and IDs, and paths. IDs

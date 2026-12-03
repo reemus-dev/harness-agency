@@ -72,6 +72,7 @@ describe("subagent tool continuation guard", () => {
       getRuntime: () => ({
         sessionMode: {kind: "primary"},
         listSubagents: () => [agent],
+        projectTrusted: true,
       }),
       createSubagent: () => Promise.resolve(child),
     });
@@ -130,6 +131,7 @@ describe("subagent tool continuation guard", () => {
       getRuntime: () => ({
         sessionMode: {kind: "primary"},
         listSubagents: () => [agent],
+        projectTrusted: true,
       }),
       createSubagent,
     });
@@ -235,6 +237,7 @@ describe("subagent tool model selection", () => {
       getRuntime: () => ({
         sessionMode: {kind: "primary"},
         listSubagents: () => [variantAgent],
+        projectTrusted: true,
       }),
       allocateModelTarget,
       createSubagent,
@@ -273,6 +276,7 @@ describe("subagent tool model selection", () => {
       getRuntime: () => ({
         sessionMode: {kind: "primary"},
         listSubagents: () => [variantAgent],
+        projectTrusted: true,
       }),
       allocateModelTarget,
       createSubagent,
@@ -308,6 +312,7 @@ describe("subagent tool model selection", () => {
       getRuntime: () => ({
         sessionMode: {kind: "primary"},
         listSubagents: () => [variantAgent],
+        projectTrusted: true,
       }),
       createSubagent,
     });

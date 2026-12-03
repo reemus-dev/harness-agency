@@ -62,7 +62,10 @@ test("asks the pi on PATH and returns its answer", async () => {
 
   await expect(piPreflight(request)).resolves.toEqual(answer);
 
-  expect(JSON.parse(await readFile(`${pi}.request`, "utf8"))).toEqual(request);
+  expect(JSON.parse(await readFile(`${pi}.request`, "utf8"))).toEqual({
+    kind: "launch",
+    ...request,
+  });
   const args = (await readFile(`${pi}.args`, "utf8")).trim().split("\n");
   expect(args).toContain("--no-extensions");
   expect(args.slice(-2)).toEqual([

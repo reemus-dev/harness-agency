@@ -1,9 +1,11 @@
 import path from "node:path";
 import {defineCommand} from "citty";
-import {loadAgencyConfig} from "@reemus/harness-agency-core";
+import {loadAgencyConfig, projectAgencyDir} from "@reemus/harness-agency-core";
+import {pathExists} from "@reemus/harness-agency-core/utils/filesystem";
 import {renderYaml} from "@reemus/harness-agency-core/utils/text";
 import {type Agent, PiHarnessSchemas} from "../../src/config.js";
 import {clip, report, tildify, writeJsonLine} from "../output.js";
+import {piProjectTrust} from "../pi-preflight.js";
 
 const DESCRIPTION_WIDTH = 80;
 
@@ -13,16 +15,55 @@ const CWD_ARG = {
   valueHint: "dir",
 } as const;
 
-/** Agents that can run as subagents, the same set the Pi tool offers. */
-export async function loadSubagents(cwd: string): Promise<readonly Agent[]> {
-  const config = await loadAgencyConfig({cwd, harness: PiHarnessSchemas});
-  return config.agents.filter((agent) => agent.settings.mode !== "primary");
+type Subagents = {
+  agents: readonly Agent[];
+  /** Whether the project's config was read, which a child follows. */
+  projectTrusted: boolean;
+};
+
+/**
+ * Agents that can run as subagents, the same set the Pi tool offers. A project
+ * that Pi does not trust adds none, and a note on stderr says so. `piArgs` are
+ * the caller's flags after `--`, on the commands that take them.
+ */
+export async function loadSubagents(
+  cwd: string,
+  piArgs?: readonly string[],
+): Promise<Subagents> {
+  // A folder without project config needs no answer from Pi.
+  const projectTrusted =
+    (await pathExists(projectAgencyDir(cwd))) &&
+    (await piProjectTrust(cwd, piArgs ?? []));
+
+  const config = await loadAgencyConfig({
+    cwd,
+    harness: PiHarnessSchemas,
+    projectTrusted,
+  });
+
+  if (config.untrustedProjectDir) {
+    const remedy = piArgs
+      ? "run /trust in Pi there, or add -- --approve"
+      : "run /trust in Pi there";
+    process.stderr.write(
+      `Using global Agency config only: ${tildify(cwd)} is not a trusted project. To use its .agents/agency, ${remedy}.\n`,
+    );
+  }
+
+  return {
+    agents: config.agents.filter((agent) => agent.settings.mode !== "primary"),
+    projectTrusted,
+  };
 }
 
-export async function loadSubagent(cwd: string, id: string): Promise<Agent> {
-  const agents = await loadSubagents(cwd);
+export async function loadSubagent(
+  cwd: string,
+  id: string,
+  piArgs?: readonly string[],
+): Promise<{agent: Agent; projectTrusted: boolean}> {
+  const {agents, projectTrusted} = await loadSubagents(cwd, piArgs);
   const agent = agents.find((candidate) => candidate.id === id);
-  if (agent) return agent;
+  if (agent) return {agent, projectTrusted};
 
   const available = agents.map((candidate) => candidate.id).join(", ");
   throw new Error(
@@ -41,7 +82,7 @@ export const agentsCommand = defineCommand({
   },
   run: ({args}) =>
     report(async () => {
-      const agents = await loadSubagents(path.resolve(args.cwd ?? "."));
+      const {agents} = await loadSubagents(path.resolve(args.cwd ?? "."));
 
       for (const agent of agents) {
         const {description = "", variants} = agent.settings;
@@ -74,7 +115,11 @@ export const agentCommand = defineCommand({
   },
   run: ({args}) =>
     report(async () => {
-      const agent = await loadSubagent(path.resolve(args.cwd ?? "."), args.id);
+      const {agent} = await loadSubagent(
+        path.resolve(args.cwd ?? "."),
+        args.id,
+      );
+
       const {id, scope, settings} = agent;
 
       if (args.json) {

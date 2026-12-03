@@ -218,6 +218,39 @@ describe("agency config loading", () => {
     expect(config.agentOverrides).toHaveLength(1);
   });
 
+  test("reads nothing from an untrusted project, so an agent it overrides stays global", async () => {
+    const {globalDir, projectDir, load} = await tempAgency();
+
+    await writeAgent(globalDir, "planner.md", "global prompt");
+    await writeSettings(
+      globalDir,
+      [
+        "agents:",
+        "  planner:",
+        "    mode: all",
+        "    pi.models: [global/model]",
+        "",
+      ].join("\n"),
+    );
+    await writeAgent(projectDir, "planner.md", "project prompt");
+    await writeAgent(projectDir, "project-only.md", "project prompt");
+    // Unreadable as settings, so reading it would fail the load.
+    await writeSettings(projectDir, "agents: [");
+
+    const config = await load(false);
+
+    expect(config.agents).toEqual([
+      expect.objectContaining({
+        id: "planner",
+        scope: "global",
+        promptTemplate: "global prompt",
+        settings: expect.objectContaining({models: ["global/model"]}),
+      }),
+    ]);
+    expect(config.dirs.map(({scope}) => scope)).toEqual(["global"]);
+    expect(config.untrustedProjectDir).toBe(projectDir);
+  });
+
   test("excludes invalid and unmatched entries while valid siblings survive", async () => {
     const {globalDir, load} = await tempAgency();
     const settingsPath = path.join(globalDir, "settings.yaml");
@@ -489,7 +522,8 @@ async function tempAgency() {
     root,
     globalDir,
     projectDir: path.join(cwd, ".agents", "agency"),
-    load: () => loadAgencyConfig({cwd, globalDir, harness}),
+    load: (projectTrusted = true) =>
+      loadAgencyConfig({cwd, globalDir, harness, projectTrusted}),
   };
 }
 

@@ -10,6 +10,7 @@ import {createPrimaryMode} from "./modes/primary-activation.js";
 import {createSubagentMode} from "./modes/subagent-activation.js";
 import {SubagentSession} from "./modes/subagent-session.js";
 import {subagentAgency} from "./package-dir.js";
+import {sessionProjectTrusted} from "./project-trust.js";
 import {orderPromptSections} from "./prompt/layout.js";
 import {registerContextCommand} from "./session/cmds/context.js";
 import {RELOAD_COMMAND_NAME} from "./session/cmds/names.js";
@@ -44,6 +45,7 @@ async function createRuntime(
   pi: ExtensionAPI,
   ctx: ExtensionContext,
   modeConfig: AgencyModeConfig,
+  projectTrusted: boolean,
   sessionStartReason?: SessionStartEvent["reason"],
 ): Promise<AgentRuntime> {
   const mode =
@@ -51,7 +53,7 @@ async function createRuntime(
       ? createPrimaryMode(modeConfig, sessionStartReason)
       : createSubagentMode(modeConfig);
 
-  return AgentRuntime.create({pi, ctx, mode});
+  return AgentRuntime.create({pi, ctx, mode, projectTrusted});
 }
 
 /** Reload the Agency extension config. */
@@ -76,7 +78,7 @@ async function reloadRuntimeCommand(pi: ExtensionAPI, ctx: ExtensionContext) {
       return;
     }
 
-    runtime = await createRuntime(pi, ctx, mode);
+    runtime = await createRuntime(pi, ctx, mode, sessionProjectTrusted(ctx));
     ctx.ui.notify("Agency re-initialized");
   } catch (cause) {
     const errMsg = errorMessage(cause);
@@ -91,6 +93,7 @@ async function startPrimarySession(
   pi: ExtensionAPI,
   ctx: ExtensionContext,
   mode: AgencyPrimaryModeConfig,
+  projectTrusted: boolean,
   sessionStartReason: SessionStartEvent["reason"],
   subagentToolDefinition: SubagentToolDefinition,
 ) {
@@ -104,7 +107,13 @@ async function startPrimarySession(
   pi.registerTool(subagentToolDefinition);
 
   try {
-    runtime = await createRuntime(pi, ctx, mode, sessionStartReason);
+    runtime = await createRuntime(
+      pi,
+      ctx,
+      mode,
+      projectTrusted,
+      sessionStartReason,
+    );
   } catch (cause) {
     const errMsg = errorMessage(cause);
 
@@ -127,6 +136,7 @@ async function startSubagentSession(
   pi: ExtensionAPI,
   ctx: ExtensionContext,
   mode: AgencySubagentModeConfig,
+  projectTrusted: boolean,
 ) {
   subagent = new SubagentSession({
     type: "active",
@@ -143,7 +153,7 @@ async function startSubagentSession(
   }
 
   try {
-    runtime = await createRuntime(pi, ctx, mode);
+    runtime = await createRuntime(pi, ctx, mode, projectTrusted);
   } catch (cause) {
     const errMsg = errorMessage(cause);
 
@@ -191,6 +201,7 @@ function registerLifecycle(
   // - create the runtime
   pi.on("session_start", async (event, ctx) => {
     const mode = resolveAgencyModeConfig(process.env, process.argv.slice(2));
+    const projectTrusted = sessionProjectTrusted(ctx);
 
     // Resume/Fork/New replaces the runtime and subagent session,
     // failed re-creation must not leave stale state behind.
@@ -204,7 +215,7 @@ function registerLifecycle(
         return;
       }
       case "subagent": {
-        await startSubagentSession(pi, ctx, mode);
+        await startSubagentSession(pi, ctx, mode, projectTrusted);
         return;
       }
       case "primary": {
@@ -212,6 +223,7 @@ function registerLifecycle(
           pi,
           ctx,
           mode,
+          projectTrusted,
           event.reason,
           subagentTool.definition,
         );

@@ -206,10 +206,10 @@ async function tempConfig(
     disabledAgents: [],
     invalidAgents: [],
     agentOverrides: [],
-    dirs: {
-      global: configDir("global", path.join(root, "global")),
-      project: configDir("project", path.join(root, "project")),
-    },
+    dirs: [
+      configDir("global", path.join(root, "global")),
+      configDir("project", path.join(root, "project")),
+    ],
   };
 }
 
@@ -235,10 +235,9 @@ async function render(
     systemPromptOptions?: Partial<BuildSystemPromptOptions>;
   } = {},
 ): Promise<string> {
-  const renderPrompt = await createPromptRenderer([
-    config.dirs.global.templatesPath,
-    config.dirs.project.templatesPath,
-  ]);
+  const renderPrompt = await createPromptRenderer(
+    config.dirs.map((dir) => dir.templatesPath),
+  );
 
   const output = await renderPrompt({
     agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},

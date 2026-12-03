@@ -11,10 +11,11 @@ import {
   needsDiscovery,
 } from "../src/subagent-tool/extension-args.js";
 
-// The CLI holds none of Pi's code. Two parts of a launch need it: checking
-// extra Pi flags, and turning extension exclusions into arguments. For those
-// the CLI runs the `pi` on PATH with a helper as its only extension, so the Pi
-// that will run the child answers with its own parser and discovery.
+// The CLI holds none of Pi's code. Three jobs need it: deciding whether a
+// project is trusted, checking extra Pi flags, and turning extension
+// exclusions into arguments. For those the CLI runs the `pi` on PATH with a
+// helper as its only extension, so the Pi that will run the child answers with
+// its own trust store, parser and discovery.
 
 const PI_COMMAND = "pi";
 // The build bundles this module into `dist/cli.mjs`. Run from source, the CLI
@@ -46,7 +47,8 @@ const HELPER_PI_ARGS = [
   HELPER_PATH,
 ];
 
-export const PreflightRequestSchema = z.strictObject({
+const LaunchRequestSchema = z.strictObject({
+  kind: z.literal("launch"),
   cwd: z.string(),
   agencyExtensionPath: z.string(),
   replaceInstalledAgency: z.boolean().optional(),
@@ -57,7 +59,22 @@ export const PreflightRequestSchema = z.strictObject({
   piArgs: z.array(z.string()),
 });
 
-export type PreflightRequest = z.infer<typeof PreflightRequestSchema>;
+const TrustRequestSchema = z.strictObject({
+  kind: z.literal("trust"),
+  cwd: z.string(),
+  /** The caller's extra Pi flags, whose trust flag decides. */
+  piArgs: z.array(z.string()),
+});
+
+export const HelperRequestSchema = z.discriminatedUnion("kind", [
+  LaunchRequestSchema,
+  TrustRequestSchema,
+]);
+
+export type PreflightRequest = Omit<
+  z.infer<typeof LaunchRequestSchema>,
+  "kind"
+>;
 
 const PreflightSchema = z.strictObject({
   /** The model and thinking level that the extra flags select, if any. */
@@ -71,12 +88,24 @@ const PreflightSchema = z.strictObject({
 
 export type Preflight = z.infer<typeof PreflightSchema>;
 
+const FailedReplySchema = z.strictObject({
+  ok: z.literal(false),
+  message: z.string(),
+});
+
 const PreflightReplySchema = z.discriminatedUnion("ok", [
   PreflightSchema.extend({ok: z.literal(true)}),
-  z.strictObject({ok: z.literal(false), message: z.string()}),
+  FailedReplySchema,
 ]);
 
-export type PreflightReply = z.infer<typeof PreflightReplySchema>;
+const TrustReplySchema = z.discriminatedUnion("ok", [
+  z.strictObject({ok: z.literal(true), trusted: z.boolean()}),
+  FailedReplySchema,
+]);
+
+export type HelperReply =
+  | z.infer<typeof PreflightReplySchema>
+  | z.infer<typeof TrustReplySchema>;
 
 /**
  * Checks a launch's extra Pi flags and works out its extension arguments. It
@@ -89,14 +118,36 @@ export async function piPreflight(
     return {extensions: extensionArgsWithoutExclusions(request)};
   }
 
-  const reply = await askPi(request);
+  const reply = PreflightReplySchema.parse(
+    await askPi({kind: "launch", ...request}),
+  );
+
   if (!reply.ok) throw new Error(reply.message);
 
   const {ok: _ok, ...preflight} = reply;
   return preflight;
 }
 
-async function askPi(request: PreflightRequest): Promise<PreflightReply> {
+/**
+ * Whether Agency may read the project's config in `cwd`: the caller's
+ * `--approve` or `--no-approve`, else the decision saved in Pi, else Pi's
+ * `defaultProjectTrust`. The CLI cannot ask extensions that decide trust.
+ */
+export async function piProjectTrust(
+  cwd: string,
+  piArgs: readonly string[],
+): Promise<boolean> {
+  const reply = TrustReplySchema.parse(
+    await askPi({kind: "trust", cwd, piArgs: [...piArgs]}),
+  );
+
+  if (!reply.ok) throw new Error(reply.message);
+  return reply.trusted;
+}
+
+async function askPi(
+  request: z.infer<typeof HelperRequestSchema>,
+): Promise<unknown> {
   const child = spawn(PI_COMMAND, HELPER_PI_ARGS, {
     env: {...process.env, [PREFLIGHT_REQUEST_ENV]: JSON.stringify(request)},
     stdio: ["ignore", "ignore", "pipe", "pipe"],
@@ -118,8 +169,9 @@ async function askPi(request: PreflightRequest): Promise<PreflightReply> {
   } catch (error) {
     if (isNodeSystemError(error) && error.code === "ENOENT") {
       throw new Error(
-        "Could not run `pi`: it is not on PATH. Agency asks Pi to check " +
-          "extra Pi flags and extension exclusions.",
+        "Could not run `pi`: it is not on PATH. Agency asks Pi whether a " +
+          "project is trusted, and to check extra Pi flags and extension " +
+          "exclusions.",
         {cause: error},
       );
     }
@@ -128,11 +180,11 @@ async function askPi(request: PreflightRequest): Promise<PreflightReply> {
 
   if (!reply) {
     throw new Error(
-      `Pi exited with code ${exitCode} before it answered Agency's launch ` +
-        `check.\n${stderr.trim()}`,
+      `Pi exited with code ${exitCode} before it answered Agency's check.` +
+        `\n${stderr.trim()}`,
     );
   }
-  return PreflightReplySchema.parse(JSON.parse(reply));
+  return JSON.parse(reply) as unknown;
 }
 
 function exited(child: ChildProcess): Promise<number | null> {

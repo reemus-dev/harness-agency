@@ -39,6 +39,9 @@ export async function renderClaudePrompt(
   const config = await loadAgencyConfig({
     cwd: request.cwd,
     harness: ClaudeHarnessSchemas,
+    // Claude Code loads no mod in a folder until the user trusts it. A `-p`
+    // session treats every folder as trusted, and so does Agency.
+    projectTrusted: true,
   });
 
   const agentId = config.settings.defaultAgent ?? null;
@@ -55,10 +58,9 @@ export async function renderClaudePrompt(
     throw new Error(`The default agent "${agentId}" is a subagent only`);
   }
 
-  const renderLayout = await createPromptLayoutRenderer([
-    config.dirs.global.templatesPath,
-    config.dirs.project.templatesPath,
-  ]);
+  const renderLayout = await createPromptLayoutRenderer(
+    config.dirs.map((dir) => dir.templatesPath),
+  );
   const parts = await renderLayout({
     agent,
     vars: buildSharedTemplateVars({

@@ -260,7 +260,13 @@ async function tempAgency() {
   return {
     globalDir,
     projectDir: path.join(cwd, ".agents", "agency"),
-    load: () => loadAgencyConfig({cwd, globalDir, harness: PiHarnessSchemas}),
+    load: () =>
+      loadAgencyConfig({
+        cwd,
+        globalDir,
+        harness: PiHarnessSchemas,
+        projectTrusted: true,
+      }),
   };
 }
 

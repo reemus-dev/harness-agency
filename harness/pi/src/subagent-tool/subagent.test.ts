@@ -329,6 +329,7 @@ function createParams(launcher: SubagentLauncher) {
     prompt: "Review this",
     launcher,
     extensions: {argv: []},
+    projectTrusted: false,
     agencyDir: "/tmp/home",
     sessionId: "parent-session",
     group: "parent-group",

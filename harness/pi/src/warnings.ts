@@ -38,6 +38,9 @@ export const warn = {
   unavailableActiveAgent: (agentId: string) =>
     `Active agent is no longer available after reload: ${agentId}. Using Default Pi.`,
 
+  untrustedProject: (cwd: string) =>
+    `Using global Agency config only: ${cwd} is not a trusted project. To use its .agents/agency, run /trust and restart Pi.`,
+
   subagentReloadFailed: (agentId: string, reason: string) =>
     `Subagent "${agentId}" could not be re-resolved on reload: ${reason}. Keeping the current agent.`,
 } as const;

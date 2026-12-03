@@ -47,6 +47,13 @@ export const AGENCY_END_FILE_ENV = "AGENCY_END_FILE";
  */
 export const AGENCY_PI_EXTENSION_ENV = "AGENCY_PI_EXTENSION";
 
+/**
+ * Env var holding Agency's project trust decision and the folder it holds for.
+ * A child reads the same Agency config as the parent that chose it, and Agency
+ * keeps its decision across Pi's `/reload`.
+ */
+export const AGENCY_PROJECT_TRUST_ENV = "AGENCY_PROJECT_TRUST";
+
 /** The npm name of this package, which marks a copy of Agency among extensions. */
 export const AGENCY_PACKAGE_NAME = "@reemus/pi-agency";
 

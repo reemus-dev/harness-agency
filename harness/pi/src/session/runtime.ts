@@ -55,6 +55,8 @@ export class AgentRuntime {
 
   private constructor(
     private readonly pi: ExtensionAPI,
+    /** Whether this session reads the project's Agency config. */
+    readonly projectTrusted: boolean,
     public config: AgencyConfig,
     private readonly baselineTools: readonly string[],
     private baselineRecorded: boolean,
@@ -72,9 +74,14 @@ export class AgentRuntime {
     pi: ExtensionAPI;
     ctx: ExtensionContext;
     mode: AgencyMode;
+    projectTrusted: boolean;
   }): Promise<AgentRuntime> {
-    const {pi, ctx, mode} = params;
-    const {config, renderAgentPrompt} = await loadRuntimeConfig(ctx);
+    const {pi, ctx, mode, projectTrusted} = params;
+    const {config, renderAgentPrompt} = await loadRuntimeConfig(
+      ctx,
+      mode,
+      projectTrusted,
+    );
 
     // Pi restores the transcript's last tool set on resume, which is an
     // agent's when one was active, so prefer the baseline recorded when
@@ -83,6 +90,7 @@ export class AgentRuntime {
 
     const runtime = new AgentRuntime(
       pi,
+      projectTrusted,
       config,
       recordedTools ?? pi.getActiveTools(),
       recordedTools !== undefined,
@@ -109,7 +117,11 @@ export class AgentRuntime {
       config: this.config,
       renderAgentPrompt: this.renderAgentPrompt,
     };
-    const {config, renderAgentPrompt} = await loadRuntimeConfig(ctx);
+    const {config, renderAgentPrompt} = await loadRuntimeConfig(
+      ctx,
+      this.mode,
+      this.projectTrusted,
+    );
 
     this.config = config;
     this.renderAgentPrompt = renderAgentPrompt;
@@ -377,19 +389,28 @@ function notifyResolutionWarnings(
 // ── Config ─────────
 
 /** Loads config and creates the matching prompt renderer as one snapshot. */
-async function loadRuntimeConfig(ctx: ExtensionContext): Promise<{
+async function loadRuntimeConfig(
+  ctx: ExtensionContext,
+  mode: AgencyMode,
+  projectTrusted: boolean,
+): Promise<{
   config: AgencyConfig;
   renderAgentPrompt: PromptRenderer;
 }> {
   const config = await loadAgencyConfig({
     cwd: ctx.cwd,
     harness: PiHarnessSchemas,
+    projectTrusted,
   });
 
-  const renderAgentPrompt = await createPromptRenderer([
-    config.dirs.global.templatesPath,
-    config.dirs.project.templatesPath,
-  ]);
+  const renderAgentPrompt = await createPromptRenderer(
+    config.dirs.map((dir) => dir.templatesPath),
+  );
+
+  // A child's parent has already said so.
+  if (config.untrustedProjectDir && mode.kind === "primary") {
+    ctx.ui.notify(warn.untrustedProject(ctx.cwd), "warning");
+  }
 
   for (const agent of config.invalidAgents) {
     ctx.ui.notify(warn.invalidAgent(agent), "warning");

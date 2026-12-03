@@ -5,9 +5,7 @@ import {fileURLToPath} from "node:url";
 import {
   DefaultPackageManager,
   getAgentDir,
-  hasTrustRequiringProjectResources,
   parseArgs,
-  ProjectTrustStore,
   type ResolvedPaths,
   type ResolvedResource,
   SettingsManager,
@@ -16,6 +14,7 @@ import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem
 import {isRecord} from "@reemus/harness-agency-core/utils/guards";
 import type {AgentSettings} from "../config.js";
 import {AGENCY_PACKAGE_NAME} from "../constants.js";
+import {trustOverride} from "../project-trust.js";
 import {
   assertNoExtensionFlags,
   type ExtensionArgs,
@@ -50,12 +49,13 @@ const UNSUPPORTED_REMOTE_EXCLUSION = /^(?:git:|github:|https?:|ssh:)/iu;
 /**
  * Builds child resource arguments. Leaving extensions out requires discovery in
  * the primary environment and a pinned trust decision, without executing
- * extensions. The child loads `agencyExtensionPath` and no other Agency.
+ * extensions. The child loads `agencyExtensionPath` and no other Agency. A
+ * trust flag in `flags` replaces `projectTrusted`.
  */
 export async function resolveExtensionSelection(
   params: ExtensionSelectionParams,
 ): Promise<ExtensionArgs> {
-  const {cwd, agencyExtensionPath, selection, flags} = params;
+  const {cwd, agencyExtensionPath, selection, flags, projectTrusted} = params;
   if (!needsDiscovery(params)) {
     return extensionArgsWithoutExclusions(params);
   }
@@ -63,21 +63,10 @@ export async function resolveExtensionSelection(
   assertNoExtensionFlags(flags);
 
   const agentDir = getAgentDir();
+  const trusted = trustOverride(flags) ?? projectTrusted;
   const settingsManager = SettingsManager.create(cwd, agentDir, {
-    projectTrusted: false,
+    projectTrusted: trusted,
   });
-  let trusted: boolean | undefined;
-  for (const flag of flags) {
-    if (flag === "--approve" || flag === "-a") trusted = true;
-    if (flag === "--no-approve" || flag === "-na") trusted = false;
-  }
-  trusted ??=
-    new ProjectTrustStore(agentDir).get(cwd) ??
-    (hasTrustRequiringProjectResources(cwd)
-      ? settingsManager.getDefaultProjectTrust() === "always"
-      : true);
-  settingsManager.setProjectTrusted(trusted);
-  await settingsManager.reload();
 
   const manager = new DefaultPackageManager({
     cwd,

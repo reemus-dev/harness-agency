@@ -7,7 +7,7 @@ import {errorMessage} from "../utils/errors.js";
 import {pathExists} from "../utils/filesystem.js";
 import {isRecord} from "../utils/guards.js";
 import {unindent} from "../utils/text.js";
-import {globalAgencyDir} from "./dirs.js";
+import {globalAgencyDir, projectAgencyDir} from "./dirs.js";
 import {
   type AgencyConfig,
   type AgencyConfigDir,
@@ -49,30 +49,23 @@ type AgentSettingsSource = {
 
 /**
  * Loads merged global/project Agency settings, agents, and template paths, as
- * one harness sees them.
+ * one harness sees them. It reads the project's folder only when the harness
+ * says the project is trusted.
  */
 export async function loadAgencyConfig<A extends z.ZodRawShape>(options: {
   cwd: string;
   harness: HarnessSchemas<A>;
+  projectTrusted: boolean;
   globalDir?: string;
 }): Promise<AgencyConfig<z.infer<z.ZodObject<A>>>> {
   const harness = harnessKeys(options.harness);
-  const globalPath = options.globalDir ?? globalAgencyDir();
-  const projectPath = path.join(options.cwd, ".agents", "agency");
-
-  const global: AgencyConfigDir = {
-    scope: "global",
-    path: globalPath,
-    agentsPath: path.join(globalPath, "agents"),
-    templatesPath: path.join(globalPath, "templates"),
-  };
-  const project: AgencyConfigDir = {
-    scope: "project",
-    path: projectPath,
-    agentsPath: path.join(projectPath, "agents"),
-    templatesPath: path.join(projectPath, "templates"),
-  };
-  const dirs: AgencyConfig["dirs"] = {global, project};
+  const global = configDirAt("global", options.globalDir ?? globalAgencyDir());
+  const project = configDirAt("project", projectAgencyDir(options.cwd));
+  const dirs = options.projectTrusted ? [global, project] : [global];
+  const untrustedProjectDir =
+    !options.projectTrusted && (await pathExists(project.path))
+      ? project.path
+      : undefined;
 
   const [settingsByScope, loadedPrompts] = await Promise.all([
     loadAgencySettings(dirs, harness),
@@ -92,6 +85,7 @@ export async function loadAgencyConfig<A extends z.ZodRawShape>(options: {
 
   return {
     dirs,
+    untrustedProjectDir,
     settings,
     agents: loadedAgents.agents.filter(isAgentEnabled),
     disabledAgents: loadedAgents.agents.filter(
@@ -101,6 +95,15 @@ export async function loadAgencyConfig<A extends z.ZodRawShape>(options: {
     agentOverrides: loadedPrompts.agentOverrides.filter(
       (override) => isAgentEnabled(override) && isOurs(override),
     ),
+  };
+}
+
+function configDirAt(scope: AgencyConfigScope, dir: string): AgencyConfigDir {
+  return {
+    scope,
+    path: dir,
+    agentsPath: path.join(dir, "agents"),
+    templatesPath: path.join(dir, "templates"),
   };
 }
 
@@ -188,10 +191,9 @@ async function loadAgencySettings(
   configDirs: AgencyConfig["dirs"],
   harness: HarnessKeys,
 ): Promise<readonly ScopedSettings[]> {
-  const loaded = await Promise.all([
-    loadAgencySettingsInDir(configDirs.global, harness),
-    loadAgencySettingsInDir(configDirs.project, harness),
-  ]);
+  const loaded = await Promise.all(
+    configDirs.map((dir) => loadAgencySettingsInDir(dir, harness)),
+  );
   return loaded.filter((settings) => settings !== undefined);
 }
 
@@ -439,10 +441,7 @@ async function loadAgentPrompts(configDirs: AgencyConfig["dirs"]): Promise<{
   prompts: ReadonlyMap<string, LoadableAgentPrompt>;
   agentOverrides: AgencyConfig["agentOverrides"];
 }> {
-  const discovered = await Promise.all([
-    loadAgentPromptsInDir(configDirs.global),
-    loadAgentPromptsInDir(configDirs.project),
-  ]);
+  const discovered = await Promise.all(configDirs.map(loadAgentPromptsInDir));
   const prompts = new Map<string, LoadableAgentPrompt>();
   const agentOverrides: AgencyConfig["agentOverrides"][number][] = [];
 

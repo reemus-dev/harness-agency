@@ -11,6 +11,8 @@ export type ExtensionSelectionParams = {
   selection: AgentSettings["extensions"];
   /** The Pi flags the child gets, in order, ahead of Agency's trust flag. */
   flags: readonly string[];
+  /** The trust decision for `cwd`, which a trust flag in `flags` replaces. */
+  projectTrusted: boolean;
 };
 
 /** The Pi arguments that give a child its extensions. */
@@ -39,7 +41,10 @@ export function needsDiscovery(
 
 /** The arguments for a selection that removes nothing, which needs no Pi. */
 export function extensionArgsWithoutExclusions(
-  params: ExtensionSelectionParams,
+  params: Pick<
+    ExtensionSelectionParams,
+    "agencyExtensionPath" | "selection" | "flags"
+  >,
 ): ExtensionArgs {
   const {agencyExtensionPath, selection, flags} = params;
   const explicit =

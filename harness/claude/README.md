@@ -10,7 +10,9 @@ Code's system prompt.
 Before each turn of the main agent, the mod renders Agency's default agent for
 Claude Code and arranges it with the sections Claude Code composed. It reads the
 same folders as Agency on Pi: the global folder, `~/.agents/agency` or the one
-`AGENCY_DIR` names, and `.agents/agency` in the session's project.
+`AGENCY_DIR` names, and `.agents/agency` in the session's project. Claude Code
+loads no mod in a folder until you trust it. A `-p` session treats every folder
+as trusted, so there the mod reads the project's folder unasked.
 
 An agent file that uses no Claude Code tag is added after Claude Code's own
 sections. Three tags and one setting change that:

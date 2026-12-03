@@ -82,5 +82,11 @@ export type AgencyConfig<S = unknown> = {
   disabledAgents: readonly Agent<S>[];
   invalidAgents: readonly InvalidAgent[];
   agentOverrides: readonly AgentOverride[];
-  dirs: {global: AgencyConfigDir; project: AgencyConfigDir};
+  /** The folders the config was read from, global first. */
+  dirs: readonly AgencyConfigDir[];
+  /**
+   * The project's Agency folder, left unread because the project is not
+   * trusted.
+   */
+  untrustedProjectDir?: string;
 };

@@ -99,6 +99,6 @@ function fakeConfig(
     disabledAgents: [],
     invalidAgents: overrides.invalidAgents ?? [],
     agentOverrides: [],
-    dirs: {global: dir("global"), project: dir("project")},
+    dirs: [dir("global"), dir("project")],
   };
 }

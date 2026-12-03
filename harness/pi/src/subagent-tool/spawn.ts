@@ -11,11 +11,13 @@ import {
   AGENCY_END_FILE_ENV,
   AGENCY_PARENT_SESSION_ID_ENV,
   AGENCY_PI_EXTENSION_ENV,
+  AGENCY_PROJECT_TRUST_ENV,
   AGENCY_SUBAGENT_ID_ENV,
   agencySessionsRoot,
   ensureAgencyTempDirectory,
   slugifyAbsolutePath,
 } from "../constants.js";
+import {projectTrustEnv} from "../project-trust-env.js";
 import type {ExtensionArgs} from "./extension-args.js";
 
 export type SubagentSpawnParams = {
@@ -25,6 +27,11 @@ export type SubagentSpawnParams = {
   continuationId?: string;
   /** The child's extension arguments, worked out from the agent's settings. */
   extensions: ExtensionArgs;
+  /**
+   * Whether the parent read the project's Agency config, which the child
+   * follows.
+   */
+  projectTrusted: boolean;
   /** The global Agency folder, which the child reads too. */
   agencyDir: string;
   /** Run directory group under the cwd slug, one path segment. */
@@ -159,6 +166,11 @@ function buildSpawnCommand(
   env[AGENCY_SUBAGENT_ID_ENV] = input.agent.id;
   env[AGENCY_CONTROL_SOCKET_ENV] = run.controlSocketPath;
   env[AGENCY_END_FILE_ENV] = run.endFilePath;
+  env[AGENCY_PROJECT_TRUST_ENV] = projectTrustEnv(
+    input.cwd,
+    input.projectTrusted,
+  );
+
   // The child's own subagents load the same Agency.
   const agencyExtension = process.env[AGENCY_PI_EXTENSION_ENV];
   if (agencyExtension) env[AGENCY_PI_EXTENSION_ENV] = agencyExtension;

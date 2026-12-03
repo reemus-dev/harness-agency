@@ -13,3 +13,8 @@ export function globalAgencyDir(
     ? path.resolve(override)
     : path.join(os.homedir(), ".agents", "agency");
 }
+
+/** A project's Agency folder. */
+export function projectAgencyDir(cwd: string): string {
+  return path.join(cwd, ".agents", "agency");
+}

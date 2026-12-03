@@ -58,10 +58,15 @@ export const startCommand = defineCommand({
   run: ({args}) =>
     report(async () => {
       const cwd = path.resolve(args.cwd ?? ".");
-      const agent = await loadSubagent(cwd, args.agent);
+      const {piArgs} = splitPiArgs(process.argv.slice(2));
+      const {agent, projectTrusted} = await loadSubagent(
+        cwd,
+        args.agent,
+        piArgs,
+      );
+
       const models = selectModelPool(agent, args.variant);
       // Validate before the pool advances its round-robin cursor.
-      const {piArgs} = splitPiArgs(process.argv.slice(2));
       const preflight = await preflightFor(cwd, agent, piArgs);
       const prompt = await readPrompt(args.prompt);
 
@@ -81,6 +86,7 @@ export const startCommand = defineCommand({
         modelTarget,
         piArgs,
         preflight,
+        projectTrusted,
         model: preflight.model ?? modelTarget.model,
         thinking: preflight.thinking ?? modelTarget.thinking,
       });
@@ -105,8 +111,13 @@ export const continueCommand = defineCommand({
   run: ({args}) =>
     report(async () => {
       const {record: found} = await findRun(args.id);
-      const agent = await loadSubagent(found.cwd, found.agentId);
       const {piArgs} = splitPiArgs(process.argv.slice(2));
+      const {agent, projectTrusted} = await loadSubagent(
+        found.cwd,
+        found.agentId,
+        piArgs,
+      );
+
       const preflight = await preflightFor(found.cwd, agent, piArgs);
       const prompt = await readPrompt(args.prompt);
 
@@ -138,6 +149,7 @@ export const continueCommand = defineCommand({
           variant: record.variant,
           piArgs,
           preflight,
+          projectTrusted,
           model: preflight.model ?? record.model,
           thinking: preflight.thinking ?? record.thinking,
         });
@@ -185,6 +197,7 @@ type LaunchParams = {
   modelTarget?: AgentModelTarget;
   piArgs: readonly string[];
   preflight: Preflight;
+  projectTrusted: boolean;
   model?: string;
   thinking?: string;
 };
@@ -210,6 +223,7 @@ async function launch(params: LaunchParams): Promise<RunRecord> {
       variant: params.variant,
       modelTarget: params.modelTarget,
       extensions: params.preflight.extensions,
+      projectTrusted: params.projectTrusted,
       agencyDir: globalAgencyDir(),
       group: CLI_GROUP,
       callerEnv: process.env,

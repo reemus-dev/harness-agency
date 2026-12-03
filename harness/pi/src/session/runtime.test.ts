@@ -149,7 +149,11 @@ describe("AgentRuntime", () => {
 
 async function createRuntime(params: {mode: AgencyMode; pi: ExtensionAPI}) {
   vi.mocked(loadAgencyConfig).mockResolvedValue(fakeConfig());
-  return AgentRuntime.create({...params, ctx: fakeCtx({models: []})});
+  return AgentRuntime.create({
+    ...params,
+    ctx: fakeCtx({models: []}),
+    projectTrusted: true,
+  });
 }
 
 function fakePi(overrides: {
@@ -227,7 +231,7 @@ function fakeConfig(): AgencyConfig {
     disabledAgents: [],
     invalidAgents: [],
     agentOverrides: [],
-    dirs: {global: dir("global"), project: dir("project")},
+    dirs: [dir("global"), dir("project")],
   };
 }
 

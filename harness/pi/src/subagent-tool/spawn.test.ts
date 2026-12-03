@@ -8,9 +8,11 @@ import {
   AGENCY_CONTROL_SOCKET_ENV,
   AGENCY_END_FILE_ENV,
   AGENCY_PARENT_SESSION_ID_ENV,
+  AGENCY_PROJECT_TRUST_ENV,
   AGENCY_SUBAGENT_ID_ENV,
   agencySessionsRoot,
 } from "../constants.js";
+import {projectTrustEnv} from "../project-trust-env.js";
 import {
   type PreparedSubagentSpawn,
   prepareSubagentSpawn,
@@ -58,7 +60,12 @@ const baseAgent: Agent = {
  * Caller-supplied spawn params with the session/home fields optional. The
  * helper fills them with stable test defaults.
  */
-type SpawnDefaults = "agencyDir" | "sessionId" | "group" | "extensions";
+type SpawnDefaults =
+  | "agencyDir"
+  | "sessionId"
+  | "group"
+  | "extensions"
+  | "projectTrusted";
 type SpawnInput = Omit<SubagentSpawnParams, SpawnDefaults> &
   Partial<Pick<SubagentSpawnParams, SpawnDefaults>>;
 
@@ -317,6 +324,7 @@ describe("prepareSubagentSpawn", () => {
           continuationId: first.details.continuationId,
           cwd: CWD,
           extensions: {argv: []},
+          projectTrusted: false,
           agencyDir: AGENCY_DIR,
           sessionId: SESSION_ID,
           group: GROUP,
@@ -339,6 +347,7 @@ describe("prepareSubagentSpawn", () => {
       prompt: "Continue",
       cwd: CWD,
       extensions: {argv: []},
+      projectTrusted: false,
     };
 
     await expect(
@@ -393,6 +402,7 @@ describe("prepareSubagentSpawn", () => {
       [AGENCY_PARENT_SESSION_ID_ENV]: SESSION_ID,
       [AGENCY_CONTROL_SOCKET_ENV]: details.controlSocketPath,
       [AGENCY_END_FILE_ENV]: details.endFilePath,
+      [AGENCY_PROJECT_TRUST_ENV]: projectTrustEnv(CWD, false),
     });
   });
 
@@ -431,6 +441,7 @@ describe("prepareSubagentSpawn", () => {
       [AGENCY_PARENT_SESSION_ID_ENV]: SESSION_ID,
       [AGENCY_CONTROL_SOCKET_ENV]: details.controlSocketPath,
       [AGENCY_END_FILE_ENV]: details.endFilePath,
+      [AGENCY_PROJECT_TRUST_ENV]: projectTrustEnv(CWD, false),
     });
 
     // Continuations reapply the target env, never the caller's.
@@ -495,6 +506,7 @@ async function prepareSpawn(input: SpawnInput): Promise<PreparedSubagentSpawn> {
     sessionId: SESSION_ID,
     group: GROUP,
     extensions: {argv: []},
+    projectTrusted: false,
     ...input,
   });
   runDirs.add(prepared.details.dir);

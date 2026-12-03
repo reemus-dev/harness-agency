@@ -66,16 +66,16 @@ async function renderWithPiVariables() {
   const config = await loadAgencyConfig({
     cwd: PROJECT,
     harness: PiHarnessSchemas,
+    projectTrusted: true,
   });
   const agent = config.agents.find(
     ({id}) => id === config.settings.defaultAgent,
   );
   if (!agent) throw new Error("The fixture has no default agent");
 
-  const renderPrompt = await createPromptRenderer([
-    config.dirs.global.templatesPath,
-    config.dirs.project.templatesPath,
-  ]);
+  const renderPrompt = await createPromptRenderer(
+    config.dirs.map((dir) => dir.templatesPath),
+  );
   return renderPrompt({
     agent,
     vars: buildTemplateVars({

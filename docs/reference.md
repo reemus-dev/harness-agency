@@ -12,10 +12,10 @@ the Claude Code mod, see [its README](../harness/claude/README.md).
 
 ## Folders
 
-| Folder                                            | Holds                                                                               |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `~/.agents/agency`, or the one `AGENCY_DIR` names | Global `settings.yaml`, `agents/`, and `templates/`. On Pi, also sessions and state |
-| `.agents/agency` in the project                   | Project `settings.yaml`, `agents/`, and `templates/`                                |
+| Folder                                            | Holds                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `~/.agents/agency`, or the one `AGENCY_DIR` names | Global `settings.yaml`, `agents/`, and `templates/`. On Pi, also sessions and state         |
+| `.agents/agency` in the project                   | Project `settings.yaml`, `agents/`, and `templates/`. On Pi, read only in a trusted project |
 
 A project's settings key, agent file, or template replaces the global one of the
 same name.
@@ -146,9 +146,10 @@ On Claude Code an edit reaches the prompt in a new session, or after `/clear` or
 
 ## Environment variables
 
-| Variable              | Pi  | Claude Code | Meaning                                                                                                                            |
-| --------------------- | --- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENCY_DIR`          | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                                                                           |
-| `AGENCY_AGENT_ID`     | yes | no          | The agent a primary Pi session starts with, for that run alone                                                                     |
-| `AGENCY_SUBAGENT_ID`  | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts                                                 |
-| `AGENCY_PI_EXTENSION` | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:*` tasks set it |
+| Variable               | Pi  | Claude Code | Meaning                                                                                                                                  |
+| ---------------------- | --- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENCY_DIR`           | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                                                                                 |
+| `AGENCY_AGENT_ID`      | yes | no          | The agent a primary Pi session starts with, for that run alone                                                                           |
+| `AGENCY_SUBAGENT_ID`   | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts                                                       |
+| `AGENCY_PI_EXTENSION`  | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:*` tasks set it       |
+| `AGENCY_PROJECT_TRUST` | yes | no          | Agency's project trust decision and the folder it holds for. Agency sets it for each child it starts, and keeps it across Pi's `/reload` |

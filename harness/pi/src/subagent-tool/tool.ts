@@ -85,7 +85,10 @@ export type SubagentToolDefinition = ToolDefinition<
   unknown
 >;
 
-type SubagentToolRuntime = Pick<AgentRuntime, "listSubagents" | "sessionMode">;
+type SubagentToolRuntime = Pick<
+  AgentRuntime,
+  "listSubagents" | "sessionMode" | "projectTrusted"
+>;
 
 export type SubagentToolOptions = {
   agencyExtensionPath: string;
@@ -265,6 +268,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
           replaceInstalledAgency: options.replaceInstalledAgency,
           selection: agent.settings.extensions,
           flags: agent.settings.flags,
+          projectTrusted: runtime.projectTrusted,
         });
 
         modelTarget = continuationId
@@ -283,6 +287,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
           prompt: params.prompt,
           name: params.name ?? agent.id,
           extensions,
+          projectTrusted: runtime.projectTrusted,
           agencyDir,
           continuationId,
           modelTarget,

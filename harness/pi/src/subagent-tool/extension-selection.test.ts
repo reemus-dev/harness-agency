@@ -11,10 +11,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {afterEach, expect, test, vi} from "vitest";
-import {
-  getPackageDir,
-  ProjectTrustStore,
-} from "@earendil-works/pi-coding-agent";
+import {getPackageDir} from "@earendil-works/pi-coding-agent";
 import {AGENCY_PACKAGE_NAME} from "../constants.js";
 import {
   BUILTIN_EXTENSIONS,
@@ -33,18 +30,16 @@ afterEach(async () => {
 
 test.each([
   {
-    label: "undecided denies, retaining builtins",
+    label: "an untrusted project, retaining builtins",
     flag: undefined,
-    saved: undefined,
-    policy: "ask",
+    projectTrusted: false,
     trusted: false,
     builtinPaths: BUILTIN_PATHS,
   },
   {
-    label: "approval overrides saved denial, respecting disabled builtins",
+    label: "approval overrides distrust, respecting disabled builtins",
     flag: "--approve",
-    saved: false,
-    policy: "never",
+    projectTrusted: false,
     trusted: true,
     disabledBuiltins: ["-builtin:mcp"],
     builtinPaths: BUILTIN_PATHS.slice(0, -1),
@@ -52,38 +47,33 @@ test.each([
   {
     label: "explicit denial wins, explicitly including a disabled builtin",
     flag: "--no-approve",
-    saved: true,
-    policy: "always",
+    projectTrusted: true,
     trusted: false,
     disabledBuiltins: ["-builtin:mcp"],
     includeBuiltins: ["builtin:mcp"],
     builtinPaths: BUILTIN_PATHS.slice(0, -1),
   },
   {
-    label: "saved approval wins over default, excluding a builtin",
+    label: "a trusted project, excluding a builtin",
     flag: undefined,
-    saved: true,
-    policy: "never",
+    projectTrusted: true,
     trusted: true,
     excludeBuiltins: ["builtin:mcp"],
     builtinPaths: BUILTIN_PATHS.slice(0, -1),
   },
   {
-    label:
-      "saved denial wins over default, explicitly including with base none",
+    label: "an untrusted project, explicitly including with base none",
     flag: undefined,
-    saved: false,
-    policy: "always",
+    projectTrusted: false,
     trusted: false,
     base: "none" as const,
     includeBuiltins: ["builtin:mcp"],
     builtinPaths: [],
   },
   {
-    label: "default always, builtin exclusion overrides inclusion",
+    label: "a trusted project, builtin exclusion overrides inclusion",
     flag: undefined,
-    saved: undefined,
-    policy: "always",
+    projectTrusted: true,
     trusted: true,
     includeBuiltins: ["builtin:codemode"],
     excludeBuiltins: ["builtin:codemode"],
@@ -95,8 +85,7 @@ test.each([
   "discovers without execution in the primary environment: $label",
   async ({
     flag,
-    saved,
-    policy,
+    projectTrusted,
     trusted,
     base,
     disabledBuiltins = [],
@@ -152,12 +141,10 @@ test.each([
     await writeFile(
       path.join(agentDir, "settings.json"),
       JSON.stringify({
-        defaultProjectTrust: policy,
         extensions: ["-extensions/disabled.ts", ...disabledBuiltins],
         packages: [path.join(root, "package")],
       }),
     );
-    if (saved !== undefined) new ProjectTrustStore(agentDir).set(cwd, saved);
     vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
     vi.stubEnv("PI_OFFLINE", "");
     const previousCwd = process.cwd();
@@ -172,6 +159,7 @@ test.each([
           exclude: [alias, agency, ...excludeBuiltins],
         },
         flags: ["--offline", ...(flag ? [flag] : [])],
+        projectTrusted,
       });
       expect(result).toEqual({
         argv: [
@@ -233,6 +221,7 @@ test("passes Pi extension source selectors through unchanged", async () => {
       agencyExtensionPath: "/tmp/agency.ts",
       selection: {base: "all", include: sources},
       flags: [],
+      projectTrusted: false,
     }),
   ).resolves.toEqual({
     argv: [
@@ -250,6 +239,7 @@ test("disables discovery and loads Agency first for an empty explicit selection"
       agencyExtensionPath: "/tmp/agency.ts",
       selection: {base: "none"},
       flags: [],
+      projectTrusted: false,
     }),
   ).resolves.toEqual({argv: ["--no-extensions", "-e", "/tmp/agency.ts"]});
 });
@@ -269,6 +259,7 @@ test("omits duplicate includes and a second Agency path", async () => {
         ],
       },
       flags: [],
+      projectTrusted: false,
     }),
   ).resolves.toEqual({
     argv: [
@@ -290,6 +281,7 @@ test("adds nothing for default discovery", async () => {
       agencyExtensionPath: "/tmp/agency.ts",
       selection: {base: "default"},
       flags: [],
+      projectTrusted: false,
     }),
   ).resolves.toEqual({argv: []});
 });
@@ -303,6 +295,7 @@ test.each(["-e", "--extension", "--no-extensions", "-ne"])(
         agencyExtensionPath: "/tmp/agency.ts",
         selection: {base: "none"},
         flags: [flag],
+        projectTrusted: false,
       }),
     ).rejects.toThrow("Configure child extensions through extensions");
   },
@@ -347,6 +340,7 @@ test("excludes every resource from a versioned npm package without executing it"
     agencyExtensionPath: agency,
     selection: {base: "all", exclude: ["npm:@scope/name"]},
     flags: ["--offline"],
+    projectTrusted: true,
   });
 
   expect(result.trustFlag).toBe("--approve");
@@ -393,6 +387,7 @@ test("excludes every resource resolved from a local package directory", async ()
     agencyExtensionPath: agency,
     selection: {base: "all", exclude: [packageDir]},
     flags: ["--offline"],
+    projectTrusted: true,
   });
 
   expect(result.trustFlag).toBe("--approve");
@@ -430,6 +425,7 @@ test("gives a child the Agency it replaces an installed one with, and no other",
     replaceInstalledAgency: true,
     selection: {base: "default"},
     flags: ["--offline"],
+    projectTrusted: false,
   });
 
   const extensions = result.argv.flatMap((arg, index) =>
@@ -450,6 +446,7 @@ test("rejects remote includes during filtered offline preparation", async () => 
         exclude: ["./missing.ts"],
       },
       flags: ["--offline"],
+      projectTrusted: false,
     }),
   ).rejects.toThrow(
     "Remote extension includes cannot be combined with exclusions in offline mode",
@@ -489,6 +486,7 @@ test("excludes configured local package resources absent from its manifest", asy
     agencyExtensionPath: path.join(root, "agency.ts"),
     selection: {base: "all", exclude: [packageDir]},
     flags: ["--offline"],
+    projectTrusted: false,
   });
 
   expect(result.argv.join("\n")).not.toContain(packageDir);
@@ -506,6 +504,7 @@ test.each([
       agencyExtensionPath: "/tmp/agency.ts",
       selection: {base: "all", exclude: [source]},
       flags: ["--offline"],
+      projectTrusted: false,
     }),
   ).rejects.toThrow("Use a builtin: identifier, npm: source, or local path");
 });

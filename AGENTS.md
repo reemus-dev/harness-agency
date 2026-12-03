@@ -45,10 +45,11 @@ Each part's runtime decides what its code may use:
   does export: `harness/pi/src/prompt/pi-prompt.ts` has Pi's runner render a
   prompt. Tests may read Pi's files, since the installed package has them.
 - The CLI reaches Pi only by running the `pi` on `PATH`. Children start that
-  way. For the two jobs that need Pi's own code, checking extra Pi flags and
-  applying extension exclusions, `cli/pi-preflight.ts` has that `pi` load
-  `cli/pi-preflight-helper.ts` as its only extension and answer. A module the
-  CLI imports must therefore not import Pi, and the build fails if one does.
+  way. For the jobs that need Pi's own code, deciding project trust, checking
+  extra Pi flags, and applying extension exclusions, `cli/pi-preflight.ts` has
+  that `pi` load `cli/pi-preflight-helper.ts` as its only extension and answer.
+  A module the CLI imports must therefore not import Pi, and the build fails if
+  one does.
 - The mod API is early access and may change between Claude Code releases
   without notice.
 - `harness/claude/fixture` holds a global Agency folder, `agency/`, and a
