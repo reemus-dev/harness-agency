@@ -15,6 +15,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {formatLocalDate} from "@reemus/harness-agency-core/utils/date";
 import {isRecord} from "@reemus/harness-agency-core/utils/guards";
+import {RELOAD_COMMAND_NAME} from "../harness/pi/src/session/cmds/names.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PI_DIR = path.join(ROOT, "harness/pi");
@@ -169,6 +170,34 @@ function checkPi(temp: string) {
     fail(
       `pi: the packed CLI did not get Pi's answer on extra flags: ${launch.stderr}`,
     );
+  }
+
+  // Pi loads the unpacked package as it loads an installed one, with no copy of
+  // Pi's packages beside it, and lists the commands it registered.
+  const rpc = spawnSync(
+    WORKSPACE_PI,
+    ["--mode", "rpc", "--no-session", "--no-extensions", "-e", dir],
+    {
+      cwd: home,
+      encoding: "utf8",
+      input: `${JSON.stringify({id: "commands", type: "get_commands"})}\n`,
+      env: {...process.env, HOME: home, AGENCY_DIR: agencyDir, PI_OFFLINE: "1"},
+    },
+  );
+  const commands = rpc.stdout
+    .split("\n")
+    .map((line): unknown => (line.startsWith("{") ? JSON.parse(line) : null))
+    .find((reply) => isRecord(reply) && reply.id === "commands");
+  if (
+    !isRecord(commands) ||
+    !isRecord(commands.data) ||
+    !Array.isArray(commands.data.commands) ||
+    !commands.data.commands.some(
+      (command: unknown) =>
+        isRecord(command) && command.name === RELOAD_COMMAND_NAME,
+    )
+  ) {
+    fail(`pi: Pi did not load the packed extension: ${rpc.stderr}`);
   }
 }
 

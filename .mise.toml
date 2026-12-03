@@ -88,6 +88,13 @@ run = "oxfmt --check"
 description = "Lint, then format"
 run = [{ task = "lint" }, { task = "format" }]
 
+# ── Release ─────────────────────────────────────────────────────────────────
+
+[tasks.release]
+description = "Check everything, then set, commit, tag and push a version: mise run release <version>"
+raw = true
+run = "node scripts/release.ts"
+
 # ── Run from source ─────────────────────────────────────────────────────────
 # Each runs in the folder you call it from, even with `mise -C <checkout>`,
 # and passes on extra arguments. The Pi tasks take `node_modules/.bin` off PATH,

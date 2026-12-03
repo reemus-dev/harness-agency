@@ -26,8 +26,19 @@ Each harness declares its own settings keys, `harness/pi/src/config.ts` and
 form. The core builds the template variables every harness shares. Pi adds its
 own in `harness/pi/src/prompt/`, and Claude Code adds none.
 
-[`docs/reference.md`](docs/reference.md) lists every settings key, variable,
-tag, and command against each harness. Update it with any change to one.
+## Where facts go
+
+Each kind of fact has one home. Other files link to it:
+
+| File                          | Owns                                                                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `README.md`                   | what Agency is, how to install it, and what it requires                                                                                                     |
+| `harness/pi/README.md`        | how Agency behaves on Pi, for its users. It is the public contract                                                                                          |
+| `harness/claude/README.md`    | how the mod behaves, for its users                                                                                                                          |
+| `docs/reference.md`           | every settings key, variable, tag, command, and environment variable against each harness. Update it with any change to one                                 |
+| `AGENTS.md`                   | what a change anywhere in the workspace needs: where code goes, what each runtime allows, builds, and commands                                              |
+| `harness/pi/AGENTS.md`        | the Pi package's internals: layout, design decisions with their reasons, accepted limitations, and Pi's constraints. Read it before you change `harness/pi` |
+| each package's `CHANGELOG.md` | what each release changed                                                                                                                                   |
 
 ## Design constraints
 
@@ -52,9 +63,6 @@ Each part's runtime decides what its code may use:
   one does.
 - The mod API is early access and may change between Claude Code releases
   without notice.
-- `harness/claude/fixture` holds a global Agency folder, `agency/`, and a
-  project, `project/`. Tests and manual runs point `AGENCY_DIR` at the first and
-  start in the second.
 
 ## Builds
 
@@ -71,9 +79,8 @@ package's `dist/` with the core and every dependency inlined:
   run the source.
 - Neither output ships Pi's packages. They are optional peers, so npm installs
   no copy beside Agency. A copy there would bind the extension to it in place of
-  the running Pi.
-- This checkout's `node_modules` holds such a copy, and a built file inside the
-  checkout binds to it. See [Run the working tree](#run-the-working-tree).
+  the running Pi. This checkout's `node_modules` holds such a copy, so see
+  [Run the working tree](#run-the-working-tree).
 - Pi supplies its own packages to the extension and to the preflight helper.
 - The built CLI and the mod's script support Node 24 and newer.
 - `harness/pi/src/package-dir.ts` is the one place that names the package
@@ -92,12 +99,8 @@ Run the complete gate:
 mise run check
 ```
 
-It runs two groups, and each also runs alone:
-
-| Task                    | Checks                                                                                  | Needs                        |
-| ----------------------- | --------------------------------------------------------------------------------------- | ---------------------------- |
-| `mise run check:node`   | types, lint, formatting, the Vitest tests, a build, and what each package would publish | Node                         |
-| `mise run check:claude` | the types, lint and tests of the mod's hooks                                            | Claude Code with mod support |
+It runs two groups, and each also runs alone: `check:node` needs only Node, and
+`check:claude` needs a Claude Code with mod support.
 
 The mod's hooks typecheck and lint against API types that Claude Code writes
 when it loads the mod. Write them before the first `check:claude`, and again
@@ -117,9 +120,7 @@ Tests sit beside their source, with two exceptions:
   `claude plugin test`, in the mod runtime, and stand in for the engine and the
   script.
 
-`mise run lint` applies oxlint's safe fixes, `mise run format` formats, and
-`mise run fix` runs both. Their `:check` forms only report. npm installs exact
-versions published at least 3 days ago, set in `.npmrc`.
+npm installs exact versions published at least 3 days ago, set in `.npmrc`.
 
 Some tests need a running Rex or Herdr: the launcher contract test, and the
 end-to-end suites, which start real Pi sessions in its tabs and call a model.
@@ -128,6 +129,21 @@ They run only when asked:
 ```sh
 mise run test:e2e
 ```
+
+### Release
+
+Both packages and `plugin.json` share one version. To release one, add a
+`## [<version>]` entry to each package's `CHANGELOG.md`, commit it, and run:
+
+```sh
+mise run release <version>
+```
+
+From a clean `main` that matches `origin/main`, it runs `check` and `test:e2e`,
+sets the version, commits, and pushes an annotated tag whose message is the two
+changelog entries. The tag starts `.github/workflows/release.yml`, which
+publishes each package through npm trusted publishing, skipping a version
+already on npm, and creates the GitHub release from the tag's message.
 
 ### Run the working tree
 
@@ -153,5 +169,6 @@ From another project, name the checkout: `mise -C <checkout> run dev:pi`.
 - The mod runs `dist/script.mjs`, so an edit outside `hooks/` needs
   `mise run build`. The task has Claude Code reload the mod when its folder
   changes.
-- To use the fixture, set `AGENCY_DIR` to `harness/claude/fixture/agency` and
-  start in `harness/claude/fixture/project`.
+- `harness/claude/fixture` holds a global Agency folder, `agency/`, and a
+  project, `project/`. To use it, as the mod's tests do, set `AGENCY_DIR` to the
+  first and start in the second.

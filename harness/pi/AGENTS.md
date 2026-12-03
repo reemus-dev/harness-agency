@@ -1,11 +1,14 @@
-# Agency Extension
+# Agency for Pi
 
-Pi extension for swappable agent definitions and subagent functionality which
-build on top of the agent definitions.
+Internals of `@reemus/pi-agency`: the Pi extension and the `pi-agency` CLI. The
+root [`AGENTS.md`](../../AGENTS.md) holds what applies to the whole workspace.
 
 **Key Layout**:
 
 - `README.md` — the public contract
+- `cli/` — the `pi-agency` CLI, a second parent for the same children: commands
+  (`cmds/`), run records (`runs.ts`), and the preflight that asks the `pi` on
+  `PATH` (`pi-preflight.ts`)
 - `src/index.ts` — extension entry: command and tool registration and lifecycle
   hook wiring
 - `src/config.ts` — the settings keys Pi adds to Agency's shared ones
@@ -41,17 +44,6 @@ build on top of the agent definitions.
   or `modes/`. The child-side control socket transport is the
   `src/session-control/` domain and remains Pi-agnostic.
 
-**Current State**:
-
-- Primary session: centrally configured agent definitions, swapping (`/ag-set`),
-  defaults.
-- Subagent mode (`AGENCY_SUBAGENT_ID=<id> pi`): hard-fail activation,
-  self-describing child sessions, child-hosted control socket (status / abort /
-  terminal end).
-- Parent side: spawn preparation, Rex and Herdr launchers, and the `subagent`
-  tool (foreground, parallel across conversations, resumable by continuation id,
-  result via socket).
-
 ## Design posture
 
 - An active agent owns base instructions through `customPrompt`. Contribute
@@ -61,15 +53,14 @@ build on top of the agent definitions.
   no custom skills section exists.
 - For section syntax, resource ownership, and preview limits, read README's
   Prompt composition and Prompt previews sections.
-- Keep Pi integration direct. This extension is Pi-specific, not a
-  harness-neutral agent framework
+- Keep Pi integration direct. This package is Pi-specific, so it puts no
+  harness-neutral layer over Pi's API.
 - Tool modifiers adjust live declarations. Child execution restrictions belong
   in Pi's `--exclude-tools` flag, passed through agent `flags`.
 
 ## Boundaries
 
 - Prefer user-authored agent definitions over bundled catalogs.
-- Do not create a second prompt format for future subagents.
 - Child Pi sessions need explicit non-interactive permissions. Never rely on TUI
   approval inside a child.
 
@@ -84,11 +75,14 @@ Known, and kept on purpose. Don't raise them again in reviews:
   The README documents this.
 - `/ag-prompt` reads `raw` and `markdown` as formats, so it can't name an agent
   with either ID.
+- A manual `AGENCY_SUBAGENT_ID=<id> pi` launch doesn't allocate from `models` or
+  apply `variants`, `flags`, or `env`. Those happen when a parent spawns the
+  child.
 
 ## Subagents
 
-Subagents build on the agent-definition core — same definitions, a runtime
-topology, not a second prompt format. User-facing behavior is in `README.md`.
+A subagent runs an ordinary agent definition. It is a runtime topology, not a
+second prompt format. User-facing behavior is in `README.md`.
 
 ### Design decisions
 
@@ -129,8 +123,6 @@ topology, not a second prompt format. User-facing behavior is in `README.md`.
   it missing before then.
 - Interactive shutdown exits 0 regardless of `process.exitCode`. Detect child
   failure via the control plane, not the exit code.
-- Manual `AGENCY_SUBAGENT_ID=<id> pi` launches don't allocate from `models` or
-  apply `variants`/`flags`/`env` (spawn-time concerns) — accepted asymmetry.
 
 ### References
 
