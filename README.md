@@ -72,8 +72,8 @@ mise install
 mise run install
 ```
 
-Run the checks that need only Node. This typechecks, lints, tests, builds, and
-checks what each package would publish:
+Run the checks that need only Node. This typechecks, lints, checks formatting,
+tests, builds, and checks what each package would publish:
 
 ```sh
 mise run check:node

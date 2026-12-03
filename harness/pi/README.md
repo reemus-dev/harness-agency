@@ -215,7 +215,7 @@ Supported `agents.<id>` settings:
 | Field           | Type                                  | Meaning                                                                                                             |
 | --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `name`          | string                                | Optional display label. The filename stem remains the agent ID.                                                     |
-| `description`   | string                                | Optional description shown in the selector.                                                                         |
+| `description`   | string                                | Optional description, shown in the selector and to an agent that can spawn this one.                                |
 | `harnesses`     | array of `pi` and `claude`            | Optional. The harnesses the agent is for. Absent means every harness.                                               |
 | `mode`          | `"primary"`, `"subagent"`, or `"all"` | Required. Where the agent is usable. See [Agent modes](#agent-modes).                                               |
 | `pi.models`     | non-empty model-target array          | Required. Model, thinking, and optional env targets. See [Model targets and variants](#model-targets-and-variants). |
@@ -344,12 +344,7 @@ rendering rejects empty base instructions.
   subagent sessions.
 - `all` allows both.
 
-`mode` is required. Omitting it makes the agent invalid unless it is inherited
-from global settings during the project merge.
-
-A `defaultAgent` pointing at a `mode: subagent` definition warns at startup and
-falls back to Default Pi. Prompt preview commands (`/ag-prompt`) list all agents
-regardless of mode.
+Prompt preview commands (`/ag-prompt`) list all agents regardless of mode.
 
 ### Tools
 
@@ -375,8 +370,8 @@ Omitted modifiers leave the live selection unchanged. Switching agents can
 therefore inherit the previous agent's selection. Removing an exclusion does not
 reactivate a tool unless it is included or activated elsewhere.
 
-For execution restrictions in Agency-spawned children, use Pi's exact-name
-exclusion flag:
+For execution restrictions in Agency-spawned children, use Pi's exclusion flag,
+which takes tool names and `*` patterns:
 
 ```yaml
 pi.flags: ["--exclude-tools", "powershell,grep"]
@@ -610,8 +605,8 @@ use:
 {{% render "shared-style" %}}
 ```
 
-Project templates override global templates with the same name. Template files
-are trimmed before registration, and empty template files are skipped.
+Template files are trimmed before registration, and empty template files are
+skipped.
 
 `render` and `include` also accept absolute filesystem paths:
 
@@ -637,38 +632,38 @@ parameterized:
 
 Prompt templates receive these variables:
 
-| Variable                  | Meaning                                                                                                                 |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `harness`                 | `pi`. `claude` when Claude Code renders the agent.                                                                      |
-| `harnessName`             | `Pi`.                                                                                                                   |
-| `isPi`                    | True.                                                                                                                   |
-| `isClaude`                | False.                                                                                                                  |
-| `cwd`                     | Current working directory.                                                                                              |
-| `date`                    | Current date as `YYYY-MM-DD`.                                                                                           |
-| `platform`                | Node platform.                                                                                                          |
-| `homedir`                 | User home directory.                                                                                                    |
-| `user`                    | OS username.                                                                                                            |
-| `modelId`                 | Current model ID, or null.                                                                                              |
-| `modelProvider`           | Current model provider, or null.                                                                                        |
-| `parentSessionId`         | Spawning primary Pi session ID for Agency-spawned subagents, or null in primary or manually launched subagent sessions. |
-| `contextFiles`            | Pi context files passed to prompt building, retained when `project_context` is overridden.                              |
-| `skills`                  | Selected skills, also supplied to Pi's native prompt options.                                                           |
-| `skillsXml`               | Selected model-invocable skills rendered as Agency's custom XML, or null when none are selected.                        |
-| `tools`                   | All known tools.                                                                                                        |
-| `toolsSelected`           | Tool names selected for this agent.                                                                                     |
-| `toolSnippets`            | All snippets provided by Pi's prompt options, keyed by tool name. Defaults to `{}`.                                     |
-| `toolSelectedSnippets`    | `toolSnippets` filtered to this agent's selected tools.                                                                 |
-| `toolGuidelines`          | All guideline arrays provided by Pi's prompt options, keyed by tool name. Defaults to `{}`.                             |
-| `toolsSelectedGuidelines` | `toolGuidelines` filtered to this agent's selected tools.                                                               |
-| `promptGuidelines`        | Pi's additional prompt guidelines as a `string[]`. Defaults to `[]`.                                                    |
-| `subagents`               | Spawnable Agency agents and variant descriptions as structured data.                                                    |
-| `subagentsXml`            | Spawnable agents and variants rendered as prompt XML, or null when none are available.                                  |
-| `appendSystemPrompt`      | Pi append-system-prompt text, or null. Pi includes it as `addendum`, so avoid inline duplication.                       |
-| `customSystemPrompt`      | Incoming Pi `customPrompt` base text, or null, before Agency replaces it.                                               |
-| `piPackagePath`           | Installed pi-coding-agent package root, or null.                                                                        |
-| `piDocsPath`              | Pi package `docs` directory, or null.                                                                                   |
-| `piExamplesPath`          | Pi package `examples` directory, or null.                                                                               |
-| `piReadmePath`            | Pi package `README.md` path, or null.                                                                                   |
+| Variable                  | Meaning                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `harness`                 | `pi`. `claude` when Claude Code renders the agent.                                                     |
+| `harnessName`             | `Pi`.                                                                                                  |
+| `isPi`                    | True.                                                                                                  |
+| `isClaude`                | False.                                                                                                 |
+| `cwd`                     | Current working directory.                                                                             |
+| `date`                    | Current date as `YYYY-MM-DD`.                                                                          |
+| `platform`                | Node platform.                                                                                         |
+| `homedir`                 | User home directory.                                                                                   |
+| `user`                    | OS username.                                                                                           |
+| `modelId`                 | Current model ID, or null.                                                                             |
+| `modelProvider`           | Current model provider, or null.                                                                       |
+| `parentSessionId`         | ID of the primary Pi session whose `subagent` tool started this session, or null in any other session. |
+| `contextFiles`            | Pi context files passed to prompt building, retained when `project_context` is overridden.             |
+| `skills`                  | Selected skills, also supplied to Pi's native prompt options.                                          |
+| `skillsXml`               | Selected model-invocable skills rendered as Agency's custom XML, or null when none are selected.       |
+| `tools`                   | All known tools.                                                                                       |
+| `toolsSelected`           | Tool names selected for this agent.                                                                    |
+| `toolSnippets`            | All snippets provided by Pi's prompt options, keyed by tool name. Defaults to `{}`.                    |
+| `toolSelectedSnippets`    | `toolSnippets` filtered to this agent's selected tools.                                                |
+| `toolGuidelines`          | All guideline arrays provided by Pi's prompt options, keyed by tool name. Defaults to `{}`.            |
+| `toolsSelectedGuidelines` | `toolGuidelines` filtered to this agent's selected tools.                                              |
+| `promptGuidelines`        | Pi's additional prompt guidelines as a `string[]`. Defaults to `[]`.                                   |
+| `subagents`               | Spawnable Agency agents and variant descriptions as structured data.                                   |
+| `subagentsXml`            | Spawnable agents and variants rendered as prompt XML, or null when none are available.                 |
+| `appendSystemPrompt`      | Pi append-system-prompt text, or null. Pi includes it as `addendum`, so avoid inline duplication.      |
+| `customSystemPrompt`      | Incoming Pi `customPrompt` base text, or null, before Agency replaces it.                              |
+| `piPackagePath`           | Installed pi-coding-agent package root, or null.                                                       |
+| `piDocsPath`              | Pi package `docs` directory, or null.                                                                  |
+| `piExamplesPath`          | Pi package `examples` directory, or null.                                                              |
+| `piReadmePath`            | Pi package `README.md` path, or null.                                                                  |
 
 Example context section in an agent template with nonempty base instructions:
 
@@ -900,7 +895,8 @@ type ControlRequest =
 
 Replies:
 
-- `status` returns `{idle, agentId}` from Agency-owned child state.
+- `status` returns `{idle, agentId, turns, toolCalls, activity}` from
+  Agency-owned child state, plus `endEvent` once the child has ended.
 - `abort` replies `ok: true` when the request is accepted. Acceptance is not
   completion. Clients wait for the terminal `end` event.
 - `start` hands the child its task: the prompt file to submit as the user's
@@ -931,6 +927,7 @@ type ControlEndEvent = {
     | "activation_failed"
     | "render_failed";
   stopReason?: string | null;
+  resultText?: string;
   message?: string;
   errorMessage?: string;
 };
@@ -993,9 +990,6 @@ and can be observed, resumed, and driven manually. `/ag-set` hides
 `mode: subagent`). `/ag-reload` re-resolves the subagent's definition from its
 id. If that fails (e.g. the file was deleted), Agency warns and keeps the
 current in-memory agent.
-
-Manual launches do not allocate from `models` or apply `variants`, `flags`, or
-`env`. Those are parent-side spawn concerns.
 
 ## Subagent tool
 
@@ -1075,9 +1069,8 @@ splits the subagent tool's single blocking call into separate commands, so a
 caller can start several subagents, check on them, and collect them later. Run
 `pi-agency --help` for the command reference and a usage guide.
 
-Install it with `npm i -g @reemus/pi-agency`. It needs Node 24 or newer and the
-`pi` on your `PATH`. A child runs the Agency that Pi loads, so install the same
-version in Pi:
+It needs Node 24 or newer and the `pi` on your `PATH`. A child runs the Agency
+that Pi loads, so install the same version in both:
 
 ```sh
 npm i -g @reemus/pi-agency

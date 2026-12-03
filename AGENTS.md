@@ -159,8 +159,8 @@ call it from and passes on extra arguments:
 From another project, name the checkout: `mise -C <checkout> run dev:pi`.
 
 - Pi runs the TypeScript source, so an edit reaches it on Pi's `/reload` or a
-  restart, with no build. The tasks set `AGENCY_PI_EXTENSION`, and Agency passes
-  it to every subagent, so subagents run the same source.
+  restart, with no build. Both Pi tasks set `AGENCY_PI_EXTENSION`, and Agency
+  passes it to every subagent, so subagents run the same source.
 - Never load `harness/pi` or its `dist/` into Pi. Pi binds a built file inside
   the checkout to the copy of Pi in `node_modules`, not to the running Pi. It
   binds TypeScript source to the running Pi.

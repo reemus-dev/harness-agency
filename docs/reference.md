@@ -54,7 +54,7 @@ These sit under `agents.<id>`.
 | Key                      | Pi  | Claude Code | Meaning                                                                                                                                      |
 | ------------------------ | --- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                   | yes | yes         | Display name. Claude Code shows it in the status line                                                                                        |
-| `description`            | yes | no          | What the agent is for. Pi shows it to an agent that can spawn this one                                                                       |
+| `description`            | yes | no          | What the agent is for. Pi shows it in the `/ag-set` selector and to an agent that can spawn this one                                         |
 | `mode`                   | yes | partly      | Required. `primary`, `subagent`, or `all`. Agency does not act on Claude Code's subagents, so there a `subagent` agent cannot be the default |
 | `harnesses`              | yes | yes         | The harnesses the agent is for. A harness outside the list does not see the agent. Absent means every harness                                |
 | `metadata`               | yes | yes         | Free-form data that Agency does not read                                                                                                     |
@@ -108,12 +108,14 @@ Liquid's own tags work on both harnesses.
 | `{{% claude_sections_remaining %}}`           | Renders nothing                                                                                               | Puts here every section that is neither placed nor excluded. At most once                                                                                                 |
 | `{{% claude_cache_boundary %}}`               | Renders nothing                                                                                               | Ends the part of the prompt that Claude Code caches across sessions. At most once                                                                                         |
 
-On Claude Code, the three `claude_` tags cannot sit inside a `section`, a
-`capture`, or another block that holds its output. An agent file without them is
-added after Claude Code's own sections.
+On Claude Code, the three `claude_` tags cannot sit inside a `section`. Neither
+they nor a `section` can sit inside a `capture` or another block that holds its
+output. An agent file without the three tags is added after Claude Code's own
+sections.
 
 A section name is a quoted lowercase identifier other than `preamble`: letters,
-digits, `_`, and `-`, starting with a letter. Sections do not nest.
+digits, `_`, and `-`, starting with a letter. Sections do not nest, and a name
+used twice is an error.
 
 On Pi an agent file needs text of its own outside its sections. On Claude Code a
 file may hold tags alone.
@@ -146,14 +148,15 @@ On Claude Code an edit reaches the prompt in a new session, or after `/clear` or
 
 ## Environment variables
 
-| Variable                   | Pi  | Claude Code | Meaning                                                                                                                                  |
-| -------------------------- | --- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENCY_DIR`               | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                                                                                 |
-| `AGENCY_AGENT_ID`          | yes | no          | The agent a primary Pi session starts with, for that run alone                                                                           |
-| `AGENCY_SUBAGENT_ID`       | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts                                                       |
-| `AGENCY_SUBAGENT_PID`      | yes | no          | The process that runs a subagent. A Pi started from the subagent's shell sees that the run is not its own                                |
-| `AGENCY_PARENT_SESSION_ID` | yes | no          | The session of the Pi that started a subagent. Agency sets it for each child the subagent tool starts                                    |
-| `AGENCY_CONTROL_SOCKET`    | yes | no          | The socket a subagent's parent controls it through. Agency sets it for each child it starts                                              |
-| `AGENCY_END_FILE`          | yes | no          | The file a subagent writes its final status to. Agency sets it for each child it starts                                                  |
-| `AGENCY_PI_EXTENSION`      | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:*` tasks set it       |
-| `AGENCY_PROJECT_TRUST`     | yes | no          | Agency's project trust decision and the folder it holds for. Agency sets it for each child it starts, and keeps it across Pi's `/reload` |
+| Variable                   | Pi  | Claude Code | Meaning                                                                                                                                                 |
+| -------------------------- | --- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENCY_DIR`               | yes | yes         | The global Agency folder, in place of `~/.agents/agency`. On Pi, Agency sets it for each child it starts                                                |
+| `AGENCY_AGENT_ID`          | yes | no          | The agent a primary Pi session starts with, for that run alone                                                                                          |
+| `AGENCY_SUBAGENT_ID`       | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts                                                                      |
+| `AGENCY_SUBAGENT_PID`      | yes | no          | The process that runs a subagent. A Pi started from the subagent's shell sees that the run is not its own                                               |
+| `AGENCY_PARENT_SESSION_ID` | yes | no          | The session of the Pi that started a subagent. Agency sets it for each child the subagent tool starts                                                   |
+| `AGENCY_CONTROL_SOCKET`    | yes | no          | The socket a subagent's parent controls it through. Agency sets it for each child it starts                                                             |
+| `AGENCY_END_FILE`          | yes | no          | The file a subagent writes its final status to. Agency sets it for each child it starts                                                                 |
+| `AGENCY_PI_EXTENSION`      | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:pi` and `dev:pi-agency` tasks set it |
+| `AGENCY_PREFLIGHT_REQUEST` | yes | no          | The question the `pi-agency` CLI puts to its preflight helper, in the `pi` it runs to answer                                                            |
+| `AGENCY_PROJECT_TRUST`     | yes | no          | Agency's project trust decision and the folder it holds for. Agency sets it for each child it starts, and keeps it across Pi's `/reload`                |
