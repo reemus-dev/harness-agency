@@ -18,6 +18,12 @@ description = "Have Claude Code write its mod API types into harness/claude"
 run = "claude -p /cost --plugin-dir harness/claude >/dev/null"
 env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
 
+# ── Build ───────────────────────────────────────────────────────────────────
+
+[tasks.build]
+description = "Build the Pi extension, the CLI and the Claude mod's render script"
+run = "npm run build --workspaces --if-present"
+
 # ── Checks ──────────────────────────────────────────────────────────────────
 
 [tasks.check]
@@ -58,11 +64,29 @@ depends = ["build"]
 env = { AGENCY_E2E = "1" }
 run = "vitest run harness/pi/src/launchers/contract.test.ts harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts"
 
-# ── Build ───────────────────────────────────────────────────────────────────
+# ── Lint and format ─────────────────────────────────────────────────────────
 
-[tasks.build]
-description = "Build the Pi extension, the CLI and the Claude mod's render script"
-run = "npm run build --workspaces --if-present"
+# The mod's hooks lint in `check:claude`, since linting them needs Claude Code's
+# API types.
+[tasks.lint]
+description = "Apply oxlint's safe fixes to the TypeScript that runs in Node and report the rest"
+run = "oxlint --fix --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
+
+[tasks."lint:check"]
+description = "Lint the TypeScript that runs in Node without modifying files"
+run = "oxlint --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
+
+[tasks.format]
+description = "Format repository files"
+run = "oxfmt"
+
+[tasks."format:check"]
+description = "Check formatting of repository files without modifying them"
+run = "oxfmt --check"
+
+[tasks.fix]
+description = "Lint, then format"
+run = [{ task = "lint" }, { task = "format" }]
 
 # ── Run from source ─────────────────────────────────────────────────────────
 # Each runs in the folder you call it from, even with `mise -C <checkout>`,
@@ -87,27 +111,3 @@ depends = ["build"]
 raw = true
 env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
 run = 'cd "$MISE_ORIGINAL_CWD" && claude --plugin-dir "{{config_root}}/harness/claude"'
-
-# ── Lint and format ─────────────────────────────────────────────────────────
-
-# The mod's hooks lint in `check:claude`, since linting them needs Claude Code's
-# API types.
-[tasks.lint]
-description = "Apply oxlint's safe fixes to the TypeScript that runs in Node and report the rest"
-run = "oxlint --fix --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
-
-[tasks."lint:check"]
-description = "Lint the TypeScript that runs in Node without modifying files"
-run = "oxlint --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
-
-[tasks.format]
-description = "Format repository files"
-run = "oxfmt"
-
-[tasks."format:check"]
-description = "Check formatting of repository files without modifying them"
-run = "oxfmt --check"
-
-[tasks.fix]
-description = "Lint, then format"
-run = [{ task = "lint" }, { task = "format" }]
