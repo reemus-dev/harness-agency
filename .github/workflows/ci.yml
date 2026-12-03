@@ -16,14 +16,11 @@ concurrency:
 
 jobs:
   # `check:claude` needs Claude Code with mod support, and `test:e2e` a
-  # multiplexer and a model, so both run locally.
+  # multiplexer and a model, so both run locally. macOS is checked locally too,
+  # by `mise run release` before every release.
   check:
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, ubuntu-22.04]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7.0.1
         with:
