@@ -4,9 +4,6 @@
 Markdown prompt template plus settings for its model, tools, and skills. Agency
 loads those definitions and renders the prompt for the harness you run.
 
-> Status: pre-release. Nothing is published to npm yet. The Pi extension and CLI
-> are complete. The Claude Code mod builds on an early-access Claude Code API.
-
 ## What is in this repository
 
 ```text
@@ -33,17 +30,42 @@ templates, commands, subagents, and the CLI. The Claude Code mod's is in
 [`docs/reference.md`](docs/reference.md) lists every settings key, template
 variable, tag, command, and environment variable against each harness.
 
+## Install
+
+In Pi:
+
+```sh
+pi install npm:@reemus/pi-agency
+```
+
+The same package holds the `pi-agency` CLI, which runs Pi subagents from any
+shell. Install the version Pi runs:
+
+```sh
+npm i -g @reemus/pi-agency
+```
+
+In Claude Code:
+
+```text
+/plugin marketplace add reemus-dev/harness-agency
+/plugin install agency@harness-agency
+```
+
 ## Requirements
 
-- [mise](https://mise.jdx.dev) to install the pinned Node and npm
-- [Pi](https://pi.dev) for the extension and the CLI. The CLI runs the `pi` on
-  `PATH`, and needs Node.js 24 or newer
-- Claude Code for the mod, with Node.js 24 or newer on `PATH`
 - macOS or Linux. Windows is unsupported and untested, so it is unlikely to work
+- [Pi](https://pi.dev) 1.6.1 or newer for the extension and the CLI. The CLI
+  runs the `pi` on `PATH`
+- Rex or Herdr for subagents, which run in its tabs
+- Node.js 24 or newer on `PATH` for the CLI and the Claude Code mod
+- For the mod, a Claude Code release that supports mods. The mod API is early
+  access and may change between releases
 
 ## Development
 
-Install the toolchain and the dependencies:
+Install [mise](https://mise.jdx.dev), which installs the pinned Node and npm.
+Then install the toolchain and the dependencies:
 
 ```sh
 mise install

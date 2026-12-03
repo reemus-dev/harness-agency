@@ -9,6 +9,15 @@ An agent definition pairs settings under `agents.<id>` in `settings.yaml` with a
 prompt-only `agents/<id>.md` file. The same definition can be selected
 interactively, configured as a default, and rendered with local templates.
 
+## Install
+
+```sh
+pi install npm:@reemus/pi-agency
+```
+
+Subagents run in Rex or Herdr tabs, so they need one of them running. To run
+subagents from any shell, install the [`pi-agency` CLI](#pi-agency-cli) too.
+
 ## Current scope
 
 Agency supports **primary-session agents**: agent definitions that own the main

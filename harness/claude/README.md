@@ -3,8 +3,6 @@
 A Claude Code mod that renders an [Agency](../../README.md) agent into Claude
 Code's system prompt.
 
-> Status: pre-release and not published.
-
 ## What it does
 
 Before each turn of the main agent, the mod renders Agency's default agent for
@@ -78,6 +76,13 @@ the report starts open there.
 - A Claude Code release that supports mods. The mod API is early access.
 - Node.js 24 or newer on `PATH`. The mod runs its renderer as a Node script,
   because a mod itself cannot read files or load packages.
+
+## Install
+
+```text
+/plugin marketplace add reemus-dev/harness-agency
+/plugin install agency@harness-agency
+```
 
 ## Try it
 
