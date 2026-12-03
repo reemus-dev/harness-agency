@@ -73,6 +73,18 @@ build on top of the agent definitions.
 - Child Pi sessions need explicit non-interactive permissions. Never rely on TUI
   approval inside a child.
 
+## Accepted limitations
+
+Known, and kept on purpose. Don't raise them again in reviews:
+
+- An invalid settings file stops Agency loading for the session, in every
+  project when it is the global one. Settings files are small, the error names
+  the file, and `/ag-reload` recovers once it is fixed.
+- Unmatched skill selectors are ignored, while unmatched tool selectors warn.
+  The README documents this.
+- `/ag-prompt` reads `raw` and `markdown` as formats, so it can't name an agent
+  with either ID.
+
 ## Subagents
 
 Subagents build on the agent-definition core — same definitions, a runtime

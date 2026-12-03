@@ -21,7 +21,7 @@ agent's id), plus a `subagent` tool that lets a primary session spawn one and
 collect its result. The `pi-agency` CLI starts and collects the same children
 from any shell, such as Claude Code or a plain terminal. A subagent is a runtime
 topology, not a separate prompt format. Child sessions expose a control socket
-for status, abort, and completion. Live in-UI child status is not built yet.
+for status, abort, and completion.
 
 ## Configuration layout
 
@@ -1058,8 +1058,6 @@ Behavior:
   starts, Agency deletes every continuation dir, from the tool or the CLI, that
   has not changed in 365 days, with its prompts, transcript, and saved
   responses.
-
-Live in-UI child status is not yet wired.
 
 ## pi-agency CLI
 

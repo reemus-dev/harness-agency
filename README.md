@@ -39,6 +39,7 @@ variable, tag, command, and environment variable against each harness.
 - [Pi](https://pi.dev) for the extension and the CLI. The CLI runs the `pi` on
   `PATH`, and needs Node.js 24 or newer
 - Claude Code for the mod, with Node.js 24 or newer on `PATH`
+- macOS or Linux. Windows is unsupported and untested, so it is unlikely to work
 
 ## Development
 
