@@ -97,11 +97,11 @@ It runs two groups, and each also runs alone:
 | Task                    | Checks                                                                                  | Needs                        |
 | ----------------------- | --------------------------------------------------------------------------------------- | ---------------------------- |
 | `mise run check:node`   | types, lint, formatting, the Vitest tests, a build, and what each package would publish | Node                         |
-| `mise run check:claude` | the types and tests of the mod's hooks                                                  | Claude Code with mod support |
+| `mise run check:claude` | the types, lint and tests of the mod's hooks                                            | Claude Code with mod support |
 
-The mod's hooks typecheck against API types that Claude Code writes when it
-loads the mod. Write them before the first `check:claude`, and again after a
-Claude Code update:
+The mod's hooks typecheck and lint against API types that Claude Code writes
+when it loads the mod. Write them before the first `check:claude`, and again
+after a Claude Code update:
 
 ```sh
 mise run claude:types
@@ -121,11 +121,12 @@ Tests sit beside their source, with two exceptions:
 `mise run fix` runs both. Their `:check` forms only report. npm installs exact
 versions published at least 3 days ago, set in `.npmrc`.
 
-The end-to-end suites start real Pi sessions in Rex or Herdr tabs and call a
-model. They run only when asked:
+Some tests need a running Rex or Herdr: the launcher contract test, and the
+end-to-end suites, which start real Pi sessions in its tabs and call a model.
+They run only when asked:
 
 ```sh
-mise run build && AGENCY_E2E=1 vitest run harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts
+mise run test:e2e
 ```
 
 ### Run the working tree

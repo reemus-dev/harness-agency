@@ -9,5 +9,8 @@ export default defineConfig({
   target: "node24",
   outDir: "dist",
   dts: false,
+  // The script runs in Node, under the root config. This folder's config is
+  // for the hooks, and extends types that only Claude Code writes.
+  tsconfig: "../../tsconfig.json",
   deps: {alwaysBundle: [/.*/u], onlyBundle: false, onlyImport: []},
 });

@@ -29,11 +29,20 @@ description = "Run the checks that need only Node: typecheck, lint, formatting, 
 depends = ["typecheck", "lint:check", "format:check", "test", "check:packed"]
 
 [tasks."check:claude"]
-description = "Typecheck and test the mod's hooks, which needs Claude Code with mod support"
+description = "Typecheck, lint and test the mod's hooks, which needs Claude Code with mod support"
 # The hooks run in Claude Code's mod runtime, not in Node, so they have their
 # own config and test runner. The config reads the API types that
-# `mise run claude:types` writes.
-run = ["tsc -p harness/claude", "claude plugin test harness/claude"]
+# `mise run claude:types` writes, which type-aware linting needs too.
+run = [
+  "tsc -p harness/claude/hooks",
+  "oxlint harness/claude/hooks harness/claude/tests",
+  "claude plugin test harness/claude",
+]
+
+[tasks."check:packed"]
+description = "Check what each package would publish, and that its built files run"
+depends = ["build"]
+run = "node scripts/check-packed.ts"
 
 [tasks.typecheck]
 description = "Typecheck the TypeScript that runs in Node"
@@ -43,10 +52,11 @@ run = "tsc"
 description = "Run the tests that run in Node"
 run = "vitest run"
 
-[tasks."check:packed"]
-description = "Check what each package would publish, and that its built files run"
+[tasks."test:e2e"]
+description = "Run the tests that need a running Rex or Herdr, and those that also call a model"
 depends = ["build"]
-run = "node scripts/check-packed.ts"
+env = { AGENCY_E2E = "1" }
+run = "vitest run harness/pi/src/launchers/contract.test.ts harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts"
 
 # ── Build ───────────────────────────────────────────────────────────────────
 
@@ -80,13 +90,15 @@ run = 'cd "$MISE_ORIGINAL_CWD" && claude --plugin-dir "{{config_root}}/harness/c
 
 # ── Lint and format ─────────────────────────────────────────────────────────
 
+# The mod's hooks lint in `check:claude`, since linting them needs Claude Code's
+# API types.
 [tasks.lint]
-description = "Apply oxlint's safe fixes to the TypeScript and report the rest"
-run = "oxlint --fix"
+description = "Apply oxlint's safe fixes to the TypeScript that runs in Node and report the rest"
+run = "oxlint --fix --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
 
 [tasks."lint:check"]
-description = "Lint the TypeScript without modifying files"
-run = "oxlint"
+description = "Lint the TypeScript that runs in Node without modifying files"
+run = "oxlint --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
 
 [tasks.format]
 description = "Format repository files"

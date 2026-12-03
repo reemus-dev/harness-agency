@@ -1,5 +1,5 @@
-// Runs against the caller's multiplexer, as production selects it: Rex when
-// run from inside Rex, Herdr otherwise.
+// Runs only in `mise run test:e2e`, against the caller's multiplexer as
+// production selects it: Rex when run from inside Rex, Herdr otherwise.
 import {
   chmod,
   mkdtemp,
@@ -34,89 +34,92 @@ afterEach(async () => {
   );
 });
 
-describe(`${detectLaunchKind()} launcher contract`, () => {
-  test("observes an argv-backed command that exits immediately", async () => {
-    const cwd = await tempCwd();
-    const handle = await start(cwd, {
-      command: process.execPath,
-      argv: ["-e", "process.exit(0)"],
-      env: {},
-      cwd,
-    });
-
-    await expect(
-      handle.waitForExit(AbortSignal.timeout(5000)),
-    ).resolves.toBeUndefined();
-  }, 15_000);
-
-  test("starts a child with cwd, env, argv, and its own terminal's markers", async () => {
-    const cwd = await tempCwd();
-    const reportPath = path.join(cwd, "report.json");
-    const controlSocketPath = path.join(cwd, "control.sock");
-    const handle = await start(
-      cwd,
-      {
+describe.skipIf(process.env.AGENCY_E2E !== "1")(
+  `${detectLaunchKind()} launcher contract`,
+  () => {
+    test("observes an argv-backed command that exits immediately", async () => {
+      const cwd = await tempCwd();
+      const handle = await start(cwd, {
         command: process.execPath,
-        argv: ["-e", reportingChild(), reportPath, "prompt arg"],
-        env: {
-          AGENCY_CONTROL_SOCKET: controlSocketPath,
-          SCOUT_DEPTH: "2",
-        },
+        argv: ["-e", "process.exit(0)"],
+        env: {},
         cwd,
-      },
-      controlSocketPath,
-    );
+      });
 
-    await vi.waitFor(
-      async () => {
-        await expect(readReport(reportPath)).resolves.toEqual({
-          pid: expect.any(Number),
+      await expect(
+        handle.waitForExit(AbortSignal.timeout(5000)),
+      ).resolves.toBeUndefined();
+    }, 15_000);
+
+    test("starts a child with cwd, env, argv, and its own terminal's markers", async () => {
+      const cwd = await tempCwd();
+      const reportPath = path.join(cwd, "report.json");
+      const controlSocketPath = path.join(cwd, "control.sock");
+      const handle = await start(
+        cwd,
+        {
+          command: process.execPath,
+          argv: ["-e", reportingChild(), reportPath, "prompt arg"],
+          env: {
+            AGENCY_CONTROL_SOCKET: controlSocketPath,
+            SCOUT_DEPTH: "2",
+          },
           cwd,
-          controlSocket: controlSocketPath,
-          scoutDepth: "2",
-          loginSentinel: "fresh-login",
-          args: ["prompt arg"],
-          marker: terminalMarker(handle.ref),
-        });
-      },
-      {timeout: 5000, interval: 100},
-    );
-  }, 15_000);
+        },
+        controlSocketPath,
+      );
 
-  // Run from inside Rex, the caller's own session differs from the
-  // subagent session, so closing must not rely on the caller's scope.
-  test("keeps a released child running until its persisted ref is closed", async () => {
-    const cwd = await tempCwd();
-    const reportPath = path.join(cwd, "report.json");
-    const handle = await start(cwd, {
-      command: process.execPath,
-      argv: ["-e", reportingChild(), reportPath],
-      env: {},
-      cwd,
-    });
-    const {pid} = await vi.waitFor(() => readReport(reportPath), {
-      timeout: 5000,
-      interval: 100,
-    });
+      await vi.waitFor(
+        async () => {
+          await expect(readReport(reportPath)).resolves.toEqual({
+            pid: expect.any(Number),
+            cwd,
+            controlSocket: controlSocketPath,
+            scoutDepth: "2",
+            loginSentinel: "fresh-login",
+            args: ["prompt arg"],
+            marker: terminalMarker(handle.ref),
+          });
+        },
+        {timeout: 5000, interval: 100},
+      );
+    }, 15_000);
 
-    // Release and readiness both end a pending watch, as production does.
-    const watch = new AbortController();
-    const watching = handle.waitForExit(watch.signal).catch(() => {});
-    handle.release();
-    watch.abort();
-    await watching;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(isAlive(pid)).toBe(true);
+    // Run from inside Rex, the caller's own session differs from the
+    // subagent session, so closing must not rely on the caller's scope.
+    test("keeps a released child running until its persisted ref is closed", async () => {
+      const cwd = await tempCwd();
+      const reportPath = path.join(cwd, "report.json");
+      const handle = await start(cwd, {
+        command: process.execPath,
+        argv: ["-e", reportingChild(), reportPath],
+        env: {},
+        cwd,
+      });
+      const {pid} = await vi.waitFor(() => readReport(reportPath), {
+        timeout: 5000,
+        interval: 100,
+      });
 
-    const ref = structuredClone(handle.ref);
-    await closeLaunch(ref);
-    await vi.waitFor(() => expect(isAlive(pid)).toBe(false), {
-      timeout: 5000,
-      interval: 100,
-    });
-    await expect(closeLaunch(ref)).resolves.toBeUndefined();
-  }, 20_000);
-});
+      // Release and readiness both end a pending watch, as production does.
+      const watch = new AbortController();
+      const watching = handle.waitForExit(watch.signal).catch(() => {});
+      handle.release();
+      watch.abort();
+      await watching;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(isAlive(pid)).toBe(true);
+
+      const ref = structuredClone(handle.ref);
+      await closeLaunch(ref);
+      await vi.waitFor(() => expect(isAlive(pid)).toBe(false), {
+        timeout: 5000,
+        interval: 100,
+      });
+      await expect(closeLaunch(ref)).resolves.toBeUndefined();
+    }, 20_000);
+  },
+);
 
 async function start(
   cwd: string,

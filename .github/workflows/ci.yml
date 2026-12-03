@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request: {}
+  workflow_call: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # `check:claude` needs Claude Code with mod support, and `test:e2e` a
+  # multiplexer and a model, so both run locally.
+  check:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v5.4.0
+        with:
+          version: 2026.11.15
+          cache: true
+
+      - name: Install dependencies
+        run: mise run install
+
+      - name: Run the checks that need only Node
+        run: mise run check:node
