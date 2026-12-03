@@ -414,9 +414,9 @@ path.
 
 Explicit filesystem extensions load before discovered ones, with Agency first
 whenever Agency constructs a selection. Pi loads built-in factories after
-filesystem extensions. Do not combine extension-selection CLI flags (`-e`,
-`--extension`, `--no-extensions`, `-ne`) with `base: none` or non-empty
-`include`/`exclude`.
+filesystem extensions. Agency rejects extension-selection CLI flags (`-e`,
+`--extension`, `--no-extensions`, `-ne`), in an agent's `flags` or after `--` on
+the CLI, when they meet `base: none` or a non-empty `include`/`exclude`.
 
 Extension selection applies only to Agency-spawned children. Removing an
 extension also removes its tools, commands, providers, and prompt contributions.

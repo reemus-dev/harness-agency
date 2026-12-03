@@ -21,15 +21,19 @@ export default async function preflightHelper() {
 
 async function answer(): Promise<PreflightReply> {
   try {
-    const {piArgs, ...selection} = PreflightRequestSchema.parse(
+    const {piArgs, ...request} = PreflightRequestSchema.parse(
       JSON.parse(process.env[PREFLIGHT_REQUEST_ENV] ?? ""),
     );
-    const flags = parsePiArgs(piArgs);
+    const parsed = parsePiArgs(piArgs);
     return {
       ok: true,
-      model: flags.model,
-      thinking: flags.thinking,
-      extensions: await resolveExtensionSelection(selection),
+      model: parsed.model,
+      thinking: parsed.thinking,
+      // The caller's flags follow the agent's on the child's command line.
+      extensions: await resolveExtensionSelection({
+        ...request,
+        flags: [...request.flags, ...piArgs],
+      }),
     };
   } catch (error) {
     return {ok: false, message: errorMessage(error)};

@@ -9,7 +9,7 @@ export type ExtensionSelectionParams = {
    */
   replaceInstalledAgency?: boolean;
   selection: AgentSettings["extensions"];
-  /** The agent's own Pi flags. */
+  /** The Pi flags the child gets, in order, ahead of Agency's trust flag. */
   flags: readonly string[];
 };
 

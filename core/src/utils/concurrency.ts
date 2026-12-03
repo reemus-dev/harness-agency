@@ -3,7 +3,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import * as lockfile from "proper-lockfile";
 
-const DEFAULT_ROOT_DIR = path.join(tmpdir(), "reemus-harness-locks");
+const DEFAULT_ROOT_DIR = path.join(tmpdir(), "harness-agency-locks");
 const DEFAULT_STALE_MS = 20_000;
 const DEFAULT_POLL_INTERVAL_MS = {min: 50, max: 250};
 const LOCKED_ERROR_CODE = "ELOCKED";

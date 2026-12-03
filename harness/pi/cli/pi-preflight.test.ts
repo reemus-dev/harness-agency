@@ -1,4 +1,4 @@
-import {chmod, mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
+import {chmod, mkdir, mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, expect, test, vi} from "vitest";
@@ -10,6 +10,11 @@ import {
 } from "./pi-preflight.js";
 
 const AGENCY_EXTENSION_PATH = "/tmp/agency";
+/** Holds the copy of Pi this checkout installs. */
+const REPO_PI_DIR = path.resolve(
+  import.meta.dirname,
+  "../../../node_modules/.bin",
+);
 const BASE = {
   cwd: "/tmp/project",
   agencyExtensionPath: AGENCY_EXTENSION_PATH,
@@ -64,6 +69,35 @@ test("asks the pi on PATH and returns its answer", async () => {
     "-e",
     path.join(import.meta.dirname, "pi-preflight-helper.ts"),
   ]);
+});
+
+test("gives the child the trust decision of the caller's flags", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "agency-preflight-"));
+  tempDirs.push(root);
+  const cwd = path.join(root, "project");
+  const agentDir = path.join(root, "agent");
+  const projectExtension = path.join(cwd, ".pi", "extensions", "project.ts");
+  await mkdir(path.dirname(projectExtension), {recursive: true});
+  await mkdir(agentDir);
+  await writeFile(projectExtension, "export default () => {};");
+  await writeFile(
+    path.join(agentDir, "settings.json"),
+    JSON.stringify({defaultProjectTrust: "always"}),
+  );
+  vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+  vi.stubEnv("PI_OFFLINE", "1");
+  vi.stubEnv("PATH", `${REPO_PI_DIR}${path.delimiter}${process.env.PATH}`);
+
+  const {extensions} = await piPreflight({
+    cwd,
+    agencyExtensionPath: AGENCY_EXTENSION_PATH,
+    selection: {base: "default", exclude: ["builtin:mcp"]},
+    flags: [],
+    piArgs: ["--no-approve"],
+  });
+
+  expect(extensions.trustFlag).toBe("--no-approve");
+  expect(extensions.argv.join(" ")).not.toContain(projectExtension);
 });
 
 test("rejects with the reason Pi gives", async () => {
