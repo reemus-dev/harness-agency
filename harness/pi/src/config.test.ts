@@ -114,7 +114,7 @@ describe("Pi's settings", () => {
         }),
       );
 
-      await expect(load()).rejects.toThrow("Invalid agency settings");
+      await expect(load()).rejects.toThrow("Invalid Agency settings");
     },
   );
 

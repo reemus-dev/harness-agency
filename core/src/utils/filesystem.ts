@@ -20,7 +20,7 @@ export async function readJsonFileIfExists<T = unknown>(
   try {
     return JSON.parse(await readFile(filePath, "utf8")) as T;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+    if (isNodeSystemError(error) && error.code === "ENOENT") {
       return null;
     }
 

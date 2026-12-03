@@ -241,7 +241,7 @@ async function createSpawnDetails(
   const tempDir = await ensureSubagentTempDir();
   const parentDir = path.join(
     agencySessionsRoot(params.agencyDir),
-    slugifyCwd(params.cwd),
+    slugifyAbsolutePath(params.cwd),
     params.group,
   );
   const continuationId =
@@ -317,16 +317,6 @@ function assertContinuationId(value: string): void {
       `Invalid subagent continuation ID: "${value}"`,
     );
   }
-}
-
-/**
- * Pi's exact cwd→session-dir slug (mirrors Pi's session-manager). Matching it
- * byte-for-byte lets a viewer correlate an Agency run with Pi's own session log
- * by plain string equality. Only `/ \ :` are replaced, so the slug can still
- * contain spaces/quotes — never place it on a shell-interpolated path.
- */
-export function slugifyCwd(cwd: string): string {
-  return slugifyAbsolutePath(cwd);
 }
 
 /** Pi's exact session-file timestamp stem: ISO with `:`/`.` → `-`. */

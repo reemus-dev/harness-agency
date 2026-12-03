@@ -51,7 +51,7 @@ const STATUS_UPDATE_TIMEOUT_MS = 1000;
 
 // ── Schema & Types ─────────
 
-export const SubagentToolParamsSchema = T.Object(
+const SubagentToolParamsSchema = T.Object(
   {
     agentId: T.String({description: "Agent id to run as a subagent"}),
     prompt: T.String({

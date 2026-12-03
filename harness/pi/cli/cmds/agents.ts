@@ -26,7 +26,7 @@ type Subagents = {
  * that Pi does not trust adds none, and a note on stderr says so. `piArgs` are
  * the caller's flags after `--`, on the commands that take them.
  */
-export async function loadSubagents(
+async function loadSubagents(
   cwd: string,
   piArgs?: readonly string[],
 ): Promise<Subagents> {

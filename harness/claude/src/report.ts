@@ -46,7 +46,7 @@ type FreshSection = ReportRequest["fresh"][number];
 type Outcome = RenderResponse | {error: string};
 
 /** Both parts are Markdown. */
-export type PromptReport = {
+type PromptReport = {
   /** The agent, whether the sent prompt is current, and each given section. */
   summary: string;
   /** The text of the sent prompt, and of a fresh render when the two differ. */

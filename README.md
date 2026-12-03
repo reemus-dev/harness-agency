@@ -5,8 +5,7 @@ Markdown prompt template plus settings for its model, tools, and skills. Agency
 loads those definitions and renders the prompt for the harness you run.
 
 > Status: pre-release. Nothing is published to npm yet. The Pi extension and CLI
-> are complete. The Claude Code mod is a proof of the shared renderer and loads
-> only a fixture.
+> are complete. The Claude Code mod builds on an early-access Claude Code API.
 
 ## What is in this repository
 
@@ -29,7 +28,10 @@ loads those definitions and renders the prompt for the harness you run.
 
 The Pi extension's full reference is in
 [`harness/pi/README.md`](harness/pi/README.md): configuration layout, settings,
-templates, commands, subagents, and the CLI.
+templates, commands, subagents, and the CLI. The Claude Code mod's is in
+[`harness/claude/README.md`](harness/claude/README.md).
+[`docs/reference.md`](docs/reference.md) lists every settings key, template
+variable, tag, command, and environment variable against each harness.
 
 ## Requirements
 

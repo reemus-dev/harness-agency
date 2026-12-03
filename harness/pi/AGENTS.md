@@ -122,9 +122,6 @@ topology, not a second prompt format. User-facing behavior is in `README.md`.
 
 ### References
 
-- `extensions/sys-prompt-tmpl`
-- `resources/pi/packages/coding-agent/examples/extensions/subagent/` — minimal
-  subprocess reference
 - OpenCode — `mode: primary | subagent | all` catalog model
 - Prior art:
   - https://github.com/nicobailon/pi-subagents

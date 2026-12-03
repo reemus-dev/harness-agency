@@ -11,13 +11,14 @@ import {
   AGENCY_PROJECT_TRUST_ENV,
   AGENCY_SUBAGENT_ID_ENV,
   agencySessionsRoot,
+  ensureAgencyTempDirectory,
+  slugifyAbsolutePath,
 } from "../constants.js";
 import {projectTrustEnv} from "../project-trust-env.js";
 import {
   type PreparedSubagentSpawn,
   prepareSubagentSpawn,
   sessionStem,
-  slugifyCwd,
   SubagentPreparationError,
   type SubagentSpawnCommand,
   type SubagentSpawnDetails,
@@ -187,14 +188,17 @@ describe("prepareSubagentSpawn", () => {
     expect(path.dirname(first.details.controlSocketPath)).not.toBe(
       first.details.dir,
     );
-    const tempSubdir = `${path.sep}pi-agency${path.sep}subagents${path.sep}`;
+    const tempSubdir = path.join(
+      await ensureAgencyTempDirectory(),
+      "subagents",
+    );
     expect(first.details.controlSocketPath).toContain(tempSubdir);
     expect(first.details.stderrLogPath).toContain(tempSubdir);
 
     // Data dir remains the durable project → parent session → continuation store.
     const expectedDir = path.join(
       agencySessionsRoot(AGENCY_DIR),
-      slugifyCwd(CWD),
+      slugifyAbsolutePath(CWD),
       GROUP,
       first.details.continuationId,
     );

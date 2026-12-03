@@ -72,7 +72,7 @@ export function assertNoExtensionFlags(flags: readonly string[]) {
     )
   ) {
     throw new TypeError(
-      "Configure child extensions through extensions, not extension CLI flags, when selecting resources.",
+      "Configure child extensions through pi.extensions, not extension CLI flags, when selecting resources.",
     );
   }
 }

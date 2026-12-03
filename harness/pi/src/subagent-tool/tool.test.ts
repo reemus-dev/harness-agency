@@ -209,7 +209,7 @@ describe("subagent tool model selection", () => {
   const largeTarget = {
     model: "provider/large",
     thinking: "max",
-    env: {PI_PERMISSION_BASH_MODE: "allow"},
+    env: {MY_EXT_PERMISSION_MODE: "allow"},
   } as const;
   const variantAgent: Agent = {
     ...agent,

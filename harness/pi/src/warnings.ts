@@ -4,7 +4,7 @@ import type {Agent} from "./config.js";
 import {agentLabel, modelLabel} from "./labels.js";
 
 /**
- * Warning copy as pure message producers. Each entry builds a string. the
+ * Warning copy as pure message producers. Each entry builds a string, and the
  * caller picks the level via `ctx.ui.notify(warn.x(...), "warning")`.
  */
 export const warn = {
@@ -27,10 +27,10 @@ export const warn = {
     `No usable Agency agent found for AGENCY_AGENT_ID: ${agentId}. Continuing startup selection.`,
 
   unavailableDefaultAgent: (defaultAgentId: string) =>
-    `No matching "defaultAgent" found: ${defaultAgentId}`,
+    `The default agent "${defaultAgentId}" is not available`,
 
   subagentOnlyDefaultAgent: (defaultAgentId: string) =>
-    `"defaultAgent" is subagent-only (mode: subagent): ${defaultAgentId}. Using Default Pi.`,
+    `The default agent "${defaultAgentId}" is a subagent only. Using Default Pi.`,
 
   unavailablePersistedAgent: (agentId: string) =>
     `Previously selected agent is no longer available: ${agentId}. Using Default Pi.`,

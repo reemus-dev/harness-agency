@@ -6,7 +6,7 @@
  * their own module; this is not a catch-all.
  */
 
-import {mkdir, realpath} from "node:fs/promises";
+import {lstat, mkdir, realpath} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {globalAgencyDir} from "@reemus/harness-agency-core";
@@ -29,6 +29,13 @@ export const AGENCY_AGENT_ID_ENV = "AGENCY_AGENT_ID";
 /** Env var holding the agent id a child should activate. */
 export const AGENCY_SUBAGENT_ID_ENV = "AGENCY_SUBAGENT_ID";
 
+/**
+ * Env var holding the ID of the process that runs the subagent. A Pi started
+ * from the subagent's shell inherits the subagent's environment, and this tells
+ * it the run is not its own.
+ */
+export const AGENCY_SUBAGENT_PID_ENV = "AGENCY_SUBAGENT_PID";
+
 /** Env var holding the spawning parent Pi session id. */
 export const AGENCY_PARENT_SESSION_ID_ENV = "AGENCY_PARENT_SESSION_ID";
 
@@ -43,7 +50,7 @@ export const AGENCY_END_FILE_ENV = "AGENCY_END_FILE";
 
 /**
  * Env var naming an Agency extension that subagents load in place of an
- * installed Agency. The `dev-*` tasks set it to the source.
+ * installed Agency. The `dev:*` tasks set it to the source.
  */
 export const AGENCY_PI_EXTENSION_ENV = "AGENCY_PI_EXTENSION";
 
@@ -74,7 +81,12 @@ export function agencyStateRoot(agencyDir = globalAgencyDir()): string {
   return path.join(agencyDir, STATE_DIR);
 }
 
-/** Pi-compatible readable slug for an absolute filesystem path. */
+/**
+ * Pi's exact slug for a folder, as in its session folders, so an Agency run
+ * matches Pi's own session log by plain string equality. Only `/ \ :` are
+ * replaced, so the slug can still contain spaces and quotes: never place it on
+ * a shell-interpolated path.
+ */
 export function slugifyAbsolutePath(filePath: string): string {
   const resolved = path.resolve(filePath);
   return `--${resolved.replace(/^[/\\]/u, "").replaceAll(/[/\\:]/gu, "-")}--`;
@@ -90,20 +102,28 @@ const LOCKS_DIR = "locks";
 const TEMP_DIR_MODE = 0o700;
 
 /**
- * Resolved temp root for ephemeral Agency artifacts. Prefers the short,
- * canonical `/tmp` (→ `/private/tmp` on macOS) over the longer `os.tmpdir()` so
- * paths bound here (e.g. unix sockets) stay well under the platform `sun_path`
- * cap. Falls back to `os.tmpdir()` when `/tmp` is unavailable.
+ * The temp root for ephemeral Agency artifacts, created if missing. It prefers
+ * the short `/tmp` (`/private/tmp` on macOS) over the longer `os.tmpdir()`, so
+ * the unix sockets bound here stay under the platform's `sun_path` limit, and
+ * falls back to `os.tmpdir()` when `/tmp` is unavailable. Every account shares
+ * `/tmp`, so each gets its own folder, which must be private to it.
  */
-export async function agencyTempDirectory(): Promise<string> {
-  const base = await realpath("/tmp").catch(() => realpath(os.tmpdir()));
-  return path.join(base, TEMP_DIR);
-}
-
-/** {@link agencyTempDirectory}, creating it if missing. */
 export async function ensureAgencyTempDirectory(): Promise<string> {
-  const dir = await agencyTempDirectory();
+  const base = await realpath("/tmp").catch(() => realpath(os.tmpdir()));
+  const uid = process.getuid?.();
+  const dir = path.join(
+    base,
+    uid === undefined ? TEMP_DIR : `${TEMP_DIR}-${uid}`,
+  );
+
   await mkdir(dir, {recursive: true, mode: TEMP_DIR_MODE});
+  const stats = await lstat(dir);
+  const owned = uid === undefined || stats.uid === uid;
+  if (!stats.isDirectory() || !owned || (stats.mode & 0o077) !== 0) {
+    throw new Error(
+      `${dir} must be a folder that only you can access. Remove it and try again.`,
+    );
+  }
   return dir;
 }
 

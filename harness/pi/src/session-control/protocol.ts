@@ -5,7 +5,7 @@ export const CONTROL_PROTOCOL_VERSION = 1;
 
 // ── Messages: Requests, Replies & Events ─────────
 
-export const ControlRequestBaseSchema = z.strictObject({
+const ControlRequestBaseSchema = z.strictObject({
   v: z.literal(CONTROL_PROTOCOL_VERSION),
   id: z.string().min(1),
   type: z.literal("request"),
@@ -69,7 +69,7 @@ type DistributiveOmit<T, K extends keyof T> = T extends unknown
   : never;
 
 /** Terminal event payload without the protocol envelope. */
-export type ControlEndEventData = DistributiveOmit<
+type ControlEndEventData = DistributiveOmit<
   ControlEndEvent,
   "v" | "type" | "event"
 >;
@@ -101,7 +101,7 @@ export const ControlEndStatusSchema = ControlStatusSchema.extend({
   endEvent: ControlEndEventSchema,
 });
 
-export const ControlStatusRequestSchema = ControlRequestBaseSchema.extend({
+const ControlStatusRequestSchema = ControlRequestBaseSchema.extend({
   command: z.literal("status"),
 });
 const ControlStatusReplySchema = ControlReplyBaseSchema.extend({
@@ -109,7 +109,7 @@ const ControlStatusReplySchema = ControlReplyBaseSchema.extend({
   data: ControlStatusSchema,
 });
 
-export const ControlAbortRequestSchema = ControlRequestBaseSchema.extend({
+const ControlAbortRequestSchema = ControlRequestBaseSchema.extend({
   command: z.literal("abort"),
 });
 const ControlAbortReplySchema = ControlReplyBaseSchema.extend({
@@ -117,7 +117,7 @@ const ControlAbortReplySchema = ControlReplyBaseSchema.extend({
   data: z.undefined().optional(),
 });
 
-export const ControlRequestSchema = z.discriminatedUnion("command", [
+const ControlRequestSchema = z.discriminatedUnion("command", [
   ControlStatusRequestSchema,
   ControlAbortRequestSchema,
 ]);
@@ -135,9 +135,9 @@ export type ControlActivity = z.infer<typeof ControlActivitySchema>;
 /** Live status snapshot exposed over the child control socket. */
 export type ControlStatus = z.infer<typeof ControlStatusSchema>;
 export type ControlEndStatus = z.infer<typeof ControlEndStatusSchema>;
-export type ControlStatusReply = z.infer<typeof ControlStatusReplySchema>;
-export type ControlAbortReply = z.infer<typeof ControlAbortReplySchema>;
-export type ControlErrorReply = z.infer<typeof ControlErrorReplySchema>;
+type ControlStatusReply = z.infer<typeof ControlStatusReplySchema>;
+type ControlAbortReply = z.infer<typeof ControlAbortReplySchema>;
+type ControlErrorReply = z.infer<typeof ControlErrorReplySchema>;
 
 // ── Messages ─────────
 

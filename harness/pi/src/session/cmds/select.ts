@@ -69,7 +69,7 @@ async function selectActiveAgent(
 }
 
 /** Select TUI for choosing between Default Pi and an Agency agent. */
-export async function selectAgent(
+async function selectAgent(
   ctx: ExtensionContext,
   agents: AgencyConfig["agents"],
   title = "Select an agent",

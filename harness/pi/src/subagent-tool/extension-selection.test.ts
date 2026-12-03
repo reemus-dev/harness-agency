@@ -297,7 +297,7 @@ test.each(["-e", "--extension", "--no-extensions", "-ne"])(
         flags: [flag],
         projectTrusted: false,
       }),
-    ).rejects.toThrow("Configure child extensions through extensions");
+    ).rejects.toThrow("Configure child extensions through pi.extensions");
   },
 );
 

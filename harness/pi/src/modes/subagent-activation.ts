@@ -64,7 +64,7 @@ async function activateOrReapply(
  * Subagent activation failed in a way the session must not survive: a child
  * silently running as plain Pi is worse than not running.
  */
-export class SubagentActivationError extends Error {
+class SubagentActivationError extends Error {
   constructor(agentId: string, reason: string) {
     super(`Cannot activate subagent "${agentId}": ${reason}`);
     this.name = "SubagentActivationError";

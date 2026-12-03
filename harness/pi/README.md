@@ -90,9 +90,9 @@ decision.
 ## Settings
 
 In `settings.yaml`, each key that belongs to Pi carries the `pi.` prefix, such
-as `pi.models`. A key without a prefix means the same on every harness. The text
-below names Pi's keys without the prefix. The
-[reference](../../docs/reference.md) lists every key against each harness.
+as `pi.models`. A key without a prefix means the same on every harness. Tables
+show each key as you write it, and the text names Pi's keys without the prefix.
+The [reference](../../docs/reference.md) lists every key against each harness.
 
 Example `settings.yaml`:
 
@@ -203,19 +203,20 @@ frontmatter. A leading `---` block, if present, is literal prompt text.
 
 Supported `agents.<id>` settings:
 
-| Field         | Type                                  | Meaning                                                                                                             |
-| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `name`        | string                                | Optional display label. The filename stem remains the agent ID.                                                     |
-| `description` | string                                | Optional description shown in the selector.                                                                         |
-| `mode`        | `"primary"`, `"subagent"`, or `"all"` | Required. Where the agent is usable. See [Agent modes](#agent-modes).                                               |
-| `models`      | non-empty model-target array          | Required. Model, thinking, and optional env targets. See [Model targets and variants](#model-targets-and-variants). |
-| `variants`    | map of named subagent variants        | Optional model-target pools selected by the subagent tool.                                                          |
-| `tools`       | include/exclude map                   | Active tool declaration modifiers. See [Tools](#tools).                                                             |
-| `skills`      | resource selection map                | Loaded skills exposed to the agent prompt.                                                                          |
-| `extensions`  | resource selection map                | Extensions loaded only when Agency spawns a subagent.                                                               |
-| `flags`       | string array                          | Subagent spawning: extra CLI flags appended to the child spawn command.                                             |
-| `env`         | string-to-string map                  | Subagent spawning: base environment variables merged into the child process.                                        |
-| `metadata`    | free-form map                         | Arbitrary user data. The escape hatch for extra keys under strict validation.                                       |
+| Field           | Type                                  | Meaning                                                                                                             |
+| --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `name`          | string                                | Optional display label. The filename stem remains the agent ID.                                                     |
+| `description`   | string                                | Optional description shown in the selector.                                                                         |
+| `harnesses`     | array of `pi` and `claude`            | Optional. The harnesses the agent is for. Absent means every harness.                                               |
+| `mode`          | `"primary"`, `"subagent"`, or `"all"` | Required. Where the agent is usable. See [Agent modes](#agent-modes).                                               |
+| `pi.models`     | non-empty model-target array          | Required. Model, thinking, and optional env targets. See [Model targets and variants](#model-targets-and-variants). |
+| `pi.variants`   | map of named subagent variants        | Optional model-target pools selected by the subagent tool.                                                          |
+| `pi.tools`      | include/exclude map                   | Active tool declaration modifiers. See [Tools](#tools).                                                             |
+| `pi.skills`     | resource selection map                | Loaded skills exposed to the agent prompt.                                                                          |
+| `pi.extensions` | resource selection map                | Extensions loaded only when Agency spawns a subagent.                                                               |
+| `pi.flags`      | string array                          | Subagent spawning: extra CLI flags appended to the child spawn command.                                             |
+| `pi.env`        | string-to-string map                  | Subagent spawning: base environment variables merged into the child process.                                        |
+| `metadata`      | free-form map                         | Arbitrary user data. The escape hatch for extra keys under strict validation.                                       |
 
 `mode` and a non-empty `models` array are required after global and project
 settings merge. The remaining defaults are applied after that merge:
@@ -225,12 +226,12 @@ settings merge. The remaining defaults are applied after that merge:
 
 `extensions`, `flags`, and `env` apply when the agent is spawned as a subagent.
 
-A subagent can set its base permission modes through `env`:
+A subagent can configure its extensions through `env`, such as the mode of a
+permission extension:
 
 ```yaml
 pi.env:
-  PI_PERMISSION_WRITE_MODE: ask
-  PI_PERMISSION_BASH_MODE: ask
+  MY_EXT_PERMISSION_MODE: ask
 ```
 
 These values apply only to Agency-spawned child processes. They do not configure
@@ -276,11 +277,9 @@ pi.models:
   - model: openai/gpt-5.6-sol
     thinking: high
     env:
-      PI_PERMISSION_BASH_MODE: allow
-      PI_PERMISSION_WRITE_MODE: allow
+      MY_EXT_PERMISSION_MODE: allow
 pi.env:
-  PI_PERMISSION_BASH_MODE: ask
-  PI_PERMISSION_WRITE_MODE: ask
+  MY_EXT_PERMISSION_MODE: ask
 ```
 
 Target values override matching base `env` values. Agency's control variables
@@ -531,10 +530,12 @@ and `render` partials remain available.
 
 ### Resource ownership
 
-Give each resource one home. Capture shared partial output in these named
-sections instead of emitting the same resources into the base:
+Give each resource one home. When your templates share partials that render
+resources, capture their output in these named sections instead of emitting the
+same resources into the base. Agency ships no partials, so the names below are
+examples of ones you write:
 
-| Shared partial    | Section name      | Ownership                                                            |
+| Your partial      | Section name      | Ownership                                                            |
 | ----------------- | ----------------- | -------------------------------------------------------------------- |
 | `subagents-v2`    | `subagents`       | Agency's catalog adds a new section.                                 |
 | `skills`          | `skills`          | Custom skill content replaces Pi's generated section.                |
@@ -1036,7 +1037,10 @@ Behavior:
   down.
 - **Parent-only.** Not registered in subagent sessions — recursion is off.
 - **Cleanup.** On session shutdown, running children are killed and sockets
-  closed. Continuation dirs persist for post-mortem and age-based pruning.
+  closed. Continuation dirs persist for post-mortem. When a primary session
+  starts, Agency deletes every continuation dir, from the tool or the CLI, that
+  has not changed in 365 days, with its prompts, transcript, and saved
+  responses.
 
 Live in-UI child status is not yet wired.
 
@@ -1093,8 +1097,8 @@ Behavior:
 - **Output.** `start` and `continue` print the ID (`--json` adds the session
   path). `wait` prints each result as it lands, using the subagent tool's size
   limit for `response-<invocation>.md`. It exits 1 if any subagent failed or was
-  lost, and 124 on `--timeout`, leaving the rest running. The session path works
-  with `pis read` and `pis outline`.
+  lost, and 124 on `--timeout`, leaving the rest running. The session path is a
+  Pi session file in JSONL.
 
 ## Minimal example
 

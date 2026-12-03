@@ -231,14 +231,14 @@ async function loadAgencySettingsInDir(
     if (cause instanceof z.ZodError) {
       const pretty = z.prettifyError(cause);
       throw new TypeError(
-        `Invalid agency settings in ${settingsPath}:\n\n${pretty}`,
+        `Invalid Agency settings in ${settingsPath}:\n\n${pretty}`,
         {cause},
       );
     }
 
     const msg = errorMessage(cause);
     throw new SyntaxError(
-      `Invalid agency settings YAML in ${settingsPath}: ${msg}`,
+      `Invalid Agency settings YAML in ${settingsPath}: ${msg}`,
       {cause},
     );
   }

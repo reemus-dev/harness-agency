@@ -26,8 +26,9 @@ const GUIDE = unindent`
   stop collects it, so a finished subagent stays in list until then. Results
   stay readable after the tab closes: run wait on the same ID again.
 
-  Each subagent is a full Pi session in a multiplexer tab, under the Pi
-  permission system. Approval prompts appear in its tab. A caller inside Rex
+  Each subagent is a full Pi session in a multiplexer tab, with the extensions
+  its agent selects. Their prompts, such as a permission extension's approvals,
+  appear in its tab. A caller inside Rex
   starts subagents in Rex, any other caller in Herdr, which must be running.
   wait and stop work from anywhere.
 
@@ -49,12 +50,11 @@ const GUIDE = unindent`
     pi-agency start explorer "…" -- --model openai-codex/gpt-6-astra --thinking low
 
   Env vars set when calling start or continue win over the agent's env for
-  the keys the agent declares, e.g. PI_PERMISSION_BASH_MODE=ask pi-agency start …
+  the keys the agent declares, e.g. MY_EXT_PERMISSION_MODE=ask pi-agency start …
 
   ## Read a transcript
 
-  wait and status print the session path. Pass it to pis:
-    pis outline <session>
+  wait and status print the session path, a Pi session file in JSONL.
 `;
 
 const RECEIPT_OUTPUT = unindent`
@@ -66,8 +66,10 @@ const RECEIPT_OUTPUT = unindent`
     arguments, and values Pi would ignore are rejected.
 
   OUTPUT
-    The subagent ID on stdout, once the child's control socket is up, so
-    startup failures fail this command. --json prints a receipt instead:
+    The subagent ID on stdout, once the child's control socket is up, so a
+    child that fails to start fails this command. A child that starts but
+    cannot activate its agent reports the failure through wait. --json prints a
+    receipt instead:
     {"id", "agent", "invocation", "session"}. The child keeps running in its
     tab; collect it with wait or stop.
 `;
@@ -168,42 +170,82 @@ const showUsage: NonNullable<RunMainOptions["showUsage"]> = async (
 
 const HELP_FLAGS = new Set(["help", "h"]);
 const PI_ARGS_COMMANDS = new Set(["start", "continue"]);
+/** Commands whose one positional takes any number of values. */
+const VARIADIC_COMMANDS = new Set(["wait", "stop"]);
 
-/**
- * Citty ignores unknown options, which would silently drop a mistyped or
- * misplaced flag, such as a Pi flag given before `--`.
- */
-function unknownOptions(name: string, argv: readonly string[]): string[] {
+type CommandArgs = {
+  valueOptions: Set<string>;
+  flags: Set<string>;
+  maxPositionals: number;
+};
+
+function commandArgs(name: string): CommandArgs {
   const subCommands: Record<string, CommandDef<any> | undefined> =
     command.subCommands as Record<string, CommandDef<any>>;
-  const args = (subCommands[name]?.args ?? {}) as ArgsDef;
+  const args = Object.entries((subCommands[name]?.args ?? {}) as ArgsDef);
 
-  const known = new Set(HELP_FLAGS);
-  for (const [option, def] of Object.entries(args)) {
-    if (def.type !== "positional") known.add(option);
+  const valueOptions = new Set<string>();
+  const flags = new Set(HELP_FLAGS);
+  for (const [option, def] of args) {
+    if (def.type === "string") valueOptions.add(option);
+    else if (def.type !== "positional") flags.add(option);
+  }
+  const maxPositionals = VARIADIC_COMMANDS.has(name)
+    ? Infinity
+    : args.filter(([, def]) => def.type === "positional").length;
+
+  return {valueOptions, flags, maxPositionals};
+}
+
+/**
+ * Citty ignores unknown options and extra arguments, and gives an option with
+ * no value an empty one, so a mistyped or misplaced argument would run the
+ * command with defaults the caller did not mean.
+ */
+function argvProblem(name: string, argv: readonly string[]) {
+  const {valueOptions, flags, maxPositionals} = commandArgs(name);
+  const unknown: string[] = [];
+  const positionals: string[] = [];
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i] ?? "";
+    if (!arg.startsWith("-") || arg === "-") {
+      positionals.push(arg);
+      continue;
+    }
+
+    const [option = "", value] = arg.replace(/^--?/u, "").split("=", 2);
+    if (!valueOptions.has(option)) {
+      if (!flags.has(option.replace(/^no-/u, ""))) unknown.push(arg);
+      continue;
+    }
+    if (value !== undefined) continue;
+    const next = argv[i + 1];
+    if (next === undefined || (next.startsWith("-") && next !== "-")) {
+      return `${arg} needs a value`;
+    }
+    i++;
   }
 
-  return argv
-    .filter((arg) => arg.startsWith("-") && arg !== "-")
-    .filter((arg) => {
-      const option = arg.replace(/^--?(no-)?/u, "").split("=")[0] ?? "";
-      return !known.has(option);
-    });
+  const takesPrompt = PI_ARGS_COMMANDS.has(name);
+  if (unknown.length > 0) {
+    const hint = takesPrompt ? " Pass Pi flags after --." : "";
+    return `Unknown option ${unknown.join(", ")} for ${name}.${hint}`;
+  }
+  if (positionals.length > maxPositionals) {
+    const extra = positionals.slice(maxPositionals).join(" ");
+    const hint = takesPrompt ? " Quote a prompt that has spaces." : "";
+    return `Unexpected argument ${extra} for ${name}.${hint}`;
+  }
 }
 
 function validateArgv(cliArgs: readonly string[], piArgs: readonly string[]) {
   const [name = "", ...rest] = cliArgs;
-  const acceptsPiArgs = PI_ARGS_COMMANDS.has(name);
 
-  if (piArgs.length > 0 && !acceptsPiArgs) {
+  if (piArgs.length > 0 && !PI_ARGS_COMMANDS.has(name)) {
     return "Pi flags after -- are only accepted by start and continue";
   }
-
-  const unknown = unknownOptions(name, rest);
-  if (unknown.length === 0) return;
-
-  const hint = acceptsPiArgs ? " Pass Pi flags after --." : "";
-  return `Unknown option ${unknown.join(", ")} for ${name}.${hint}`;
+  return argvProblem(name, rest);
 }
 
 // Everything after `--` belongs to the child's pi command; citty would

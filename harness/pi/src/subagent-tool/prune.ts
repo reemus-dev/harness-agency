@@ -9,11 +9,11 @@ const DEFAULT_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
  * sessions store, then prunes the now-empty session/project parents.
  *
  * Best-effort: per-entry failures are swallowed so one unreadable dir never
- * aborts the sweep, and a missing root is a no-op. Safe to run fire-and-forget
- * on startup — the control socket no longer lives in this tree, so there is no
- * liveness concern.
+ * aborts the sweep, and a missing root is a no-op. Callers finish it before
+ * anything can continue a run, so it never removes a run in use.
  *
- * Layout walked: `<sessionsRoot>/<slug>/<stem>_<sid>/<continuationId>/`.
+ * Layout walked: `<sessionsRoot>/<cwd slug>/<group>/<continuationId>/`, where
+ * the group is the parent session's folder, or `cli` for runs the CLI started.
  */
 export async function pruneAgencySessions(options: {
   sessionsRoot: string;

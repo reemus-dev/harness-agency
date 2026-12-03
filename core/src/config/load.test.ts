@@ -500,13 +500,13 @@ describe("agency config loading", () => {
     const yaml = await tempAgency();
     await writeSettings(yaml.globalDir, "defaultAgent: [broken\n");
 
-    await expect(yaml.load()).rejects.toThrow(/Invalid agency settings YAML/u);
+    await expect(yaml.load()).rejects.toThrow(/Invalid Agency settings YAML/u);
 
     const envelope = await tempAgency();
     await writeSettings(envelope.globalDir, "agents: []\n");
 
     await expect(envelope.load()).rejects.toThrow(
-      /Invalid agency settings in/u,
+      /Invalid Agency settings in/u,
     );
   });
 });

@@ -135,7 +135,7 @@ function renderAgentFile(
 
 function renderError(agentId: string, cause: unknown) {
   return new Error(
-    `Agency: failed to render agent "${agentId}": ${errorMessage(cause)}`,
+    `Failed to render agent "${agentId}": ${errorMessage(cause)}`,
     {cause},
   );
 }

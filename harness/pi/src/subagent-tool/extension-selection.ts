@@ -10,6 +10,7 @@ import {
   type ResolvedResource,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import {isNodeSystemError} from "@reemus/harness-agency-core/utils/errors";
 import {readJsonFileIfExists} from "@reemus/harness-agency-core/utils/filesystem";
 import {isRecord} from "@reemus/harness-agency-core/utils/guards";
 import type {AgentSettings} from "../config.js";
@@ -200,10 +201,7 @@ async function resolveBlockedPaths(
         localPackageRoots.add(await canonicalPath(localPath));
       }
     } catch (error) {
-      if (
-        !(error instanceof Error && "code" in error && error.code === "ENOENT")
-      )
-        throw error;
+      if (!(isNodeSystemError(error) && error.code === "ENOENT")) throw error;
     }
   }
 
@@ -337,8 +335,7 @@ async function canonicalPath(file: string): Promise<string> {
   try {
     return await realpath(file);
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT")
-      return file;
+    if (isNodeSystemError(error) && error.code === "ENOENT") return file;
     throw error;
   }
 }

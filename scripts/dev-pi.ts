@@ -5,29 +5,12 @@
 
 import {spawn} from "node:child_process";
 import {piPreflight} from "../harness/pi/cli/pi-preflight.js";
-import {
-  AGENCY_CONTROL_SOCKET_ENV,
-  AGENCY_END_FILE_ENV,
-  AGENCY_PARENT_SESSION_ID_ENV,
-  AGENCY_PI_EXTENSION_ENV,
-  AGENCY_SUBAGENT_ID_ENV,
-} from "../harness/pi/src/constants.js";
+import {AGENCY_PI_EXTENSION_ENV} from "../harness/pi/src/constants.js";
 import {subagentAgency} from "../harness/pi/src/package-dir.js";
 
 const agency = subagentAgency();
 if (!agency.replaceInstalledAgency) {
   throw new TypeError(`Set ${AGENCY_PI_EXTENSION_ENV} to an Agency extension.`);
-}
-
-// Started from a subagent's shell, Pi would otherwise take over that
-// subagent's run.
-for (const name of [
-  AGENCY_SUBAGENT_ID_ENV,
-  AGENCY_CONTROL_SOCKET_ENV,
-  AGENCY_END_FILE_ENV,
-  AGENCY_PARENT_SESSION_ID_ENV,
-]) {
-  delete process.env[name];
 }
 
 // Discovery reads trust and offline mode from the same arguments Pi gets.

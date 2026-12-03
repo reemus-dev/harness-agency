@@ -135,8 +135,8 @@ What a file leaves unsaid has a default:
 | `/ag-prompt`                   | yes | yes         | Pi: previews the prompt an agent would render. Claude Code: compares the prompt the session sent with a fresh render, and lists Claude Code's sections |
 | `/ag-prompt-last`              | yes | no          | Shows the system prompt Pi last captured                                                                                                               |
 | `/ag-prompt-current`           | yes | no          | Captures the system prompt as it is now. It asks first, because the capture runs a model turn                                                          |
-| `/ag-set`                      | yes | no          | Selects an agent for the session                                                                                                                       |
-| `/ag-reload`                   | yes | no          | Reloads settings, agents, and templates                                                                                                                |
+| `/ag-set`                      | yes | no          | Selects an agent for the session. Shortcut `alt+a`                                                                                                     |
+| `/ag-reload`                   | yes | no          | Reloads settings, agents, and templates. Shortcut `alt+shift+r`                                                                                        |
 | `/ag-resources`, `/ag-context` | yes | no          | Show the session's resources and baseline context costs                                                                                                |
 | `subagent` tool                | yes | no          | Lets a primary agent start a subagent and collect its result                                                                                           |
 | `pi-agency` CLI                | yes | no          | Starts and collects Pi subagents from a shell: `agents`, `agent`, `start`, `continue`, `list`, `status`, `wait`, and `stop`                            |
@@ -146,10 +146,14 @@ On Claude Code an edit reaches the prompt in a new session, or after `/clear` or
 
 ## Environment variables
 
-| Variable               | Pi  | Claude Code | Meaning                                                                                                                                  |
-| ---------------------- | --- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENCY_DIR`           | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                                                                                 |
-| `AGENCY_AGENT_ID`      | yes | no          | The agent a primary Pi session starts with, for that run alone                                                                           |
-| `AGENCY_SUBAGENT_ID`   | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts                                                       |
-| `AGENCY_PI_EXTENSION`  | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:*` tasks set it       |
-| `AGENCY_PROJECT_TRUST` | yes | no          | Agency's project trust decision and the folder it holds for. Agency sets it for each child it starts, and keeps it across Pi's `/reload` |
+| Variable                   | Pi  | Claude Code | Meaning                                                                                                                                  |
+| -------------------------- | --- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENCY_DIR`               | yes | yes         | The global Agency folder, in place of `~/.agents/agency`                                                                                 |
+| `AGENCY_AGENT_ID`          | yes | no          | The agent a primary Pi session starts with, for that run alone                                                                           |
+| `AGENCY_SUBAGENT_ID`       | yes | no          | The agent a Pi session runs as a subagent. Agency sets it for each child it starts                                                       |
+| `AGENCY_SUBAGENT_PID`      | yes | no          | The process that runs a subagent. A Pi started from the subagent's shell sees that the run is not its own                                |
+| `AGENCY_PARENT_SESSION_ID` | yes | no          | The session of the Pi that started a subagent. Agency sets it for each child the subagent tool starts                                    |
+| `AGENCY_CONTROL_SOCKET`    | yes | no          | The socket a subagent's parent controls it through. Agency sets it for each child it starts                                              |
+| `AGENCY_END_FILE`          | yes | no          | The file a subagent writes its final status to. Agency sets it for each child it starts                                                  |
+| `AGENCY_PI_EXTENSION`      | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:*` tasks set it       |
+| `AGENCY_PROJECT_TRUST`     | yes | no          | Agency's project trust decision and the folder it holds for. Agency sets it for each child it starts, and keeps it across Pi's `/reload` |

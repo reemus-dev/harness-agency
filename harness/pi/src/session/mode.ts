@@ -10,6 +10,7 @@ import {
   AGENCY_END_FILE_ENV,
   AGENCY_PARENT_SESSION_ID_ENV,
   AGENCY_SUBAGENT_ID_ENV,
+  AGENCY_SUBAGENT_PID_ENV,
 } from "../constants.js";
 import type {AgentRuntime} from "./runtime.js";
 
@@ -44,7 +45,7 @@ export type AgencyModeConfig =
  */
 export type AgencyReapplyResult = "applied" | "keep-existing";
 
-export type AgencyModeHandlers = {
+type AgencyModeHandlers = {
   /** Applies the session's agent when the runtime is created. */
   activate(runtime: AgentRuntime, ctx: ExtensionContext): Promise<void>;
   /** Re-applies the agent after a config reload. */
@@ -64,16 +65,25 @@ export type AgencyMode = AgencyModeConfig & AgencyModeHandlers;
  * environment could not be honored. Primary mode never fails, so a
  * `subagent-invalid` result is the sole failure and is always subagent-scoped.
  */
-export type ModeResolution =
+type ModeResolution =
   | AgencyModeConfig
   | {kind: "subagent-invalid"; reason: string};
 
-/** Derives the session mode from the Agency subagent environment. */
+/**
+ * Derives the session mode from the Agency subagent environment. The first
+ * process to read a subagent's environment claims the run, so the same process
+ * finds it again after Pi's `/reload`, and a Pi started from its shell does
+ * not.
+ */
 export function resolveAgencyModeConfig(
   env: NodeJS.ProcessEnv,
   argv: string[] = [],
 ): ModeResolution {
-  const subagentId = env[AGENCY_SUBAGENT_ID_ENV]?.trim();
+  const pid = String(process.pid);
+  const owner = env[AGENCY_SUBAGENT_PID_ENV] ?? pid;
+  const subagentId =
+    owner === pid ? env[AGENCY_SUBAGENT_ID_ENV]?.trim() : undefined;
+  if (subagentId) env[AGENCY_SUBAGENT_PID_ENV] = pid;
 
   if (!subagentId) {
     const agentId = env[AGENCY_AGENT_ID_ENV]?.trim() || undefined;

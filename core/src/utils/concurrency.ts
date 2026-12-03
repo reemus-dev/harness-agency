@@ -30,7 +30,7 @@ export type FileSlotLockBackend = {
   ): Promise<() => Promise<void>>;
 };
 
-export type FileSlotLimiterOptions = {
+type FileSlotLimiterOptions = {
   /** Stable name shared by every process that should contend for the same slots. */
   name: string;
   slots: number;
@@ -42,21 +42,19 @@ export type FileSlotLimiterOptions = {
   lockBackend?: FileSlotLockBackend;
 };
 
-export type FileSlotAcquireOptions = {
+type FileSlotAcquireOptions = {
   signal?: AbortSignal;
 };
 
-export type FileSlotLease = {
+type FileSlotLease = {
   slot: number;
   filePath: string;
   release(): Promise<void>;
 };
 
-export type FileSlotOperation<Result> = (
-  lease: FileSlotLease,
-) => Promise<Result>;
+type FileSlotOperation<Result> = (lease: FileSlotLease) => Promise<Result>;
 
-export type FileSlotLimiter = {
+type FileSlotLimiter = {
   acquire(options?: FileSlotAcquireOptions): Promise<FileSlotLease>;
   run<Result>(
     options: FileSlotAcquireOptions,

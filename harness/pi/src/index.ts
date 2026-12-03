@@ -115,16 +115,8 @@ async function startPrimarySession(
       sessionStartReason,
     );
   } catch (cause) {
-    const errMsg = errorMessage(cause);
-
     // Primary mode: config errors never fatal
-    let msg = `Agency config error:\n${errMsg}`;
-    if (cause instanceof Error) {
-      msg += `\n`;
-      msg += `\nError Name: ${cause.name}`;
-      msg += `\nError Stack: ${cause.stack}`;
-    }
-    ctx.ui.notify(msg, "warning");
+    ctx.ui.notify(`Agency config error:\n${errorMessage(cause)}`, "warning");
   }
 }
 

@@ -26,6 +26,9 @@ const SMOKE_FILE_SENTINEL = "AGENCY_CLI_E2E_SENTINEL_3b91d4";
 const TEST_TIMEOUT_MS = 360_000;
 const WAIT_TIMEOUT_MS = 180_000;
 const POLL_INTERVAL_MS = 250;
+// The agent lives in a scratch project, and Pi asks before trusting a project
+// by default, so every call that loads the agent approves it.
+const APPROVE_PROJECT = ["--approve"];
 
 type CliResult = {code: number; stdout: string; stderr: string};
 
@@ -54,6 +57,7 @@ describe.skipIf(!RUN_E2E)("pi-agency CLI E2E (real Pi)", () => {
           "--cwd",
           project.cwd,
           "--",
+          ...APPROVE_PROJECT,
           "--thinking",
           "high",
         ],
@@ -75,10 +79,16 @@ describe.skipIf(!RUN_E2E)("pi-agency CLI E2E (real Pi)", () => {
         agentId: project.agentId,
         cwd: project.cwd,
         thinking: "high",
-        piArgs: ["--thinking", "high"],
+        piArgs: [...APPROVE_PROJECT, "--thinking", "high"],
       });
 
-      const early = await cli(["continue", id, "Too early"]);
+      const early = await cli([
+        "continue",
+        id,
+        "Too early",
+        "--",
+        ...APPROVE_PROJECT,
+      ]);
       expect(early.code).toBe(1);
       expect(early.stderr).toContain("has not been collected");
 
@@ -102,6 +112,8 @@ describe.skipIf(!RUN_E2E)("pi-agency CLI E2E (real Pi)", () => {
         "continue",
         id,
         "Repeat your previous reply exactly. No tools.",
+        "--",
+        ...APPROVE_PROJECT,
       ]);
       expect(continued).toMatchObject({code: 0, stdout: `${id}\n`});
 
@@ -123,6 +135,8 @@ describe.skipIf(!RUN_E2E)("pi-agency CLI E2E (real Pi)", () => {
         "--cwd",
         project.cwd,
         "Use bash to run exactly: sleep 60. Then reply DONE.",
+        "--",
+        ...APPROVE_PROJECT,
       ]);
       expect(started.code).toBe(0);
       const id = started.stdout.trim();
