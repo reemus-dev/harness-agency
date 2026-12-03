@@ -35,15 +35,22 @@ import {
 
 const TOOL_NAME = "subagent";
 const TOOL_LABEL = "Subagent";
-const TOOL_DESCRIPTION =
-  "Run an Agency subagent in a new or continued isolated Pi session and return its final result";
+const TOOL_DESCRIPTION = [
+  "Run an Agency subagent in an isolated Pi session and return its final message.",
+  "The call blocks until the subagent finishes.",
+  "Parallel calls run separate conversations at the same time.",
+  "The subagent sees only the prompt, not this conversation.",
+  "The result ends with a continuation id.",
+  "Pass it as continuationId to follow up in the same conversation, which runs one call at a time.",
+  "A response too large to return is saved to a file, and the result gives its path.",
+].join(" ");
 const PROMPT_SNIPPET =
   "Delegate a self-contained task to a specialized Agency subagent";
 const PROMPT_GUIDELINES = [
   "Use subagent for isolated research, review, or implementation tasks that can complete without the parent conversation context.",
   "Give a new subagent conversation all required file paths, constraints, and acceptance criteria in the prompt.",
   "Continue an earlier subagent when following up on its work or asking it to verify prior findings. Start a new conversation when independence matters.",
-  "Choose an agent id from the Agency catalog and only use agents that are not primary-only.",
+  "Choose an agent id from the available subagents.",
   "For a new conversation, select an optional variant from that subagent's descriptions when the task warrants it.",
 ];
 const STATUS_UPDATE_INTERVAL_MS = 1000;
@@ -53,7 +60,10 @@ const STATUS_UPDATE_TIMEOUT_MS = 1000;
 
 const SubagentToolParamsSchema = T.Object(
   {
-    agentId: T.String({description: "Agent id to run as a subagent"}),
+    agentId: T.String({
+      description:
+        "Id of an agent that can run as a subagent. An unknown id returns the available ids",
+    }),
     prompt: T.String({
       description:
         "Instructions for this invocation. New conversations need all required context",
