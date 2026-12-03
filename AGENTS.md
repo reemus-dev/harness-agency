@@ -117,7 +117,8 @@ Tests sit beside their source, with two exceptions:
   `claude plugin test`, in the mod runtime, and stand in for the engine and the
   script.
 
-`mise run fix` applies oxlint's safe fixes and formats. npm installs exact
+`mise run lint` applies oxlint's safe fixes, `mise run format` formats, and
+`mise run fix` runs both. Their `:check` forms only report. npm installs exact
 versions published at least 3 days ago, set in `.npmrc`.
 
 The end-to-end suites start real Pi sessions in Rex or Herdr tabs and call a

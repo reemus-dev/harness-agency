@@ -20,7 +20,7 @@ depends = ["check:node", "check:claude"]
 
 [tasks."check:node"]
 description = "Run the checks that need only Node: typecheck, lint, formatting, tests and the built packages"
-depends = ["typecheck", "lint", "format:check", "test", "check:packed"]
+depends = ["typecheck", "lint:check", "format:check", "test", "check:packed"]
 
 [tasks."check:claude"]
 description = "Typecheck and test the mod's hooks, which needs Claude Code with mod support"
@@ -38,14 +38,6 @@ description = "Have Claude Code write its mod API types into harness/claude"
 # Loading the mod writes the types. /cost answers without a model call.
 run = "claude -p /cost --plugin-dir harness/claude >/dev/null"
 env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
-
-[tasks.lint]
-description = "Lint the TypeScript without modifying files"
-run = "oxlint"
-
-[tasks."format:check"]
-description = "Check formatting of repository files without modifying them"
-run = "oxfmt --check"
 
 # ── Build ───────────────────────────────────────────────────────────────────
 
@@ -88,12 +80,24 @@ run = "node scripts/check-packed.ts"
 description = "Run the tests that run in Node"
 run = "vitest run"
 
-# ── Fixes ───────────────────────────────────────────────────────────────────
+# ── Lint and format ─────────────────────────────────────────────────────────
 
-[tasks.fix]
-description = "Apply oxlint's safe fixes, then format repository files"
-run = ["oxlint --fix", { task = "format" }]
+[tasks.lint]
+description = "Apply oxlint's safe fixes to the TypeScript and report the rest"
+run = "oxlint --fix"
+
+[tasks."lint:check"]
+description = "Lint the TypeScript without modifying files"
+run = "oxlint"
 
 [tasks.format]
 description = "Format repository files"
 run = "oxfmt"
+
+[tasks."format:check"]
+description = "Check formatting of repository files without modifying them"
+run = "oxfmt --check"
+
+[tasks.fix]
+description = "Lint, then format"
+run = [{ task = "lint" }, { task = "format" }]
