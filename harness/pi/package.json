@@ -18,7 +18,7 @@
     "directory": "harness/pi"
   },
   "bin": {
-    "pi-agency": "./dist/cli.mjs"
+    "pi-agency": "dist/cli.mjs"
   },
   "files": [
     "dist",
