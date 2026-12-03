@@ -12,6 +12,12 @@ node = "26.13.1"
 description = "Install the locked dependencies into node_modules"
 run = "npm ci"
 
+[tasks."claude:types"]
+description = "Have Claude Code write its mod API types into harness/claude"
+# Loading the mod writes the types. /cost answers without a model call.
+run = "claude -p /cost --plugin-dir harness/claude >/dev/null"
+env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
+
 # ── Checks ──────────────────────────────────────────────────────────────────
 
 [tasks.check]
@@ -33,11 +39,14 @@ run = ["tsc -p harness/claude", "claude plugin test harness/claude"]
 description = "Typecheck the TypeScript that runs in Node"
 run = "tsc"
 
-[tasks."claude:types"]
-description = "Have Claude Code write its mod API types into harness/claude"
-# Loading the mod writes the types. /cost answers without a model call.
-run = "claude -p /cost --plugin-dir harness/claude >/dev/null"
-env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
+[tasks.test]
+description = "Run the tests that run in Node"
+run = "vitest run"
+
+[tasks."check:packed"]
+description = "Check what each package would publish, and that its built files run"
+depends = ["build"]
+run = "node scripts/check-packed.ts"
 
 # ── Build ───────────────────────────────────────────────────────────────────
 
@@ -68,17 +77,6 @@ depends = ["build"]
 raw = true
 env = { CLAUDE_CODE_PLUGIN_DIR_WATCH = "1" }
 run = 'cd "$MISE_ORIGINAL_CWD" && claude --plugin-dir "{{config_root}}/harness/claude"'
-
-[tasks."check:packed"]
-description = "Check what each package would publish, and that its built files run"
-depends = ["build"]
-run = "node scripts/check-packed.ts"
-
-# ── Tests ───────────────────────────────────────────────────────────────────
-
-[tasks.test]
-description = "Run the tests that run in Node"
-run = "vitest run"
 
 # ── Lint and format ─────────────────────────────────────────────────────────
 
