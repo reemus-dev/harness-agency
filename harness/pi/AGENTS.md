@@ -31,7 +31,7 @@ build on top of the agent definitions.
 - `config.ts` and `prompt/` never read the session mode — keep options generic
   and let the caller decide behavior.
 - `session/` may dispatch on mode but never owns one mode's behavior. Behavior
-  bodies live in `modes/` and are injected (see `AgentActivation`).
+  bodies live in `modes/` and are injected (see `AgencyMode` in `mode.ts`).
 - `modes/` holds each mode's behavior in a `<mode>-`prefixed file (one mode per
   file, never cross-importing between modes).
 - Dependency direction: `config.ts`, `prompt/` ← `session/` ← `modes/` ←
