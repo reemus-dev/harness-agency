@@ -1,6 +1,6 @@
 {
   "name": "@reemus/pi-agency",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Swappable agent definitions and subagents for Pi, with a CLI that runs Pi subagents from any shell",
   "keywords": [
     "agents",
