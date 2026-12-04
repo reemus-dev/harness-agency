@@ -5,6 +5,12 @@
   "bracketSameLine": true,
   "proseWrap": "always",
   "jsdoc": true,
+  "overrides": [
+    {
+      "files": ["**/CHANGELOG.md"],
+      "options": {"proseWrap": "never"}
+    }
+  ],
   "sortImports": {
     "newlinesBetween": false,
     "customGroups": [

@@ -82,7 +82,7 @@ A project's `.agents/agency` can give an agent flags, environment variables, and
 extensions that run when a subagent starts. Agency therefore reads it only in a
 project Pi trusts. Pi asks about trust only when a folder holds a resource it
 protects, such as `.pi/settings.json` or `.agents/skills`, and trusts any other
-folder without asking. So Agency decides when a session starts, in this order:
+folder without asking. So Agency decides for itself, in this order:
 
 1. `--approve` or `--no-approve` given to Pi.
 2. Pi's own decision, when Pi found a protected resource. A "trust once" answer
@@ -92,8 +92,12 @@ folder without asking. So Agency decides when a session starts, in this order:
 
 In a project it does not trust, Agency loads the global config alone, so an
 agent the project overrides runs as the global agent, and the project's own
-agents are absent. A notice says so at startup and on `/ag-reload`. Run `/trust`
-and restart Pi to load the project's config. A subagent follows its parent's
+agents are absent. A notice says so in a primary session at startup and on
+`/ag-reload`. Run `/trust` and restart Pi to load the project's config.
+
+A primary session decides afresh each time Pi starts, so its own `--approve` or
+`--no-approve` always counts. It then keeps that decision across `/reload`,
+`/ag-reload`, a new session, resume, and fork. A subagent follows its parent's
 decision.
 
 ## Settings
@@ -459,11 +463,13 @@ missing, just as normal Pi startup can. Remote includes cannot be combined with
 exclusions and `--offline` because Pi does not expose its offline
 temporary-cache resolver independently.
 
-Filtered launches use the parent's [project trust](#project-trust) decision,
-which `--approve` or `--no-approve` in the agent's `flags` or after `--` on the
-CLI replaces. The same decision is passed to Pi, bypassing `project_trust`
-extension callbacks and interactive trust prompts for these launches. Launches
-without exclusions retain Pi's normal trust behavior.
+Filtered launches give Pi the parent's [project trust](#project-trust) decision,
+bypassing `project_trust` extension callbacks and interactive trust prompts.
+Launches without exclusions retain Pi's normal trust behavior.
+
+`--approve` or `--no-approve` in the agent's `flags` or after `--` on the CLI
+changes what Pi trusts in the child. It does not change which Agency config the
+child reads, which always follows the parent's decision.
 
 ## Prompt composition
 
@@ -901,13 +907,14 @@ Replies:
   completion. Clients wait for the terminal `end` event.
 - `start` hands the child its task: the prompt file to submit as the user's
   message. The child submits it once its agent is active and Pi has finished
-  starting up, and replies `ok: true` once the task's run begins. It replies
-  `ok: false` when its Agency version differs from `agencyVersion`, when
-  activation failed, when it already has its task, or when an abort or session
-  end comes first. Pi shows a rejected submission, such as a missing model, only
-  in its own UI, so the child never replies and the parent's deadline applies. A
-  parent launches the child with no prompt, so a child without a working Agency
-  never runs the task.
+  starting up, and replies `ok: true` once Pi starts the task's run. It replies
+  `ok: false` when activation failed, when it already has its task, or when an
+  abort or session end comes first. A request from another Agency version fails
+  with both versions in the error, before the rest of the request is read. Pi
+  shows a rejected submission, such as a missing model, only in its own UI, so
+  the child never replies and the parent's deadline applies. A parent launches
+  the child with no prompt, so a child without a working Agency never runs the
+  task.
 - Invalid requests with an `id` receive `ok: false` error replies.
 
 The child broadcasts at most one terminal event to connected clients. Agent
@@ -1046,12 +1053,17 @@ Behavior:
   variant, model, and thinking level when applicable. Output over 50 KB or 2000
   lines is written to `response-<invocation>.md`. Smaller output remains in the
   tool result and Pi session.
-- **Storage.** Continuation directories retain the existing
-  `<cwd>/<parent-session>/<continuationId>` hierarchy. Prompts are stored as
+- **Storage.** Continuation directories live under
+  `<global Agency folder>/sessions/<cwd slug>/<parent session folder>/<continuationId>`,
+  where the slug is Pi's own for the working directory. Prompts are stored as
   `prompt-1.md`, `prompt-2.md`, and so on beside the shared `session.jsonl`, and
   each invocation's child writes `end-1.json`, `end-2.json`, and so on.
   `state.json` stores the selected target's env overrides for later invocations.
   Durable data files use owner-only permissions.
+- **Runtime files.** Control sockets, child stderr logs, and file locks live in
+  `/tmp/pi-agency-<uid>`, which only your account may access. Agency stops with
+  an error naming the folder when it exists with another owner or wider
+  permissions.
 - **Failure.** A child-side abort surfaces as `failed` / `agent_aborted`. Parent
   abort (Escape) or socket loss ends the call with an error and tears the child
   down.
@@ -1067,7 +1079,8 @@ Behavior:
 `pi-agency` is a second parent for the same children, usable from any shell. It
 splits the subagent tool's single blocking call into separate commands, so a
 caller can start several subagents, check on them, and collect them later. Run
-`pi-agency --help` for the command reference and a usage guide.
+`pi-agency --help` for the command reference and a usage guide, and
+`pi-agency --version` for the version.
 
 It needs Node 24 or newer and the `pi` on your `PATH`. A child runs the Agency
 that Pi loads, so install the same version in both:
@@ -1107,11 +1120,12 @@ Behavior:
   `--no-approve` after `--` on `start` and `continue`, then a saved decision,
   then `defaultProjectTrust`. The CLI cannot ask extensions that decide trust.
   In a project it does not trust, it uses the global config and says so on
-  stderr. Asking Pi takes about half a second, and only a project with
-  `.agents/agency` needs it.
-- **Storage.** Runs live under `<cwd>/cli/<continuationId>` in the same sessions
-  root, with the same files as tool runs plus a `run-<invocation>.json` record
-  holding the agent, model, the tab's multiplexer and IDs, and paths. IDs
+  stderr. `start` and `continue` always ask Pi, since the child and its own
+  subagents follow the answer. `agents` and `agent` ask only for a project with
+  `.agents/agency`. Asking Pi takes about half a second.
+- **Storage.** Runs live under `<cwd slug>/cli/<continuationId>` in the same
+  sessions root, with the same files as tool runs plus a `run-<invocation>.json`
+  record holding the agent, model, the tab's multiplexer and IDs, and paths. IDs
   resolve across all projects, so only commands that load agents or filter runs
   take `--cwd`.
 - **Pi flags.** Arguments after `--` on `start` or `continue` are appended to
@@ -1120,7 +1134,8 @@ Behavior:
   its env applies. Pi's own parser validates the flags first, rejecting values
   Pi would ignore, extra prompt arguments, and flags Agency controls
   (`--session`, `--continue`, `--resume`, `--fork`, `--mode`, `--print`, and
-  similar). Unknown CLI options are rejected rather than ignored.
+  similar). Unknown CLI options are rejected rather than ignored, and so is any
+  option before the command other than `--help` and `--version`.
 - **Caller env.** Variables set in the caller's environment win over the agent's
   and target's env, but only for keys those declare, and only for that
   invocation; they are not stored in `state.json`. Agency's own `AGENCY_*`

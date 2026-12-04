@@ -338,12 +338,15 @@ describe("SubagentSession", () => {
     expect(ctx.abort).toHaveBeenCalledTimes(1);
   });
 
-  test("start rejects a parent of another Agency version", async () => {
+  test("start rejects a parent of another Agency version, whatever else it sends", async () => {
     const sendPrompt = vi.fn();
     const {session, client} = await startSession({sendPrompt});
     session.markReady();
 
-    await sendRequest(client, await startRequest("start-1", "0.0.0-other"));
+    const request = await startRequest("start-1", "0.0.0-other");
+    client.write(
+      `${JSON.stringify({...request, v: 2, data: {...request.data, prompt: TASK}})}\n`,
+    );
 
     await expect(readJsonLine(client)).resolves.toMatchObject({
       id: "start-1",
@@ -365,12 +368,30 @@ describe("SubagentSession", () => {
     await expect(noReplyWithin(reply)).resolves.toBe(true);
     expect(sendPrompt).not.toHaveBeenCalled();
 
+    // A run that starts before the task is submitted is not the task's.
+    session.onRunStarting();
     session.markReady();
     await vi.waitFor(() => expect(sendPrompt).toHaveBeenCalledWith(TASK));
     expect(replied).toBe(false);
 
-    session.onAgentStart();
+    session.onRunStarting();
     await expect(reply).resolves.toMatchObject({id: "start-1", ok: true});
+  });
+
+  test("start fails with the reason when Agency cannot start", async () => {
+    const sendPrompt = vi.fn();
+    const ctx = fakeContext();
+    const {session, client} = await startSession({ctx, sendPrompt});
+
+    await sendRequest(client, await startRequest("start-1"));
+    session.failStartup(ctx, "Cannot activate subagent scout");
+
+    await expect(readJsonLine(client)).resolves.toMatchObject({
+      id: "start-1",
+      ok: false,
+      error: expect.stringContaining("Cannot activate subagent scout"),
+    });
+    expect(sendPrompt).not.toHaveBeenCalled();
   });
 
   test("abort before Pi is ready cancels the pending task", async () => {

@@ -29,7 +29,7 @@ async function answer(): Promise<HelperReply> {
 
     if (request.kind === "trust") {
       const {cwd, piArgs} = request;
-      return {ok: true, trusted: projectTrusted(cwd, trustOverride(piArgs))};
+      return {ok: true, trusted: trustOverride(piArgs) ?? projectTrusted(cwd)};
     }
 
     const {kind: _kind, piArgs, ...launch} = request;
@@ -43,7 +43,6 @@ async function answer(): Promise<HelperReply> {
       extensions: await resolveExtensionSelection({
         ...launch,
         flags: [...launch.flags, ...piArgs],
-        projectTrusted: projectTrusted(launch.cwd),
       }),
     };
   } catch (error) {

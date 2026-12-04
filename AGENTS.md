@@ -91,7 +91,8 @@ package's `dist/` with the core and every dependency inlined:
 
 Install the toolchain with `mise install`, then the dependencies with
 `mise run install`. `.mise.toml` is the authority for commands and tool
-versions.
+versions. `node_modules/.bin` is not on `PATH`, so run a tool through a
+`mise run` task, or with `npx`.
 
 Run the complete gate:
 
@@ -100,7 +101,10 @@ mise run check
 ```
 
 It runs two groups, and each also runs alone: `check:node` needs only Node, and
-`check:claude` needs a Claude Code with mod support.
+`check:claude` needs a Claude Code with mod support. CI,
+`.github/workflows/ci.yml`, runs only `check:node`, on Linux. `check:claude`
+needs Claude Code, and `test:e2e` a multiplexer and a model, so the release task
+runs both locally.
 
 The mod's hooks typecheck and lint against API types that Claude Code writes
 when it loads the mod. Write them before the first `check:claude`, and again
@@ -139,22 +143,24 @@ Both packages and `plugin.json` share one version. To release one, add a
 mise run release <version>
 ```
 
-From a clean `main` that matches `origin/main`, it runs `check` and `test:e2e`,
-sets the version, commits, and pushes an annotated tag whose message is the two
-changelog entries. The tag starts `.github/workflows/release.yml`, which
-publishes each package through npm trusted publishing, skipping a version
-already on npm, and creates the GitHub release from the tag's message.
+`scripts/release.sh` runs it. From a clean `main` that matches `origin/main`, it
+runs `check` and `test:e2e`, sets the version, commits, and pushes an annotated
+tag whose message is the two changelog entries. If the push fails, it undoes its
+release commit and tag. The tag starts `.github/workflows/release.yml`, which
+refuses a tag that is not on `main`, publishes each package through npm trusted
+publishing, skipping a version whose page on registry.npmjs.org already exists,
+and creates the GitHub release from the tag's message.
 
 ### Run the working tree
 
 Run this checkout's Agency only through these tasks. Each runs in the folder you
 call it from and passes on extra arguments:
 
-| Task                                  | Starts                                                                                                      |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `mise run dev:pi`                     | Pi with `harness/pi/src/index.ts` in place of the installed Agency, and every other extension as configured |
-| `mise run dev:pi-agency -- <command>` | The `pi-agency` CLI from source                                                                             |
-| `mise run dev:claude`                 | A build, then Claude Code with this checkout's mod                                                          |
+| Task                                  | Starts                                                                                                                            |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run dev:pi`                     | Pi with `harness/pi/src/index.ts` in place of the installed Agency, and every other extension as configured (`scripts/dev-pi.ts`) |
+| `mise run dev:pi-agency -- <command>` | The `pi-agency` CLI from source                                                                                                   |
+| `mise run dev:claude`                 | A build, then Claude Code with this checkout's mod                                                                                |
 
 From another project, name the checkout: `mise -C <checkout> run dev:pi`.
 
@@ -164,8 +170,6 @@ From another project, name the checkout: `mise -C <checkout> run dev:pi`.
 - Never load `harness/pi` or its `dist/` into Pi. Pi binds a built file inside
   the checkout to the copy of Pi in `node_modules`, not to the running Pi. It
   binds TypeScript source to the running Pi.
-- Inside the checkout, mise puts `node_modules/.bin` first on `PATH`, so a bare
-  `pi` runs that copy of Pi, not the installed one.
 - The mod runs `dist/script.mjs`, so an edit outside `hooks/` needs
   `mise run build`. The task has Claude Code reload the mod when its folder
   changes.

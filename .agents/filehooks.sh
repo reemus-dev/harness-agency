@@ -15,8 +15,8 @@ cd "$(git -C "$(dirname -- "${files[0]}")" rev-parse --show-toplevel)"
 
 case $check in
   skip-node) test ! -d node_modules ;;
-  oxlint) mise exec -- oxlint --fix "${files[@]}" ;;
-  oxfmt) mise exec -- oxfmt --no-error-on-unmatched-pattern "${files[@]}" ;;
+  oxlint) node_modules/.bin/oxlint --fix "${files[@]}" ;;
+  oxfmt) node_modules/.bin/oxfmt --no-error-on-unmatched-pattern "${files[@]}" ;;
   tsc) mise run typecheck ;;
   *)
     echo "unknown check: $check" >&2

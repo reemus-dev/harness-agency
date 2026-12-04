@@ -1,10 +1,8 @@
-[env]
-_.path = ["{{config_root}}/node_modules/.bin"]
-
 [tools]
 # Listed before node so it takes precedence over the npm 11 that Node bundles.
 "aqua:npm/cli" = "12.2.3"
 node = "26.13.1"
+jq = "1.8.2"
 
 # ── Setup ───────────────────────────────────────────────────────────────────
 
@@ -40,8 +38,8 @@ description = "Typecheck, lint and test the mod's hooks, which needs Claude Code
 # own config and test runner. The config reads the API types that
 # `mise run claude:types` writes, which type-aware linting needs too.
 run = [
-  "tsc -p harness/claude/hooks",
-  "oxlint harness/claude/hooks harness/claude/tests",
+  "node_modules/.bin/tsc -p harness/claude/hooks",
+  "node_modules/.bin/oxlint harness/claude/hooks harness/claude/tests",
   "claude plugin test harness/claude",
 ]
 
@@ -52,17 +50,17 @@ run = "node scripts/check-packed.ts"
 
 [tasks.typecheck]
 description = "Typecheck the TypeScript that runs in Node"
-run = "tsc"
+run = "node_modules/.bin/tsc"
 
 [tasks.test]
 description = "Run the tests that run in Node"
-run = "vitest run"
+run = "node_modules/.bin/vitest run"
 
 [tasks."test:e2e"]
 description = "Run the tests that need a running Rex or Herdr, and those that also call a model"
 depends = ["build"]
 env = { AGENCY_E2E = "1" }
-run = "vitest run harness/pi/src/launchers/contract.test.ts harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts"
+run = "node_modules/.bin/vitest run harness/pi/src/launchers/contract.test.ts harness/pi/cli/e2e.test.ts harness/pi/src/subagent-tool/e2e.test.ts"
 
 # ── Lint and format ─────────────────────────────────────────────────────────
 
@@ -70,19 +68,19 @@ run = "vitest run harness/pi/src/launchers/contract.test.ts harness/pi/cli/e2e.t
 # API types.
 [tasks.lint]
 description = "Apply oxlint's safe fixes to the TypeScript that runs in Node and report the rest"
-run = "oxlint --fix --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
+run = "node_modules/.bin/oxlint --fix --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
 
 [tasks."lint:check"]
 description = "Lint the TypeScript that runs in Node without modifying files"
-run = "oxlint --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
+run = "node_modules/.bin/oxlint --ignore-pattern 'harness/claude/hooks/**' --ignore-pattern 'harness/claude/tests/**'"
 
 [tasks.format]
 description = "Format repository files"
-run = "oxfmt"
+run = "node_modules/.bin/oxfmt"
 
 [tasks."format:check"]
 description = "Check formatting of repository files without modifying them"
-run = "oxfmt --check"
+run = "node_modules/.bin/oxfmt --check"
 
 [tasks.fix]
 description = "Lint, then format"
@@ -91,26 +89,26 @@ run = [{ task = "lint" }, { task = "format" }]
 # ── Release ─────────────────────────────────────────────────────────────────
 
 [tasks.release]
-description = "Check everything, then set, commit, tag and push a version: mise run release <version>"
+description = "Check everything, then set, commit, tag and push a version"
+usage = 'arg "<version>" help="The version to release, as x.y.z"'
 raw = true
-run = "node scripts/release.ts"
+run = 'scripts/release.sh "$usage_version"'
 
 # ── Run from source ─────────────────────────────────────────────────────────
 # Each runs in the folder you call it from, even with `mise -C <checkout>`,
-# and passes on extra arguments. The Pi tasks take `node_modules/.bin` off PATH,
-# because it holds a copy of Pi that would stand in for yours.
+# and passes on extra arguments.
 
 [tasks."dev:pi"]
 description = "Start Pi with this checkout's Agency in place of the installed one"
 raw = true
 env = { AGENCY_PI_EXTENSION = "{{config_root}}/harness/pi/src/index.ts" }
-run = '''cd "$MISE_ORIGINAL_CWD" && PATH=$(printf ':%s:' "$PATH" | sed 's#:{{config_root}}/node_modules/\.bin:#:#g; s#^:##; s#:$##') exec "{{config_root}}/node_modules/.bin/jiti" "{{config_root}}/scripts/dev-pi.ts"'''
+run = '''cd "$MISE_ORIGINAL_CWD" && exec "{{config_root}}/node_modules/.bin/jiti" "{{config_root}}/scripts/dev-pi.ts"'''
 
 [tasks."dev:pi-agency"]
 description = "Run the pi-agency CLI from source. Its subagents load this checkout's Agency"
 raw = true
 env = { AGENCY_PI_EXTENSION = "{{config_root}}/harness/pi/src/index.ts" }
-run = '''cd "$MISE_ORIGINAL_CWD" && PATH=$(printf ':%s:' "$PATH" | sed 's#:{{config_root}}/node_modules/\.bin:#:#g; s#^:##; s#:$##') exec "{{config_root}}/node_modules/.bin/jiti" "{{config_root}}/harness/pi/cli/cli.ts"'''
+run = '''cd "$MISE_ORIGINAL_CWD" && exec "{{config_root}}/node_modules/.bin/jiti" "{{config_root}}/harness/pi/cli/cli.ts"'''
 
 [tasks."dev:claude"]
 description = "Build, then start Claude Code with this checkout's mod"

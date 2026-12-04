@@ -78,7 +78,11 @@ async function reloadRuntimeCommand(pi: ExtensionAPI, ctx: ExtensionContext) {
       return;
     }
 
-    runtime = await createRuntime(pi, ctx, mode, sessionProjectTrusted(ctx));
+    const projectTrusted = sessionProjectTrusted(ctx, {
+      argv: process.argv.slice(2),
+      followRecord: true,
+    });
+    runtime = await createRuntime(pi, ctx, mode, projectTrusted);
     ctx.ui.notify("Agency re-initialized");
   } catch (cause) {
     const errMsg = errorMessage(cause);
@@ -193,8 +197,12 @@ function registerLifecycle(
   // - resolve the mode (primary/subagent)
   // - create the runtime
   pi.on("session_start", async (event, ctx) => {
-    const mode = resolveAgencyModeConfig(process.env, process.argv.slice(2));
-    const projectTrusted = sessionProjectTrusted(ctx);
+    const argv = process.argv.slice(2);
+    const mode = resolveAgencyModeConfig(process.env, argv);
+    const projectTrusted = sessionProjectTrusted(ctx, {
+      argv,
+      followRecord: mode.kind !== "primary" || event.reason !== "startup",
+    });
 
     // Resume/Fork/New replaces the runtime and subagent session,
     // failed re-creation must not leave stale state behind.
@@ -242,6 +250,11 @@ function registerLifecycle(
     await stopSubagentSession();
   });
 
+  // A compaction that a prompt triggers, not one a user asked for.
+  pi.on("session_before_compact", (event) => {
+    if (event.reason !== "manual") subagent?.onRunStarting();
+  });
+
   pi.on("agent_start", () => {
     subagent?.onAgentStart();
   });
@@ -270,6 +283,8 @@ function registerLifecycle(
   // - check if any active agent is set
   // - render the active agent's system prompt
   pi.on("before_agent_start", async (event, ctx) => {
+    // The task is a user message, so a run an extension starts is not it.
+    if (event.messageType === "user") subagent?.onRunStarting();
     systemPromptRenderingFailed = false;
     sectionOrder = [];
     if (!runtime) return;

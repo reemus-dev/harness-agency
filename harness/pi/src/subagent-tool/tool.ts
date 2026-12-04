@@ -40,7 +40,7 @@ const TOOL_DESCRIPTION = [
   "The call blocks until the subagent finishes.",
   "Parallel calls run separate conversations at the same time.",
   "The subagent sees only the prompt, not this conversation.",
-  "The result ends with a continuation id.",
+  "The result includes a continuation id.",
   "Pass it as continuationId to follow up in the same conversation, which runs one call at a time.",
   "A response too large to return is saved to a file, and the result gives its path.",
 ].join(" ");

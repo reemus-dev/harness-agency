@@ -131,7 +131,7 @@ export class Subagent {
         .catch((cause: unknown) => {
           if (!(cause instanceof TimeoutError)) throw cause;
           throw new TypeError(
-            `The subagent's Pi did not begin its task within ${STARTUP_TIMEOUT_MS / 1000} s. Check that Pi has the subagent's model and credentials for it.`,
+            `The subagent did not start its task within ${STARTUP_TIMEOUT_MS / 1000} s. Pi rejects a task when the model or its credentials are missing, and shows why in the subagent's tab.`,
             {cause},
           );
         });

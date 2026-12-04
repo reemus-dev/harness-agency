@@ -67,7 +67,7 @@ export const startCommand = defineCommand({
 
       const models = selectModelPool(agent, args.variant);
       // Validate before the pool advances its round-robin cursor.
-      const preflight = await preflightFor(cwd, agent, piArgs);
+      const preflight = await preflightFor(cwd, agent, piArgs, projectTrusted);
       const prompt = await readPrompt(args.prompt);
 
       const modelTarget = await allocateModelTarget({
@@ -118,7 +118,12 @@ export const continueCommand = defineCommand({
         piArgs,
       );
 
-      const preflight = await preflightFor(found.cwd, agent, piArgs);
+      const preflight = await preflightFor(
+        found.cwd,
+        agent,
+        piArgs,
+        projectTrusted,
+      );
       const prompt = await readPrompt(args.prompt);
 
       // Two continues of one ID would both pass the collected check and
@@ -177,13 +182,19 @@ function selectModelPool(
   );
 }
 
-function preflightFor(cwd: string, agent: Agent, piArgs: readonly string[]) {
+function preflightFor(
+  cwd: string,
+  agent: Agent,
+  piArgs: readonly string[],
+  projectTrusted: boolean,
+) {
   return piPreflight({
     cwd,
     ...subagentAgency(),
     selection: agent.settings.extensions,
     flags: agent.settings.flags,
     piArgs: [...piArgs],
+    projectTrusted,
   });
 }
 

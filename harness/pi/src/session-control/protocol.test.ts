@@ -339,6 +339,15 @@ describe("control protocol", () => {
     );
   });
 
+  test("decodes an error reply from any protocol version", () => {
+    const reply = {v: 2, id: "1", type: "reply", ok: false, error: "No."};
+
+    expect(decodeControlReplyLine(JSON.stringify(reply))).toEqual({
+      ok: true,
+      value: reply,
+    });
+  });
+
   test("rejects unknown commands with a request id", () => {
     expectDecodeFailure(
       JSON.stringify({

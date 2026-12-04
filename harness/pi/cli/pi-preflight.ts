@@ -57,6 +57,8 @@ const LaunchRequestSchema = z.strictObject({
   flags: z.array(z.string()),
   /** The caller's extra Pi flags. */
   piArgs: z.array(z.string()),
+  /** The launch's trust decision, which a trust flag in the flags replaces. */
+  projectTrusted: z.boolean(),
 });
 
 const TrustRequestSchema = z.strictObject({

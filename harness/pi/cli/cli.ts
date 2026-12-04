@@ -65,6 +65,11 @@ const RECEIPT_OUTPUT = unindent`
     --continue, --resume, --fork, --mode, --print, ...), extra prompt
     arguments, and values Pi would ignore are rejected.
 
+  PROJECT TRUST
+    The project's .agents/agency is read only when Pi trusts the project. Put
+    --approve or --no-approve after -- to decide it for this launch. Otherwise
+    a decision saved by /trust in Pi, then defaultProjectTrust, applies.
+
   OUTPUT
     The subagent ID on stdout, once the child has begun its task. A child that
     cannot begin it fails this command and closes its tab. --json prints a
@@ -169,6 +174,8 @@ const showUsage: NonNullable<RunMainOptions["showUsage"]> = async (
 };
 
 const HELP_FLAGS = new Set(["help", "h"]);
+const ROOT_HELP_FLAGS = new Set(["--help", "-h"]);
+const ROOT_VERSION_FLAGS = new Set(["--version", "-v"]);
 const PI_ARGS_COMMANDS = new Set(["start", "continue"]);
 /** Commands whose one positional takes any number of values. */
 const VARIADIC_COMMANDS = new Set(["wait", "stop"]);
@@ -179,10 +186,10 @@ type CommandArgs = {
   maxPositionals: number;
 };
 
+const SUB_COMMANDS = command.subCommands as Record<string, CommandDef<any>>;
+
 function commandArgs(name: string): CommandArgs {
-  const subCommands: Record<string, CommandDef<any> | undefined> =
-    command.subCommands as Record<string, CommandDef<any>>;
-  const args = Object.entries((subCommands[name]?.args ?? {}) as ArgsDef);
+  const args = Object.entries((SUB_COMMANDS[name]?.args ?? {}) as ArgsDef);
 
   const valueOptions = new Set<string>();
   const flags = new Set(HELP_FLAGS);
@@ -214,11 +221,15 @@ function argvProblem(name: string, argv: readonly string[]) {
       continue;
     }
 
-    const [option = "", value] = arg.replace(/^--?/u, "").split("=", 2);
+    const body = arg.replace(/^--?/u, "");
+    const split = body.indexOf("=");
+    const option = split === -1 ? body : body.slice(0, split);
+    const value = split === -1 ? undefined : body.slice(split + 1);
     if (!valueOptions.has(option)) {
       if (!flags.has(option.replace(/^no-/u, ""))) unknown.push(arg);
       continue;
     }
+    if (value === "") return `${arg} needs a value`;
     if (value !== undefined) continue;
     const next = argv[i + 1];
     if (next === undefined || (next.startsWith("-") && next !== "-")) {
@@ -241,6 +252,13 @@ function argvProblem(name: string, argv: readonly string[]) {
 
 function validateArgv(cliArgs: readonly string[], piArgs: readonly string[]) {
   const [name = "", ...rest] = cliArgs;
+  if (!Object.hasOwn(SUB_COMMANDS, name)) {
+    // Citty reports an unknown command and prints help. It prints the version
+    // only when the flag stands alone, and otherwise runs the command after it.
+    if (!name.startsWith("-") || ROOT_HELP_FLAGS.has(name)) return;
+    if (ROOT_VERSION_FLAGS.has(name) && rest.length === 0) return;
+    return `Unknown option ${name}. Put options after the command.`;
+  }
 
   if (piArgs.length > 0 && !PI_ARGS_COMMANDS.has(name)) {
     return "Pi flags after -- are only accepted by start and continue";

@@ -9,8 +9,8 @@ import {AGENCY_PI_EXTENSION_ENV} from "./constants.js";
 export const PACKAGE_DIR = path.resolve(import.meta.dirname, "..");
 
 /** The Agency extension that subagents load, from `AGENCY_PI_EXTENSION` if set. */
-export function subagentAgency(env: NodeJS.ProcessEnv = process.env) {
-  const replacement = env[AGENCY_PI_EXTENSION_ENV];
+export function subagentAgency() {
+  const replacement = process.env[AGENCY_PI_EXTENSION_ENV];
   return replacement
     ? {agencyExtensionPath: replacement, replaceInstalledAgency: true}
     : {agencyExtensionPath: PACKAGE_DIR, replaceInstalledAgency: false};

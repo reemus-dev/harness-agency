@@ -24,6 +24,14 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
 
       # Release jobs never restore caches, which lower-trust workflows can write
       - uses: jdx/mise-action@v5.4.0
@@ -48,13 +56,14 @@ jobs:
         run: mise run build
 
       # npm authenticates through OIDC and adds provenance on its own. A version
-      # already on npm, such as a first release published by hand, is skipped.
+      # already on npm, such as one a failed run published, is skipped. The
+      # version's own page shows it before `npm view` does.
       - name: Publish to npm
         run: |
           for dir in harness/pi harness/claude; do
             name="$(jq -r .name "$dir/package.json")"
             version="$(jq -r .version "$dir/package.json")"
-            if npm view "$name@$version" version >/dev/null 2>&1; then
+            if curl -fs -o /dev/null "https://registry.npmjs.org/$name/$version"; then
               echo "$name@$version is already published"
             else
               (cd "$dir" && npm publish)

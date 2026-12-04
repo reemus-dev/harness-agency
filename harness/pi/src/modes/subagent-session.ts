@@ -3,7 +3,6 @@ import {readFile} from "node:fs/promises";
 import type {AgentMessage} from "@earendil-works/pi-agent-core";
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
-import {AGENCY_VERSION} from "../constants.js";
 import {
   type ControlActivity,
   type ControlEndEvent,
@@ -55,11 +54,12 @@ export class SubagentSession {
   };
   /** Settles once Pi has finished starting up, or startup has failed. */
   private readonly ready = Promise.withResolvers<void>();
-  /** Settles once the parent's task begins its first run. */
+  /** Settles once Pi starts a run after the task is submitted. */
   private readonly taskBegun = Promise.withResolvers<void>();
   /** Stops a pending task handoff on abort or session end. */
   private readonly handoffCancellation = new AbortController();
   private taskRequested = false;
+  private taskSubmitted = false;
 
   constructor(private readonly options: SubagentSessionOptions) {
     // A failed startup with no parent waiting must not reject unhandled.
@@ -138,21 +138,14 @@ export class SubagentSession {
   }
 
   /**
-   * Submits the parent's task once Pi is ready, and resolves once the task
-   * begins its first run. Pi reports a rejected submission, such as a missing
-   * model, only in its own UI, so a task that never begins leaves this pending
-   * until the parent's deadline. The version check comes first, since a child
-   * of another version may also fail to start for reasons that version
-   * explains.
+   * Submits the parent's task once Pi is ready, and resolves once Pi starts its
+   * run. Pi reports a rejected submission, such as a missing model, only in its
+   * own UI, so a task that never begins leaves this pending until the parent's
+   * deadline. The request has the child's version, which decoding checks.
    */
   private async startTask(data: ControlStartData, signal: AbortSignal) {
     if (this.options.type === "invalid") {
       throw new TypeError("Invalid subagent sessions do not accept a task");
-    }
-    if (data.agencyVersion !== AGENCY_VERSION) {
-      throw new Error(
-        `The subagent's Pi loaded Agency ${AGENCY_VERSION}, but its parent runs Agency ${data.agencyVersion}. Install the same version in Pi and for pi-agency.`,
-      );
     }
     if (this.taskRequested) {
       throw new Error("The subagent has already received its task");
@@ -178,16 +171,25 @@ export class SubagentSession {
     // Busy from here, so an abort before the run begins is latched for
     // `turn_start` rather than lost.
     this.idle = false;
+    this.taskSubmitted = true;
     this.options.sendPrompt(prompt);
     await untilAborted(this.taskBegun.promise, cancelled);
   }
 
   // ── Lifecycle ─────────
 
+  /**
+   * Pi is starting a run: it compacts first when needed, then emits
+   * `before_agent_start`. Pi has checked the task's model and credentials by
+   * then, so the task has begun, however long the rest of startup takes.
+   */
+  onRunStarting() {
+    if (this.taskSubmitted) this.taskBegun.resolve();
+  }
+
   /** Marks the child busy for socket status replies. */
   onAgentStart() {
     this.idle = false;
-    this.taskBegun.resolve();
   }
 
   /** Records a started tool call for live socket status. */

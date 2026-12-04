@@ -36,7 +36,6 @@ export default defineConfig([
     // The CLI runs in plain Node with no Pi beside it, so it may import only
     // Node built-ins. A Pi import anywhere in its module graph fails the build.
     ...SHARED,
-    clean: false,
     entry: {cli: "cli/cli.ts"},
     deps: {
       neverBundle: PI_PACKAGES,

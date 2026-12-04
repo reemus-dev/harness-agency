@@ -1,5 +1,6 @@
 import {z} from "zod";
 import {isRecord} from "@reemus/harness-agency-core/utils/guards";
+import {AGENCY_VERSION} from "../constants.js";
 
 export const CONTROL_PROTOCOL_VERSION = 1;
 
@@ -16,7 +17,10 @@ const ControlReplyBaseSchema = z.strictObject({
   id: z.string().min(1),
   type: z.literal("reply"),
 });
+// Every version keeps this shape, so a parent shows a child's refusal whatever
+// version the child runs.
 const ControlErrorReplySchema = ControlReplyBaseSchema.extend({
+  v: z.number(),
   ok: z.literal(false),
   error: z.string(),
 });
@@ -116,7 +120,8 @@ const ControlAbortRequestSchema = ControlRequestBaseSchema.extend({
 /**
  * Hands the child its task. The child accepts it only once its agent is active
  * and its Agency has the parent's version, so a child without a working Agency
- * never runs the task as plain Pi.
+ * never runs the task as plain Pi. Every version keeps `data.agencyVersion`, so
+ * a child reads it from a request it cannot otherwise read.
  */
 const ControlStartRequestSchema = ControlRequestBaseSchema.extend({
   command: z.literal("start"),
@@ -237,11 +242,35 @@ export function readControlLines(params: {buffer: string; chunk: string}): {
   return {lines, buffer};
 }
 
-/** Decodes and validates a client request line. */
+const StartVersionSchema = z.object({
+  command: z.literal("start"),
+  data: z.object({agencyVersion: z.string()}),
+});
+
+/**
+ * Decodes and validates a client request line. A `start` request from another
+ * Agency version fails with the versions, before the rest of it is read.
+ */
 export function decodeControlRequestLine(
   line: string,
 ): ControlDecodeResult<ControlRequest> {
-  return decodeControlLine(line, ControlRequestSchema);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    return {ok: false, error: "Malformed JSON"};
+  }
+
+  const start = StartVersionSchema.safeParse(parsed);
+  if (start.success && start.data.data.agencyVersion !== AGENCY_VERSION) {
+    const {agencyVersion} = start.data.data;
+    return {
+      ok: false,
+      error: `The subagent's Pi loaded Agency ${AGENCY_VERSION}, but its parent runs Agency ${agencyVersion}. Use the same Agency version for both.`,
+      id: readStringField(parsed, "id"),
+    };
+  }
+  return validateControlMessage(parsed, ControlRequestSchema);
 }
 
 /** Decodes and validates a server reply line. */
@@ -268,7 +297,13 @@ function decodeControlLine<T>(
   } catch {
     return {ok: false, error: "Malformed JSON"};
   }
+  return validateControlMessage(parsed, schema);
+}
 
+function validateControlMessage<T>(
+  parsed: unknown,
+  schema: z.ZodType<T>,
+): ControlDecodeResult<T> {
   const id = readStringField(parsed, "id");
 
   const result = schema.safeParse(parsed);

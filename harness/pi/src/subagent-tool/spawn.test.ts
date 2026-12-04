@@ -1,6 +1,6 @@
 import {chmod, readFile, rm, stat, writeFile} from "node:fs/promises";
 import path from "node:path";
-import {afterEach, describe, expect, test} from "vitest";
+import {afterEach, beforeEach, describe, expect, test, vi} from "vitest";
 import {AGENCY_DIR_ENV} from "@reemus/harness-agency-core";
 import type {Agent} from "../config.js";
 import {
@@ -8,6 +8,7 @@ import {
   AGENCY_CONTROL_SOCKET_ENV,
   AGENCY_END_FILE_ENV,
   AGENCY_PARENT_SESSION_ID_ENV,
+  AGENCY_PI_EXTENSION_ENV,
   AGENCY_PROJECT_TRUST_ENV,
   AGENCY_SUBAGENT_ID_ENV,
   agencySessionsRoot,
@@ -69,7 +70,14 @@ type SpawnDefaults =
 type SpawnInput = Omit<SubagentSpawnParams, SpawnDefaults> &
   Partial<Pick<SubagentSpawnParams, SpawnDefaults>>;
 
+// A session that runs Agency from source passes it on, which these tests leave
+// out.
+beforeEach(() => {
+  vi.stubEnv(AGENCY_PI_EXTENSION_ENV, "");
+});
+
 afterEach(async () => {
+  vi.unstubAllEnvs();
   const dirs = [...runDirs];
   runDirs.clear();
   await Promise.allSettled([

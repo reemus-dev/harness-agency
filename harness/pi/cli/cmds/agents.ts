@@ -30,9 +30,10 @@ async function loadSubagents(
   cwd: string,
   piArgs?: readonly string[],
 ): Promise<Subagents> {
-  // A folder without project config needs no answer from Pi.
+  // Listing agents in a folder without project config needs no answer from
+  // Pi. A launch does, since the child and its own subagents follow it.
   const projectTrusted =
-    (await pathExists(projectAgencyDir(cwd))) &&
+    (piArgs !== undefined || (await pathExists(projectAgencyDir(cwd)))) &&
     (await piProjectTrust(cwd, piArgs ?? []));
 
   const config = await loadAgencyConfig({

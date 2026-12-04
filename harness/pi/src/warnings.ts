@@ -27,7 +27,7 @@ export const warn = {
     `No usable Agency agent found for AGENCY_AGENT_ID: ${agentId}. Continuing startup selection.`,
 
   unavailableDefaultAgent: (defaultAgentId: string) =>
-    `The default agent "${defaultAgentId}" is not available`,
+    `The default agent "${defaultAgentId}" is not available. Using Default Pi.`,
 
   subagentOnlyDefaultAgent: (defaultAgentId: string) =>
     `The default agent "${defaultAgentId}" is a subagent only. Using Default Pi.`,

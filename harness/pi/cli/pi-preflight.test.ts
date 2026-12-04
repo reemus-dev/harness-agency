@@ -19,6 +19,7 @@ const BASE = {
   cwd: "/tmp/project",
   agencyExtensionPath: AGENCY_EXTENSION_PATH,
   flags: [],
+  projectTrusted: true,
 };
 const WITH_FLAGS: PreflightRequest = {
   ...BASE,
@@ -97,6 +98,7 @@ test("gives the child the trust decision of the caller's flags", async () => {
     selection: {base: "default", exclude: ["builtin:mcp"]},
     flags: [],
     piArgs: ["--no-approve"],
+    projectTrusted: true,
   });
 
   expect(extensions.trustFlag).toBe("--no-approve");

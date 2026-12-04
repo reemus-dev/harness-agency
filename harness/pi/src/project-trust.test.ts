@@ -49,10 +49,30 @@ test.each([
     expected: false,
   },
   {
-    label: "a decision already made for this folder",
+    label: "an explicit --approve over Pi's denial",
+    piTrusted: false,
+    argv: ["--approve"],
+    expected: true,
+  },
+  {
+    label: "an explicit --no-approve over a saved approval",
+    piTrusted: true,
+    saved: true,
+    argv: ["--no-approve"],
+    expected: false,
+  },
+  {
+    label: "a decision recorded for this folder",
     piTrusted: false,
     recorded: "same folder",
     expected: true,
+  },
+  {
+    label: "a recorded decision a starting primary session does not follow",
+    piTrusted: false,
+    recorded: "same folder",
+    followRecord: false,
+    expected: false,
   },
   {
     label: "a decision made for another folder",
@@ -62,7 +82,16 @@ test.each([
   },
 ])(
   "reads a project's Agency config after $label: $expected",
-  async ({piTrusted, saved, policy, protectedResource, recorded, expected}) => {
+  async ({
+    piTrusted,
+    saved,
+    policy,
+    protectedResource,
+    recorded,
+    argv = [],
+    followRecord = true,
+    expected,
+  }) => {
     const root = await realpath(
       await mkdtemp(path.join(tmpdir(), "ag-trust-")),
     );
@@ -90,6 +119,8 @@ test.each([
 
     const ctx = {cwd, isProjectTrusted: () => piTrusted};
 
-    expect(sessionProjectTrusted(ctx as ExtensionContext)).toBe(expected);
+    expect(
+      sessionProjectTrusted(ctx as ExtensionContext, {argv, followRecord}),
+    ).toBe(expected);
   },
 );

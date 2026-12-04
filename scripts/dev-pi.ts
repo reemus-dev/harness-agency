@@ -4,7 +4,7 @@
 // does for a subagent. Run it through `mise run dev:pi`.
 
 import {spawn} from "node:child_process";
-import {piPreflight} from "../harness/pi/cli/pi-preflight.js";
+import {piPreflight, piProjectTrust} from "../harness/pi/cli/pi-preflight.js";
 import {AGENCY_PI_EXTENSION_ENV} from "../harness/pi/src/constants.js";
 import {subagentAgency} from "../harness/pi/src/package-dir.js";
 
@@ -14,13 +14,15 @@ if (!agency.replaceInstalledAgency) {
 }
 
 // Discovery reads trust and offline mode from the same arguments Pi gets.
+const cwd = process.cwd();
 const piArgs = process.argv.slice(2);
 const {extensions} = await piPreflight({
-  cwd: process.cwd(),
+  cwd,
   ...agency,
   selection: {base: "default"},
   flags: piArgs,
   piArgs: [],
+  projectTrusted: await piProjectTrust(cwd, piArgs),
 });
 
 const pi = spawn(
@@ -32,6 +34,10 @@ const pi = spawn(
   ],
   {stdio: "inherit"},
 );
+pi.on("error", (error) => {
+  console.error(`Could not run pi: ${error.message}`);
+  process.exit(1);
+});
 
 // The terminal sends an interrupt to Pi too, and Pi decides what it means.
 process.on("SIGINT", () => {});

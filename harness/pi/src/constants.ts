@@ -117,16 +117,12 @@ const TEMP_DIR_MODE = 0o700;
  */
 export async function ensureAgencyTempDirectory(): Promise<string> {
   const base = await realpath("/tmp").catch(() => realpath(os.tmpdir()));
-  const uid = process.getuid?.();
-  const dir = path.join(
-    base,
-    uid === undefined ? TEMP_DIR : `${TEMP_DIR}-${uid}`,
-  );
+  const {uid} = os.userInfo();
+  const dir = path.join(base, `${TEMP_DIR}-${uid}`);
 
   await mkdir(dir, {recursive: true, mode: TEMP_DIR_MODE});
   const stats = await lstat(dir);
-  const owned = uid === undefined || stats.uid === uid;
-  if (!stats.isDirectory() || !owned || (stats.mode & 0o077) !== 0) {
+  if (!stats.isDirectory() || stats.uid !== uid || (stats.mode & 0o077) !== 0) {
     throw new Error(
       `${dir} must be a folder that only you can access. Remove it and try again.`,
     );

@@ -15,13 +15,11 @@ import {projectTrustEnv, recordedProjectTrust} from "./project-trust-env.js";
 // [UNTIL] Pi tells extensions why it trusts a project.
 
 /**
- * The trust decision for `cwd`, in Pi's order: an explicit `--approve` or
- * `--no-approve`, then the decision saved for the folder or a parent, then
- * `defaultProjectTrust`, where only `always` trusts.
+ * The trust decision for `cwd` without a trust flag, in Pi's order: the
+ * decision saved for the folder or a parent, then `defaultProjectTrust`, where
+ * only `always` trusts.
  */
-export function projectTrusted(cwd: string, override?: boolean): boolean {
-  if (override !== undefined) return override;
-
+export function projectTrusted(cwd: string): boolean {
   const agentDir = getAgentDir();
   const saved = new ProjectTrustStore(agentDir).get(cwd);
   if (saved !== null) return saved;
@@ -37,25 +35,40 @@ export function trustOverride(args: readonly string[]): boolean | undefined {
   return parseArgs([...args]).projectTrustOverride;
 }
 
-/**
- * The trust decision for a Pi session that is starting. Call it on
- * `session_start`. A folder keeps its first decision for the life of the
- * process, as it does in Pi: the parent's, or one made while Pi's own decision
- * still describes the folder.
- */
-export function sessionProjectTrusted(ctx: ExtensionContext): boolean {
-  const recorded = recordedProjectTrust(ctx.cwd);
+type SessionStart = {
+  /** The arguments Pi started with. */
+  argv: readonly string[];
+  /**
+   * Whether a recorded decision for the folder holds: a subagent's, which its
+   * parent made so both read the same agents, or one this process made before.
+   * A primary session that is starting up decides afresh, since a record there
+   * comes from the process that ran its command.
+   */
+  followRecord: boolean;
+};
+
+/** The trust decision for a Pi session that is starting. */
+export function sessionProjectTrusted(
+  ctx: ExtensionContext,
+  start: SessionStart,
+): boolean {
+  const recorded = start.followRecord
+    ? recordedProjectTrust(ctx.cwd)
+    : undefined;
   if (recorded !== undefined) return recorded;
 
-  const trusted = decideSessionTrust(ctx);
+  const trusted = decideSessionTrust(ctx, start.argv);
   // Pi's `/reload` loads Agency afresh and keeps Pi's own decision, so the
   // reloaded Agency must find this one.
   process.env[AGENCY_PROJECT_TRUST_ENV] = projectTrustEnv(ctx.cwd, trusted);
   return trusted;
 }
 
-function decideSessionTrust(ctx: ExtensionContext): boolean {
-  const override = trustOverride(process.argv.slice(2));
+function decideSessionTrust(
+  ctx: ExtensionContext,
+  argv: readonly string[],
+): boolean {
+  const override = trustOverride(argv);
   if (override !== undefined) return override;
 
   // Pi's answer covers Agency's folder only when Pi made a decision.

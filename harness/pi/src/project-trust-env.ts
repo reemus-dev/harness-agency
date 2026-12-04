@@ -6,7 +6,7 @@ import {AGENCY_PROJECT_TRUST_ENV} from "./constants.js";
 // environment so a child and a reloaded Agency find it. It holds only for the
 // folder it names.
 
-const ParentDecisionSchema = z.strictObject({
+const RecordedDecisionSchema = z.strictObject({
   cwd: z.string(),
   trusted: z.boolean(),
 });
@@ -29,7 +29,7 @@ export function recordedProjectTrust(
   } catch {
     return;
   }
-  const decision = ParentDecisionSchema.safeParse(parsed);
+  const decision = RecordedDecisionSchema.safeParse(parsed);
   if (!decision.success || decision.data.cwd !== canonical(cwd)) return;
   return decision.data.trusted;
 }

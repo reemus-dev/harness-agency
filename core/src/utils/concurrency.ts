@@ -1,9 +1,7 @@
 import {mkdir} from "node:fs/promises";
-import {tmpdir} from "node:os";
 import path from "node:path";
 import * as lockfile from "proper-lockfile";
 
-const DEFAULT_ROOT_DIR = path.join(tmpdir(), "harness-agency-locks");
 const DEFAULT_STALE_MS = 20_000;
 const DEFAULT_POLL_INTERVAL_MS = {min: 50, max: 250};
 const LOCKED_ERROR_CODE = "ELOCKED";
@@ -34,7 +32,8 @@ type FileSlotLimiterOptions = {
   /** Stable name shared by every process that should contend for the same slots. */
   name: string;
   slots: number;
-  rootDir?: string;
+  /** Folder that holds the slot locks, which every contending process names. */
+  rootDir: string;
   staleMs?: number;
   updateMs?: number;
   pollIntervalMs?: PollInterval;
@@ -187,8 +186,7 @@ export function createFileSlotLimiter(
     validatePositive(options.updateMs, "File slot limiter updateMs");
   }
 
-  const rootDir = options.rootDir ?? DEFAULT_ROOT_DIR;
-  const limiterDir = path.join(rootDir, name);
+  const limiterDir = path.join(options.rootDir, name);
   const pollInterval = normalizePollInterval(options.pollIntervalMs);
   const random = options.random ?? Math.random;
   const lockBackend = options.lockBackend ?? properLockfileBackend;

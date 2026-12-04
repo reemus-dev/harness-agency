@@ -12,6 +12,27 @@ describe("resolveAgencyModeConfig", () => {
     ).toEqual({kind: "primary"});
   });
 
+  test("a pi started from a subagent's shell is primary, since the subagent id belongs to another process", () => {
+    const root = path.parse(process.cwd()).root;
+    const subagentEnv = {
+      AGENCY_SUBAGENT_ID: "scout",
+      AGENCY_CONTROL_SOCKET: path.join(root, "tmp", "agency.sock"),
+    };
+
+    expect(
+      resolveAgencyModeConfig({
+        ...subagentEnv,
+        AGENCY_SUBAGENT_PID: String(process.pid + 1),
+      }),
+    ).toEqual({kind: "primary"});
+    expect(
+      resolveAgencyModeConfig({
+        ...subagentEnv,
+        AGENCY_SUBAGENT_PID: String(process.pid),
+      }),
+    ).toMatchObject({kind: "subagent", agentId: "scout"});
+  });
+
   test("selects a primary startup agent from the environment", () => {
     expect(
       resolveAgencyModeConfig({AGENCY_AGENT_ID: "  general-v1  "}),
