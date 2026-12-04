@@ -32,6 +32,10 @@ dist/
 .claude/worktrees/
 .mcp.json
 CLAUDE.local.md
+# Claude Code writes this file when an interactive session loads the mod from
+# its folder. The hooks and the tests each have their own config, and the mod's
+# script builds under the root one, so the mod has no config at this level.
+/harness/claude/tsconfig.json
 
 # Other agents and tools
 .agents/*
