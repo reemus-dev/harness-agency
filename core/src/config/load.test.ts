@@ -393,9 +393,10 @@ describe("agency config loading", () => {
         "pi.flags: [--from-root]",
         "pi.models: [root-model]",
         "pi.level: '3'",
+        "unwrapProse: true",
         "agents:",
         "  plain: {mode: all}",
-        "  own: {mode: all, pi.models: [own-model], pi.flags: [--own]}",
+        "  own: {mode: all, pi.models: [own-model], pi.flags: [--own], unwrapProse: false}",
         "",
       ].join("\n"),
     );
@@ -410,10 +411,11 @@ describe("agency config loading", () => {
         settings.flags,
         settings.models,
         settings.level,
+        settings.unwrapProse,
       ]),
     ).toEqual([
-      ["own", ["--own"], ["own-model"], 3],
-      ["plain", ["--from-root"], ["root-model"], 3],
+      ["own", ["--own"], ["own-model"], 3, false],
+      ["plain", ["--from-root"], ["root-model"], 3, true],
     ]);
   });
 

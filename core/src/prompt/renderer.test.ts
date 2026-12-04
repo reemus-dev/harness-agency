@@ -134,11 +134,11 @@ describe("template partials", () => {
 });
 
 describe("prompt sections", () => {
-  test("strips standalone Prettier directives before rendering agents and partials", async () => {
+  test("strips standalone formatter directives before rendering agents and partials", async () => {
     const dirs = await tempTemplateDirs({
       global: {
         "policy.md":
-          "<!-- prettier-ignore-start -->\nPolicy\n<!-- prettier-ignore-end -->",
+          "<!-- oxfmt-ignore-start -->\nPolicy\n<!-- oxfmt-ignore-end -->",
         "catalog.md": "<!-- prettier-ignore -->\nGlobal catalog",
       },
       project: {
@@ -175,6 +175,23 @@ describe("prompt sections", () => {
     );
     expect(sources?.sections.catalog?.children[0]?.label).toBe(
       path.join(dirs.project, "catalog.md"),
+    );
+  });
+
+  test("unwraps prose in agent files and partials only for an agent that asks", async () => {
+    const dirs = await tempTemplateDirs({
+      global: {"style.md": "Partial that\nwraps."},
+    });
+    // One renderer serves every agent, so the first render must not decide
+    // how a later agent sees a partial.
+    const renderer = await createPromptRenderer([dirs.global, dirs.project]);
+    const template = 'Agent text that\nwraps.\n\n{{% render "style" %}}';
+
+    await expect(
+      render(dirs, template, {renderer, unwrapProse: true}),
+    ).resolves.toBe("Agent text that wraps.\n\nPartial that wraps.");
+    await expect(render(dirs, template, {renderer})).resolves.toBe(
+      "Agent text that\nwraps.\n\nPartial that\nwraps.",
     );
   });
 
@@ -375,7 +392,12 @@ describe("the Claude Code layout tags", () => {
     ]);
     const vars = {isClaude: true};
     const parts = await renderLayout({
-      agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},
+      agent: {
+        id: "tester",
+        path: "/tmp/tester.md",
+        promptTemplate,
+        settings: {},
+      },
       vars,
     });
     const plain = await renderOutput(dirs, promptTemplate, {vars});
@@ -438,6 +460,7 @@ async function renderOutput(
     renderer?: PromptRenderer;
     onRendered?: (sources: AgentPromptSources) => void;
     vars?: Readonly<Record<string, unknown>>;
+    unwrapProse?: boolean;
   } = {},
 ): Promise<AgentPromptOutput> {
   const renderPrompt =
@@ -445,7 +468,12 @@ async function renderOutput(
     (await createPromptRenderer([dirs.global, dirs.project]));
 
   return renderPrompt({
-    agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},
+    agent: {
+      id: "tester",
+      path: "/tmp/tester.md",
+      promptTemplate,
+      settings: {unwrapProse: options.unwrapProse},
+    },
     vars: {cwd: "/proj/app", ...options.vars},
     onRendered: options.onRendered,
   });

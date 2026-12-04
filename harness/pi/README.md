@@ -170,14 +170,14 @@ arrays are replaced wholesale rather than deep-merged. Omitted properties are
 inherited, and schema defaults are applied only after the effective entry is
 merged.
 
-Top-level `pi.tools` and `pi.skills` are optional defaults for agent
-definitions. For each property, the first supplied value wins:
+Top-level `pi.tools`, `pi.skills`, and `unwrapProse` are optional defaults for
+agent definitions. For each property, the first supplied value wins:
 
 1. Project agent property
 2. Global agent property
 3. Project top-level property
 4. Global top-level property
-5. Preserve active tools and expose all loaded skills
+5. Preserve active tools, expose all loaded skills, and keep prose line breaks
 
 Maps replace wholesale. An agent's `pi.tools: {}` clears inherited tool
 modifiers, and `pi.skills: {base: default}` restores the loaded skill selection.
@@ -230,6 +230,7 @@ Supported `agents.<id>` settings:
 | `pi.flags`      | string array                          | Subagent spawning: extra CLI flags appended to the child spawn command.                                             |
 | `pi.env`        | string-to-string map                  | Subagent spawning: base environment variables merged into the child process.                                        |
 | `metadata`      | free-form map                         | Arbitrary user data. The escape hatch for extra keys under strict validation.                                       |
+| `unwrapProse`   | boolean                               | Optional. Joins wrapped prose lines before rendering. See [Markdown formatting](#markdown-formatting).              |
 
 `mode` and a non-empty `models` array are required after global and project
 settings merge. The remaining defaults are applied after that merge:
@@ -592,9 +593,23 @@ lines with blank lines.
 
 Agency strips standalone `<!-- prettier-ignore -->`,
 `<!-- prettier-ignore-start -->`, and `<!-- prettier-ignore-end -->` lines from
-agent templates and partials before Liquid renders them. Other comments and
-inline occurrences remain unchanged. Formatter directives do not enter the
-rendered text or source attribution.
+agent templates and partials before Liquid renders them, and the same
+`oxfmt-ignore` lines. Other comments and inline occurrences remain unchanged.
+Formatter directives do not enter the rendered text or source attribution.
+
+A formatter that wraps prose at a line width, such as Prettier or oxfmt with
+`proseWrap: always`, puts those line breaks into the prompt. Set
+`unwrapProse: true` to join the lines of each paragraph with one space before
+Liquid renders the agent file and its partials, as a Markdown renderer shows
+them. Headings, lists, quotes, and the paragraphs inside them keep their
+structure. These keep their line breaks:
+
+- code blocks, tables, and HTML blocks
+- hard breaks, a line ending in `\` or two spaces
+- a line of only Liquid tags, such as `{{% render "style" %}}`
+- a block after an ignore directive, and the blocks between `-start` and `-end`
+
+Variables and harness sections that Liquid inserts are never changed.
 
 ### Partials
 

@@ -17,6 +17,7 @@ import {
   HARNESS_IDS,
   type HarnessSchemas,
   type InvalidAgent,
+  SHARED_ROOT_DEFAULTS,
   SharedAgentSettingsSchema,
   SharedRootSettingsSchema,
 } from "./types.js";
@@ -116,7 +117,7 @@ type HarnessKeys = {
   prefix: string;
   /** The prefixes of the other harnesses, whose keys this one skips. */
   otherPrefixes: readonly string[];
-  /** The agent keys the root may also set, as prefixed keys. */
+  /** The agent keys the root may also set, as the file writes them. */
   rootDefaults: readonly string[];
   RootSchema: z.ZodType<Record<string, unknown>>;
   AgentSchema: z.ZodType<Record<string, unknown>>;
@@ -143,11 +144,18 @@ function harnessKeys(harness: {
     otherPrefixes: HARNESS_IDS.filter((id) => id !== harness.id).map(
       (id) => `${id}.`,
     ),
-    rootDefaults: harness.rootDefaults.map((key) => `${prefix}${key}`),
+    rootDefaults: [
+      ...SHARED_ROOT_DEFAULTS,
+      ...harness.rootDefaults.map((key) => `${prefix}${key}`),
+    ],
     RootSchema: z.strictObject({
       ...SharedRootSettingsSchema.shape,
       [`${prefix}defaultAgent`]: SharedRootSettingsSchema.shape.defaultAgent,
       // A default is the root's to leave out, even where an agent needs the key.
+      ...mapValues(
+        pick(SharedAgentSettingsSchema.shape, SHARED_ROOT_DEFAULTS),
+        (schema) => z.optional(schema),
+      ),
       ...prefixed(
         mapValues(pick(harness.agent, harness.rootDefaults), (schema) =>
           z.optional(schema),

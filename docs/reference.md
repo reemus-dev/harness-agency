@@ -42,6 +42,7 @@ settings. An error in an agent's merged settings leaves only that agent out.
 | `pi.tools`               | yes | no          | The default for each agent's `pi.tools`                       |
 | `pi.skills`              | yes | no          | The default for each agent's `pi.skills`                      |
 | `claude.excludeSections` | no  | yes         | The default for each agent's `claude.excludeSections`         |
+| `unwrapProse`            | yes | yes         | The default for each agent's `unwrapProse`                    |
 
 A harness's own `defaultAgent` wins wherever it is written, so a global
 `pi.defaultAgent` beats a project's `defaultAgent` on Pi. On Pi,
@@ -58,6 +59,7 @@ These sit under `agents.<id>`.
 | `mode`                   | yes | partly      | Required. `primary`, `subagent`, or `all`. Agency does not act on Claude Code's subagents, so there a `subagent` agent cannot be the default |
 | `harnesses`              | yes | yes         | The harnesses the agent is for. A harness outside the list does not see the agent. Absent means every harness                                |
 | `metadata`               | yes | yes         | Free-form data that Agency does not read                                                                                                     |
+| `unwrapProse`            | yes | yes         | `true` joins the wrapped lines of each paragraph in the agent file and its partials before rendering. Absent means `false`                   |
 | `pi.models`              | yes | no          | Model targets. Required on Pi                                                                                                                |
 | `pi.variants`            | yes | no          | Named alternative model targets                                                                                                              |
 | `pi.tools`               | yes | no          | Tools to add to or remove from the active set                                                                                                |

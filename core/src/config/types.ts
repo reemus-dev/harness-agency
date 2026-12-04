@@ -28,7 +28,12 @@ export const SharedAgentSettingsSchema = z.strictObject({
   /** The harnesses the agent may run in. Left out, it means all of them. */
   harnesses: z.array(z.enum(HARNESS_IDS)).optional(),
   metadata: z.record(z.string(), z.unknown()).default({}),
+  /** Join each paragraph's wrapped lines before rendering. Off when left out. */
+  unwrapProse: z.boolean().optional(),
 });
+
+/** The shared agent keys the root may also set, as the default for every agent. */
+export const SHARED_ROOT_DEFAULTS = ["unwrapProse"] as const;
 
 /** `S` is the settings of one harness, which join the shared ones. */
 export type Agent<S = unknown> = {

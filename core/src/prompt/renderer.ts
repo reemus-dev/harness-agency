@@ -14,9 +14,13 @@ import {
 } from "./layout.js";
 import {type PromptRenderState, registerPromptSection} from "./section.js";
 import {type PromptSource, trackPromptSources} from "./sources.js";
-import {stripPrettierDirectives} from "./text.js";
+import {stripFormatterDirectives, unwrapProse} from "./text.js";
 
 const TEMPLATE_EXT = ".md";
+
+type PromptAgent = Pick<Agent, "id" | "path" | "promptTemplate"> & {
+  settings: Pick<Agent["settings"], "unwrapProse">;
+};
 
 export type AgentPromptOutput = {
   preamble: string;
@@ -29,7 +33,7 @@ export type AgentPromptSources = {
 };
 
 type PromptRenderInput = {
-  agent: Pick<Agent, "id" | "path" | "promptTemplate">;
+  agent: PromptAgent;
   /** The scope templates read. Each harness builds its own. */
   vars: Readonly<Record<string, unknown>>;
   onRendered?: (sources: AgentPromptSources) => void;
@@ -51,10 +55,11 @@ export type PromptLayoutRenderer = (
 export async function createPromptRenderer(
   templateDirs: readonly string[],
 ): Promise<PromptRenderer> {
-  const {liquid, renders, renderWithSources} =
-    await createPromptEngine(templateDirs);
+  const engineFor = await createPromptEngines(templateDirs);
 
   return async (input) => {
+    const {liquid, renders, renderWithSources} = engineFor(input.agent);
+
     try {
       const state: PromptRenderState = {
         agentPath: input.agent.path,
@@ -98,9 +103,11 @@ export async function createPromptRenderer(
 export async function createPromptLayoutRenderer(
   templateDirs: readonly string[],
 ): Promise<PromptLayoutRenderer> {
-  const {liquid, renders} = await createPromptEngine(templateDirs);
+  const engineFor = await createPromptEngines(templateDirs);
 
   return async (input) => {
+    const {liquid, renders} = engineFor(input.agent);
+
     try {
       const layout = createLayoutState();
       const state: PromptRenderState = {
@@ -127,10 +134,19 @@ function renderAgentFile(
   input: Pick<PromptRenderInput, "agent" | "vars">,
 ): Promise<string> {
   return liquid.parseAndRender(
-    stripPrettierDirectives(input.agent.promptTemplate),
+    prepareSource(input.agent.promptTemplate, unwrapsProse(input.agent)),
     undefined,
     {globals: input.vars},
   );
+}
+
+/** Authored template source as Liquid parses it. */
+function prepareSource(text: string, unwrap: boolean): string {
+  return stripFormatterDirectives(unwrap ? unwrapProse(text) : text);
+}
+
+function unwrapsProse(agent: PromptAgent): boolean {
+  return agent.settings.unwrapProse ?? false;
 }
 
 function renderError(agentId: string, cause: unknown) {
@@ -140,9 +156,29 @@ function renderError(agentId: string, cause: unknown) {
   );
 }
 
-/** The Liquid engine with Agency's delimiters, partials, and tags. */
-async function createPromptEngine(templateDirs: readonly string[]) {
+type PromptEngine = ReturnType<typeof createPromptEngine>;
+
+/**
+ * One engine for each `unwrapProse` value, created on first use. Liquid caches
+ * each partial it parses, so one engine cannot serve both values.
+ */
+async function createPromptEngines(templateDirs: readonly string[]) {
   const templates = await loadTemplates(templateDirs);
+  const engines = new Map<boolean, PromptEngine>();
+
+  return (agent: PromptAgent) => {
+    const unwrap = unwrapsProse(agent);
+    let engine = engines.get(unwrap);
+    if (!engine) {
+      engine = createPromptEngine(templates, unwrap);
+      engines.set(unwrap, engine);
+    }
+    return engine;
+  };
+}
+
+/** The Liquid engine with Agency's delimiters, partials, and tags. */
+function createPromptEngine(templates: PromptTemplates, unwrap: boolean) {
   const templatePaths = new Map(
     [...templates].map(([name, template]) => [name, template.path]),
   );
@@ -154,21 +190,32 @@ async function createPromptEngine(templateDirs: readonly string[]) {
     );
   }
 
-  function prepareFile(filepath: string, text: string) {
-    templatePaths.set(filepath, filepath);
-    return stripPrettierDirectives(text).trim();
+  function preparePartial(text: string) {
+    return prepareSource(text, unwrap).trim();
   }
 
+  function prepareFile(filepath: string, text: string) {
+    templatePaths.set(filepath, filepath);
+    return preparePartial(text);
+  }
+
+  // Liquid caches what these return, so each partial is prepared once.
   const liquid = new Liquid({
     fs: {
       exists: async (filepath) => exists(filepath),
       existsSync: exists,
-      readFile: async (filepath) =>
-        templates.get(filepath)?.text ??
-        prepareFile(filepath, await readFile(filepath, "utf8")),
-      readFileSync: (filepath) =>
-        templates.get(filepath)?.text ??
-        prepareFile(filepath, readFileSync(filepath, "utf8")),
+      readFile: async (filepath) => {
+        const template = templates.get(filepath);
+        return template
+          ? preparePartial(template.text)
+          : prepareFile(filepath, await readFile(filepath, "utf8"));
+      },
+      readFileSync: (filepath) => {
+        const template = templates.get(filepath);
+        return template
+          ? preparePartial(template.text)
+          : prepareFile(filepath, readFileSync(filepath, "utf8"));
+      },
       resolve: (root, file) =>
         path.isAbsolute(file) || root === "." ? file : path.join(root, file),
       dirname: (filepath) => path.dirname(filepath),
@@ -198,10 +245,13 @@ async function createPromptEngine(templateDirs: readonly string[]) {
   return {liquid, renders, renderWithSources};
 }
 
-/** Loads `.md` partials by extensionless name. */
+/** Partials by extensionless name, each with its source as written. */
+type PromptTemplates = ReadonlyMap<string, {path: string; text: string}>;
+
+/** Loads `.md` partials, leaving out those with no text. */
 async function loadTemplates(
   templateDirs: readonly string[],
-): Promise<ReadonlyMap<string, {path: string; text: string}>> {
+): Promise<PromptTemplates> {
   const partials = new Map<string, {path: string; text: string}>();
 
   const templateFilePaths: string[] = [];
@@ -215,12 +265,10 @@ async function loadTemplates(
     }
 
     const name = path.basename(filepath, TEMPLATE_EXT);
-    const template = stripPrettierDirectives(
-      await readFile(filepath, "utf8"),
-    ).trim();
-    if (!template) continue;
+    const text = await readFile(filepath, "utf8");
+    if (!stripFormatterDirectives(text).trim()) continue;
 
-    partials.set(name, {path: filepath, text: template});
+    partials.set(name, {path: filepath, text});
   }
 
   return partials;

@@ -240,7 +240,7 @@ async function render(
   );
 
   const output = await renderPrompt({
-    agent: {id: "tester", path: "/tmp/tester.md", promptTemplate},
+    agent: {id: "tester", path: "/tmp/tester.md", promptTemplate, settings: {}},
     vars: buildTemplateVars({
       subagents: config.agents,
       systemPromptOptions: {cwd: "/proj/app", ...options.systemPromptOptions},
