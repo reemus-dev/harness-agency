@@ -1,4 +1,6 @@
 import {writeSync} from "node:fs";
+import path from "node:path";
+import {getAgentDir} from "@earendil-works/pi-coding-agent";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {projectTrusted, trustOverride} from "../src/project-trust.js";
 import {resolveExtensionSelection} from "../src/subagent-tool/extension-selection.js";
@@ -29,7 +31,11 @@ async function answer(): Promise<HelperReply> {
 
     if (request.kind === "trust") {
       const {cwd, piArgs} = request;
-      return {ok: true, trusted: trustOverride(piArgs) ?? projectTrusted(cwd)};
+      return {
+        ok: true,
+        trusted: trustOverride(piArgs) ?? projectTrusted(cwd),
+        agentDir: path.resolve(getAgentDir()),
+      };
     }
 
     const {kind: _kind, piArgs, ...launch} = request;

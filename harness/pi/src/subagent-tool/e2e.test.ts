@@ -12,6 +12,7 @@ import path from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
 import {afterEach, describe, expect, test} from "vitest";
 import {stringify as stringifyYaml} from "yaml";
+import {getAgentDir} from "@earendil-works/pi-coding-agent";
 import type {Agent} from "../config.js";
 import {selectLauncher} from "../launchers/registry.js";
 import {resolveExtensionSelection} from "./extension-selection.js";
@@ -60,6 +61,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         projectTrusted: false,
         name: smoke.name,
         agencyDir: smoke.agencyDir,
+        piAgentDir: smoke.piAgentDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: {
@@ -92,6 +94,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         projectTrusted: false,
         name: smoke.name,
         agencyDir: smoke.agencyDir,
+        piAgentDir: smoke.piAgentDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
@@ -116,7 +119,9 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
       expect(active.activity.some((entry) => entry.kind === "tool")).toBe(true);
 
       // Terminal result via the production API, sourced from end.resultText.
-      const result = await subagent.waitForResult({timeoutMs: WAIT_TIMEOUT_MS});
+      const {result} = await subagent.waitForResult({
+        timeoutMs: WAIT_TIMEOUT_MS,
+      });
       expect(result.status).toBe("completed");
       if (result.status !== "completed") {
         throw new Error(`expected a completed result, got "${result.status}"`);
@@ -147,6 +152,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         projectTrusted: false,
         name: smoke.name,
         agencyDir: smoke.agencyDir,
+        piAgentDir: smoke.piAgentDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
@@ -154,7 +160,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
       subagents.push(first);
       tempRoots.add(first.details.dir);
 
-      const firstResult = await first.waitForResult({
+      const {result: firstResult} = await first.waitForResult({
         timeoutMs: WAIT_TIMEOUT_MS,
       });
       expect(firstResult.status).toBe("completed");
@@ -170,13 +176,14 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         projectTrusted: false,
         name: smoke.name,
         agencyDir: smoke.agencyDir,
+        piAgentDir: smoke.piAgentDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
       });
       subagents.push(second);
 
-      const secondResult = await second.waitForResult({
+      const {result: secondResult} = await second.waitForResult({
         timeoutMs: WAIT_TIMEOUT_MS,
       });
       expect(secondResult).toMatchObject({
@@ -212,6 +219,7 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
         projectTrusted: false,
         name: smoke.name,
         agencyDir: smoke.agencyDir,
+        piAgentDir: smoke.piAgentDir,
         sessionId: smoke.sessionId,
         group: smoke.group,
         launcher: selectLauncher(),
@@ -235,7 +243,9 @@ describe.skipIf(!RUN_E2E)("Subagent E2E smoke (real Pi)", () => {
 
       await subagent.socket.abort({timeoutMs: 5000});
 
-      const result = await subagent.waitForResult({timeoutMs: WAIT_TIMEOUT_MS});
+      const {result} = await subagent.waitForResult({
+        timeoutMs: WAIT_TIMEOUT_MS,
+      });
       expect(result).toMatchObject({
         status: "failed",
         reason: "agent_aborted",
@@ -250,6 +260,7 @@ type SmokeProject = {
   agent: Agent;
   name: string;
   agencyDir: string;
+  piAgentDir: string;
   sessionId: string;
   group: string;
 };
@@ -332,6 +343,7 @@ async function createSmokeProject(
     cwd,
     name,
     agencyDir,
+    piAgentDir: path.resolve(getAgentDir()),
     sessionId,
     group,
     agent,

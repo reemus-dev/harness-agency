@@ -332,6 +332,7 @@ function createParams(launcher: SubagentLauncher) {
     extensions: {argv: []},
     projectTrusted: false,
     agencyDir: "/tmp/home",
+    piAgentDir: "/tmp/pi-agent",
     sessionId: "parent-session",
     group: "parent-group",
   };

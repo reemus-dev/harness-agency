@@ -4,6 +4,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, type Mock, test, vi} from "vitest";
 import type {AgentMessage} from "@earendil-works/pi-agent-core";
+import type {AssistantMessage, StopReason} from "@earendil-works/pi-ai";
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
 import {AGENCY_VERSION} from "../constants.js";
 import {
@@ -73,6 +74,7 @@ describe("SubagentSession", () => {
         reason: "agent_completed",
         stopReason: "length",
         resultText: "",
+        usage: [],
       },
     });
   });
@@ -378,6 +380,36 @@ describe("SubagentSession", () => {
     await expect(reply).resolves.toMatchObject({id: "start-1", ok: true});
   });
 
+  test("end event sums the task's reply usage per provider and model", async () => {
+    const sendPrompt = vi.fn();
+    const {session, client} = await startSession({sendPrompt});
+
+    // A reply before the task arrives is not the task's.
+    session.onMessageEnd(usageReply({model: "m", tokens: 100}));
+
+    await sendRequest(client, await startRequest("start-1"));
+    session.markReady();
+    await vi.waitFor(() => expect(sendPrompt).toHaveBeenCalled());
+    session.onRunStarting();
+    await expect(readJsonLine(client)).resolves.toMatchObject({ok: true});
+
+    const failed = usageReply({model: "m", tokens: 1, stopReason: "error"});
+    const retried = usageReply({model: "m", tokens: 2});
+    const routed = usageReply({model: "m", responseModel: "m-1", tokens: 4});
+    for (const message of [failed, retried, routed]) {
+      session.onMessageEnd(message);
+    }
+    settleAgent(session, [routed]);
+
+    await expect(readJsonLine(client)).resolves.toMatchObject({
+      reason: "agent_completed",
+      usage: [
+        {provider: "p", model: "m", usage: usageTotals(3)},
+        {provider: "p", model: "m-1", usage: usageTotals(4)},
+      ],
+    });
+  });
+
   test("start fails with the reason when Agency cannot start", async () => {
     const sendPrompt = vi.fn();
     const ctx = fakeContext();
@@ -483,6 +515,46 @@ function assistantMessage(params: {
     stopReason: params.stopReason,
     errorMessage: params.errorMessage,
   } as unknown as AgentMessage;
+}
+
+/** Usage whose every token and cost field holds `tokens`, totals included. */
+function usageTotals(tokens: number) {
+  const cost = {
+    input: tokens,
+    output: tokens,
+    cacheRead: tokens,
+    cacheWrite: tokens,
+    total: 4 * tokens,
+  };
+  return {
+    input: tokens,
+    output: tokens,
+    cacheRead: tokens,
+    cacheWrite: tokens,
+    totalTokens: 4 * tokens,
+    cost,
+  };
+}
+
+/** A reply with usage of `usageTotals(tokens)`. */
+function usageReply(params: {
+  model: string;
+  responseModel?: string;
+  tokens: number;
+  stopReason?: StopReason;
+}): AssistantMessage {
+  const {model, responseModel, tokens, stopReason = "stop"} = params;
+  return {
+    role: "assistant",
+    content: [],
+    api: "anthropic-messages",
+    provider: "p",
+    model,
+    responseModel,
+    usage: usageTotals(tokens),
+    stopReason,
+    timestamp: 0,
+  };
 }
 
 function statusRequest(id: string): ControlRequest {

@@ -101,7 +101,12 @@ const PreflightReplySchema = z.discriminatedUnion("ok", [
 ]);
 
 const TrustReplySchema = z.discriminatedUnion("ok", [
-  z.strictObject({ok: z.literal(true), trusted: z.boolean()}),
+  z.strictObject({
+    ok: z.literal(true),
+    trusted: z.boolean(),
+    /** Pi's config folder, absolute, which the child is given. */
+    agentDir: z.string(),
+  }),
   FailedReplySchema,
 ]);
 
@@ -133,18 +138,16 @@ export async function piPreflight(
 /**
  * Whether Agency may read the project's config in `cwd`: the caller's
  * `--approve` or `--no-approve`, else the decision saved in Pi, else Pi's
- * `defaultProjectTrust`. The CLI cannot ask extensions that decide trust.
+ * `defaultProjectTrust`. The CLI cannot ask extensions that decide trust. Also
+ * names Pi's config folder, where that decision lives.
  */
-export async function piProjectTrust(
-  cwd: string,
-  piArgs: readonly string[],
-): Promise<boolean> {
+export async function piProjectTrust(cwd: string, piArgs: readonly string[]) {
   const reply = TrustReplySchema.parse(
     await askPi({kind: "trust", cwd, piArgs: [...piArgs]}),
   );
 
   if (!reply.ok) throw new Error(reply.message);
-  return reply.trusted;
+  return {trusted: reply.trusted, agentDir: reply.agentDir};
 }
 
 async function askPi(

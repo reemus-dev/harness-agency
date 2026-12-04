@@ -14,7 +14,10 @@ import {
   type ControlClientOptions,
   ControlSocketClient,
 } from "../session-control/client.js";
-import type {ControlEndEvent} from "../session-control/protocol.js";
+import type {
+  ControlEndEvent,
+  ControlUsage,
+} from "../session-control/protocol.js";
 import {
   prepareSubagentSpawn,
   type SubagentSpawnCommand,
@@ -158,11 +161,14 @@ export class Subagent {
     }
   }
 
-  async waitForResult(
-    options: ControlClientOptions = {},
-  ): Promise<SubagentResult> {
+  /** The child's result, and the usage of its replies to the task. */
+  async waitForResult(options: ControlClientOptions = {}): Promise<{
+    result: SubagentResult;
+    usage: readonly ControlUsage[];
+  }> {
     const end = await this.socket.waitForEnd(options);
-    return toSubagentResult(end);
+    const usage = "usage" in end ? (end.usage ?? []) : [];
+    return {result: toSubagentResult(end), usage};
   }
 
   get launch(): LaunchRef {

@@ -34,6 +34,11 @@ export type SubagentSpawnParams = {
   projectTrusted: boolean;
   /** The global Agency folder, which the child reads too. */
   agencyDir: string;
+  /**
+   * Pi's config folder, absolute, in which the parent resolved the child's
+   * trust and extensions. The child uses it too.
+   */
+  piAgentDir: string;
   /** Run directory group under the cwd slug, one path segment. */
   group: string;
   /** Spawning Pi session, when the parent is one. */
@@ -99,6 +104,13 @@ export class SubagentPreparationError extends Error {
 
 const PI_COMMAND = "pi";
 const AGENCY_ENV_PREFIX = "AGENCY_";
+const PI_AGENT_DIR_ENV = "PI_CODING_AGENT_DIR";
+/**
+ * The token a terminal gives Pi to report how to resume it (OSC 7577). A
+ * resumed child would lose its Agency environment and run as a primary session,
+ * so children get an empty one, which Pi treats as none.
+ */
+const PI_PROGRAM_RESUME_TOKEN_ENV = "OSC7577_TOKEN";
 
 const SUBAGENT_TEMP_DIR = "subagents";
 const CONTINUATION_ID_RANDOM_BYTES = 8;
@@ -162,6 +174,10 @@ function buildSpawnCommand(
   }
 
   // The child starts from a login shell, without this process's environment.
+  // These keys are set last, so neither the agent's env nor the caller's can
+  // replace them.
+  env[PI_AGENT_DIR_ENV] = input.piAgentDir;
+  env[PI_PROGRAM_RESUME_TOKEN_ENV] = "";
   env[AGENCY_DIR_ENV] = input.agencyDir;
   env[AGENCY_SUBAGENT_ID_ENV] = input.agent.id;
   env[AGENCY_CONTROL_SOCKET_ENV] = run.controlSocketPath;

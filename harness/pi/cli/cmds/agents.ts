@@ -3,7 +3,12 @@ import {defineCommand} from "citty";
 import {loadAgencyConfig, projectAgencyDir} from "@reemus/harness-agency-core";
 import {pathExists} from "@reemus/harness-agency-core/utils/filesystem";
 import {renderYaml} from "@reemus/harness-agency-core/utils/text";
-import {type Agent, PiHarnessSchemas} from "../../src/config.js";
+import {
+  type Agent,
+  AGENT_DIR_FLAG_MESSAGE,
+  isAgentDirFlag,
+  PiHarnessSchemas,
+} from "../../src/config.js";
 import {clip, report, tildify, writeJsonLine} from "../output.js";
 import {piProjectTrust} from "../pi-preflight.js";
 
@@ -15,27 +20,16 @@ const CWD_ARG = {
   valueHint: "dir",
 } as const;
 
-type Subagents = {
-  agents: readonly Agent[];
-  /** Whether the project's config was read, which a child follows. */
-  projectTrusted: boolean;
-};
-
 /**
  * Agents that can run as subagents, the same set the Pi tool offers. A project
- * that Pi does not trust adds none, and a note on stderr says so. `piArgs` are
- * the caller's flags after `--`, on the commands that take them.
+ * that Pi does not trust adds none, and a note on stderr says so. `takesPiArgs`
+ * marks a command that takes Pi flags after `--`.
  */
 async function loadSubagents(
   cwd: string,
-  piArgs?: readonly string[],
-): Promise<Subagents> {
-  // Listing agents in a folder without project config needs no answer from
-  // Pi. A launch does, since the child and its own subagents follow it.
-  const projectTrusted =
-    (piArgs !== undefined || (await pathExists(projectAgencyDir(cwd)))) &&
-    (await piProjectTrust(cwd, piArgs ?? []));
-
+  projectTrusted: boolean,
+  takesPiArgs: boolean,
+): Promise<readonly Agent[]> {
   const config = await loadAgencyConfig({
     cwd,
     harness: PiHarnessSchemas,
@@ -43,7 +37,7 @@ async function loadSubagents(
   });
 
   if (config.untrustedProjectDir) {
-    const remedy = piArgs
+    const remedy = takesPiArgs
       ? "run /trust in Pi there, or add -- --approve"
       : "run /trust in Pi there";
     process.stderr.write(
@@ -51,25 +45,44 @@ async function loadSubagents(
     );
   }
 
-  return {
-    agents: config.agents.filter((agent) => agent.settings.mode !== "primary"),
-    projectTrusted,
-  };
+  return config.agents.filter((agent) => agent.settings.mode !== "primary");
 }
 
-export async function loadSubagent(
-  cwd: string,
-  id: string,
-  piArgs?: readonly string[],
-): Promise<{agent: Agent; projectTrusted: boolean}> {
-  const {agents, projectTrusted} = await loadSubagents(cwd, piArgs);
+/** Listing agents in a folder without project config needs no answer from Pi. */
+async function listingProjectTrusted(cwd: string): Promise<boolean> {
+  return (
+    (await pathExists(projectAgencyDir(cwd))) &&
+    (await piProjectTrust(cwd, [])).trusted
+  );
+}
+
+function findSubagent(agents: readonly Agent[], id: string): Agent {
   const agent = agents.find((candidate) => candidate.id === id);
-  if (agent) return {agent, projectTrusted};
+  if (agent) return agent;
 
   const available = agents.map((candidate) => candidate.id).join(", ");
   throw new Error(
     `Agent "${id}" not found. Available agents: ${available || "none"}`,
   );
+}
+
+/**
+ * The agent a launch runs, with Pi's trust decision and config folder. The
+ * child and its own subagents follow both.
+ */
+export async function loadSubagent(
+  cwd: string,
+  id: string,
+  piArgs: readonly string[],
+) {
+  if (piArgs.some(isAgentDirFlag)) throw new Error(AGENT_DIR_FLAG_MESSAGE);
+
+  const {trusted: projectTrusted, agentDir: piAgentDir} = await piProjectTrust(
+    cwd,
+    piArgs,
+  );
+  const agents = await loadSubagents(cwd, projectTrusted, true);
+  return {agent: findSubagent(agents, id), projectTrusted, piAgentDir};
 }
 
 export const agentsCommand = defineCommand({
@@ -83,7 +96,12 @@ export const agentsCommand = defineCommand({
   },
   run: ({args}) =>
     report(async () => {
-      const {agents} = await loadSubagents(path.resolve(args.cwd ?? "."));
+      const cwd = path.resolve(args.cwd ?? ".");
+      const agents = await loadSubagents(
+        cwd,
+        await listingProjectTrusted(cwd),
+        false,
+      );
 
       for (const agent of agents) {
         const {description = "", variants} = agent.settings;
@@ -116,10 +134,13 @@ export const agentCommand = defineCommand({
   },
   run: ({args}) =>
     report(async () => {
-      const {agent} = await loadSubagent(
-        path.resolve(args.cwd ?? "."),
-        args.id,
+      const cwd = path.resolve(args.cwd ?? ".");
+      const agents = await loadSubagents(
+        cwd,
+        await listingProjectTrusted(cwd),
+        false,
       );
+      const agent = findSubagent(agents, args.id);
 
       const {id, scope, settings} = agent;
 

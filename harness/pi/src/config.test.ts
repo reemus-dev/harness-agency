@@ -3,7 +3,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, test} from "vitest";
 import {loadAgencyConfig} from "@reemus/harness-agency-core";
-import {PiHarnessSchemas} from "./config.js";
+import {AGENT_DIR_FLAG_MESSAGE, PiHarnessSchemas} from "./config.js";
 
 const tempDirs: string[] = [];
 
@@ -162,6 +162,39 @@ describe("Pi's settings", () => {
       ]);
     },
   );
+
+  test("rejects an agent whose pi.flags choose Pi's config folder", async () => {
+    const {globalDir, load} = await tempAgency();
+    const flags = {
+      separate: "['--agent-dir', '/other']",
+      joined: "['--agent-dir=/other']",
+      plain: "['--offline']",
+    };
+    await Promise.all(
+      Object.keys(flags).map((id) => writeAgent(globalDir, `${id}.md`, "p")),
+    );
+    await writeSettings(
+      globalDir,
+      "agents:\n" +
+        Object.entries(flags)
+          .map(
+            ([id, value]) =>
+              `  ${id}:\n    mode: all\n    pi.models: [{model: default, thinking: default}]\n    pi.flags: ${value}\n`,
+          )
+          .join(""),
+    );
+
+    const config = await load();
+
+    expect(config.agents.map((agent) => agent.id)).toEqual(["plain"]);
+    expect(config.invalidAgents.map(({id}) => id).toSorted()).toEqual([
+      "joined",
+      "separate",
+    ]);
+    for (const {reason} of config.invalidAgents) {
+      expect(reason).toContain(AGENT_DIR_FLAG_MESSAGE);
+    }
+  });
 
   test("loads model targets, variants, and post-merge defaults", async () => {
     const {globalDir, load} = await tempAgency();

@@ -1,5 +1,10 @@
+import path from "node:path";
 import {type Static, Type as T} from "typebox";
-import type {ToolDefinition} from "@earendil-works/pi-coding-agent";
+import {
+  getAgentDir,
+  type ToolDefinition,
+  type UsageRecord,
+} from "@earendil-works/pi-coding-agent";
 import {globalAgencyDir} from "@reemus/harness-agency-core";
 import {unindent} from "@reemus/harness-agency-core/utils/text";
 import type {AgentModelTarget} from "../config.js";
@@ -108,6 +113,8 @@ export type SubagentToolOptions = {
   allocateModelTarget?: (
     params: AllocateModelTargetParams,
   ) => Promise<AgentModelTarget>;
+  /** Adds a child's usage to the parent session, where Pi supports it. */
+  appendUsage?: (record: UsageRecord) => void;
 };
 
 // ── Updates ─────────
@@ -299,6 +306,7 @@ export function createSubagentTool(options: SubagentToolOptions): {
           extensions,
           projectTrusted: runtime.projectTrusted,
           agencyDir,
+          piAgentDir: path.resolve(getAgentDir()),
           continuationId,
           modelTarget,
           variant,
@@ -315,7 +323,10 @@ export function createSubagentTool(options: SubagentToolOptions): {
         updates = startStatusUpdates(child, onUpdate, signal);
         await updates.refresh();
 
-        const result = await child.waitForResult({signal});
+        const {result, usage} = await child.waitForResult({signal});
+        for (const record of usage) {
+          options.appendUsage?.({kind: "subagent", note: agentId, ...record});
+        }
         await updates.refresh();
         const activity = updates.activity();
 

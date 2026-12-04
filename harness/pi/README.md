@@ -227,7 +227,7 @@ Supported `agents.<id>` settings:
 | `pi.tools`      | include/exclude map                   | Active tool declaration modifiers. See [Tools](#tools).                                                             |
 | `pi.skills`     | resource selection map                | Loaded skills exposed to the agent prompt.                                                                          |
 | `pi.extensions` | resource selection map                | Extensions loaded only when Agency spawns a subagent.                                                               |
-| `pi.flags`      | string array                          | Subagent spawning: extra CLI flags appended to the child spawn command.                                             |
+| `pi.flags`      | string array                          | Subagent spawning: extra CLI flags appended to the child spawn command. `--agent-dir` makes the agent invalid.      |
 | `pi.env`        | string-to-string map                  | Subagent spawning: base environment variables merged into the child process.                                        |
 | `metadata`      | free-form map                         | Arbitrary user data. The escape hatch for extra keys under strict validation.                                       |
 | `unwrapProse`   | boolean                               | Optional. Joins wrapped prose lines before rendering. See [Markdown formatting](#markdown-formatting).              |
@@ -952,8 +952,30 @@ type ControlEndEvent = {
   resultText?: string;
   message?: string;
   errorMessage?: string;
+  usage?: {
+    provider: string;
+    model: string;
+    usage: {
+      input: number;
+      output: number;
+      cacheRead: number;
+      cacheWrite: number;
+      totalTokens: number;
+      cost: {
+        input: number;
+        output: number;
+        cacheRead: number;
+        cacheWrite: number;
+        total: number;
+      };
+    };
+  }[];
 };
 ```
+
+`usage`, on agent results, sums the usage of the model's replies to the task,
+failed and aborted replies included, per provider and the model that answered.
+It leaves out what Pi spends outside those replies, such as compaction.
 
 `abort` uses a hybrid path: it calls Pi's abort immediately through the
 `session_start` context and, if the child is currently running, latches a
@@ -1003,6 +1025,10 @@ sessions are self-describing:
   restores the saved agent by id from the catalogs.
 - `AGENCY_SUBAGENT_ID=scout pi --session "$file"` re-activates subagent mode.
   Repeated resumes append no duplicate selection entries.
+- A terminal that restarts does not reopen a child Agency started. The child
+  reports no resume command to it (OSC 7577), since a reopened child would run
+  without its subagent environment as a primary session, and nothing would stop
+  a later continuation from opening the same session file beside it.
 
 ### Commands in subagent sessions
 
@@ -1044,9 +1070,10 @@ Behavior:
   configured login shell in the project cwd. The shell startup files construct
   the exported environment independently of the primary Pi process. Prompt-only
   hooks do not run, so project environment setup needed by noninteractive
-  commands must also run during login initialization. Bash, Zsh, Sh, Dash, Ksh,
-  and Mksh account shells are supported. Other shell families fail before
-  creating any tab.
+  commands must also run during login initialization. Agency passes on Pi's
+  config folder as `PI_CODING_AGENT_DIR`, since the parent resolved the child's
+  project trust and extensions in it. Bash, Zsh, Sh, Dash, Ksh, and Mksh account
+  shells are supported. Other shell families fail before creating any tab.
 - **Model selection.** A new conversation selects from the requested variant's
   pool, or the top-level pool when no variant is supplied. Multi-target pools
   advance one durable cross-process round-robin cursor per agent definition and
@@ -1068,6 +1095,10 @@ Behavior:
   variant, model, and thinking level when applicable. Output over 50 KB or 2000
   lines is written to `response-<invocation>.md`. Smaller output remains in the
   tool result and Pi session.
+- **Usage.** On Pi 1.8.0 and newer, the child's usage counts toward the parent
+  session's footer cost and session stats, one entry per model with kind
+  `subagent` and the agent ID as its note. A child torn down before it ends adds
+  nothing.
 - **Storage.** Continuation directories live under
   `<global Agency folder>/sessions/<cwd slug>/<parent session folder>/<continuationId>`,
   where the slug is Pi's own for the working directory. Prompts are stored as
@@ -1148,11 +1179,11 @@ Behavior:
   `-- --model <provider/id> --thinking low`. The pool still picks a target and
   its env applies. Pi's own parser validates the flags first, rejecting values
   Pi would ignore, extra prompt arguments, and flags Agency controls
-  (`--session`, `--continue`, `--resume`, `--fork`, `--mode`, `--print`, and
-  similar). Unknown CLI options are rejected rather than ignored, and so is any
-  option before the command other than `--help` and `--version`. A rejected
-  command line prints one error line and a pointer to `--help` on stderr, and
-  exits 2.
+  (`--session`, `--continue`, `--resume`, `--fork`, `--mode`, `--print`,
+  `--agent-dir`, and similar). Unknown CLI options are rejected rather than
+  ignored, and so is any option before the command other than `--help` and
+  `--version`. A rejected command line prints one error line and a pointer to
+  `--help` on stderr, and exits 2.
 - **Caller env.** Variables set in the caller's environment win over the agent's
   and target's env, but only for keys those declare, and only for that
   invocation; they are not stored in `state.json`. Agency's own `AGENCY_*`

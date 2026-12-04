@@ -189,6 +189,10 @@ function registerLifecycle(
   const subagentTool = createSubagentTool({
     getRuntime: () => runtime,
     ...subagentAgency(),
+    // [UNTIL] The peer floor reaches Pi 1.8.0, which added `pi.appendUsage`.
+    ...("appendUsage" in pi && {
+      appendUsage: (record) => pi.appendUsage(record),
+    }),
   });
 
   let sectionOrder: readonly string[] = [];

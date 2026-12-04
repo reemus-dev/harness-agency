@@ -62,8 +62,8 @@ const RECEIPT_OUTPUT = unindent`
     Arguments after -- are appended to the child's pi command after the
     agent's own flags, so they win (e.g. -- --model provider/id --thinking low).
     They are validated with Pi's parser. Flags Agency controls (--session,
-    --continue, --resume, --fork, --mode, --print, ...), extra prompt
-    arguments, and values Pi would ignore are rejected.
+    --continue, --resume, --fork, --mode, --print, --agent-dir, ...), extra
+    prompt arguments, and values Pi would ignore are rejected.
 
   PROJECT TRUST
     The project's .agents/agency is read only when Pi trusts the project. Put

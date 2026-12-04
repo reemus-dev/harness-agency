@@ -65,7 +65,7 @@ These sit under `agents.<id>`.
 | `pi.tools`               | yes | no          | Tools to add to or remove from the active set                                                                                                |
 | `pi.skills`              | yes | no          | Skill selection                                                                                                                              |
 | `pi.extensions`          | yes | no          | Extension selection for a subagent                                                                                                           |
-| `pi.flags`               | yes | no          | Extra `pi` flags for a subagent                                                                                                              |
+| `pi.flags`               | yes | no          | Extra `pi` flags for a subagent. `--agent-dir` makes the agent invalid                                                                       |
 | `pi.env`                 | yes | no          | Environment variables for a subagent                                                                                                         |
 | `claude.excludeSections` | no  | yes         | Ids of Claude Code's prompt sections to drop. `"*"` drops every section. A `claude_section` tag still places one                             |
 
@@ -162,3 +162,5 @@ On Claude Code an edit reaches the prompt in a new session, or after `/clear` or
 | `AGENCY_PI_EXTENSION`      | yes | no          | An Agency extension that subagents load in place of the installed Agency. Agency passes it to each child. The `dev:pi` and `dev:pi-agency` tasks set it                                                                                              |
 | `AGENCY_PREFLIGHT_REQUEST` | yes | no          | The question the `pi-agency` CLI puts to its preflight helper, in the `pi` it runs to answer                                                                                                                                                         |
 | `AGENCY_PROJECT_TRUST`     | yes | no          | Agency's project trust decision and the folder it holds for. Agency sets it for each child it starts. A subagent, and a primary session after `/reload`, `/ag-reload`, new, resume or fork, follow it. A primary session that is starting ignores it |
+| `PI_CODING_AGENT_DIR`      | yes | no          | Pi's config folder. Agency sets it for each child it starts to the parent's, where the parent resolved the child's trust and extensions                                                                                                              |
+| `OSC7577_TOKEN`            | yes | no          | The token a terminal gives Pi to report how to resume it. Agency sets it empty for each child it starts, so a restarted terminal does not reopen the child                                                                                           |

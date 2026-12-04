@@ -28,6 +28,7 @@ import {
 const ROOT = "/tmp/agency-project";
 const CWD = path.join(ROOT, "workspace");
 const AGENCY_DIR = "/tmp/agency-home";
+const PI_AGENT_DIR = "/tmp/pi-agent";
 const SESSION_ID = "019e5dc6-a64b-7580-b3cd-97f209036fb1";
 const SESSION_TIMESTAMP = "2026-05-25T06:16:00.332Z";
 const GROUP = `${sessionStem(SESSION_TIMESTAMP)}_${SESSION_ID}`;
@@ -63,6 +64,7 @@ const baseAgent: Agent = {
  */
 type SpawnDefaults =
   | "agencyDir"
+  | "piAgentDir"
   | "sessionId"
   | "group"
   | "extensions"
@@ -328,6 +330,7 @@ describe("prepareSubagentSpawn", () => {
           extensions: {argv: []},
           projectTrusted: false,
           agencyDir: AGENCY_DIR,
+          piAgentDir: PI_AGENT_DIR,
           sessionId: SESSION_ID,
           group: GROUP,
         }),
@@ -357,6 +360,7 @@ describe("prepareSubagentSpawn", () => {
         ...input,
         continuationId: "../outside",
         agencyDir: AGENCY_DIR,
+        piAgentDir: PI_AGENT_DIR,
         sessionId: SESSION_ID,
         group: GROUP,
       }),
@@ -367,19 +371,21 @@ describe("prepareSubagentSpawn", () => {
         ...input,
         continuationId: "0123456789abcdef",
         agencyDir: AGENCY_DIR,
+        piAgentDir: PI_AGENT_DIR,
         sessionId: SESSION_ID,
         group: GROUP,
       }),
     ).rejects.toThrow("Subagent continuation not found");
   });
 
-  test("target env overrides base env and Agency env overrides both", async () => {
+  test("target env overrides base env and launch env overrides both", async () => {
     const {command, details} = await prepareSpawn({
       agent: agent({
         env: {
           AGENCY_CONTROL_SOCKET: "agent.sock",
           AGENCY_PARENT_SESSION_ID: "base-parent",
           AGENCY_SUBAGENT_ID: "base",
+          PI_CODING_AGENT_DIR: "/base/pi",
           SCOUT_DEPTH: "2",
         },
       }),
@@ -390,6 +396,7 @@ describe("prepareSubagentSpawn", () => {
           AGENCY_CONTROL_SOCKET: "target.sock",
           AGENCY_PARENT_SESSION_ID: "target-parent",
           AGENCY_SUBAGENT_ID: "target",
+          OSC7577_TOKEN: "target-token",
           SCOUT_DEPTH: "3",
         },
       },
@@ -399,6 +406,8 @@ describe("prepareSubagentSpawn", () => {
 
     expect(command.env).toEqual({
       SCOUT_DEPTH: "3",
+      PI_CODING_AGENT_DIR: PI_AGENT_DIR,
+      OSC7577_TOKEN: "",
       [AGENCY_DIR_ENV]: AGENCY_DIR,
       [AGENCY_SUBAGENT_ID_ENV]: "scout",
       [AGENCY_PARENT_SESSION_ID_ENV]: SESSION_ID,
@@ -414,6 +423,7 @@ describe("prepareSubagentSpawn", () => {
         env: {
           PERMISSION_MODE: "ask",
           BASE_ONLY: "base",
+          PI_CODING_AGENT_DIR: "/base/pi",
           [AGENCY_AGENT_ID_ENV]: "base-agent",
         },
       }),
@@ -426,6 +436,8 @@ describe("prepareSubagentSpawn", () => {
         PERMISSION_MODE: "caller",
         TARGET_ONLY: "caller",
         UNDECLARED: "caller",
+        PI_CODING_AGENT_DIR: "/caller/pi",
+        OSC7577_TOKEN: "caller-token",
         [AGENCY_AGENT_ID_ENV]: "caller-agent",
         [AGENCY_CONTROL_SOCKET_ENV]: "caller.sock",
       },
@@ -437,6 +449,8 @@ describe("prepareSubagentSpawn", () => {
       PERMISSION_MODE: "caller",
       TARGET_ONLY: "caller",
       BASE_ONLY: "base",
+      PI_CODING_AGENT_DIR: PI_AGENT_DIR,
+      OSC7577_TOKEN: "",
       [AGENCY_AGENT_ID_ENV]: "base-agent",
       [AGENCY_DIR_ENV]: AGENCY_DIR,
       [AGENCY_SUBAGENT_ID_ENV]: "scout",
@@ -501,6 +515,7 @@ describe("prepareSubagentSpawn", () => {
 async function prepareSpawn(input: SpawnInput): Promise<PreparedSubagentSpawn> {
   const prepared = await prepareSubagentSpawn({
     agencyDir: AGENCY_DIR,
+    piAgentDir: PI_AGENT_DIR,
     sessionId: SESSION_ID,
     group: GROUP,
     extensions: {argv: []},

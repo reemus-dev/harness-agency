@@ -59,7 +59,7 @@ export const startCommand = defineCommand({
     report(async () => {
       const cwd = path.resolve(args.cwd ?? ".");
       const {piArgs} = splitPiArgs(process.argv.slice(2));
-      const {agent, projectTrusted} = await loadSubagent(
+      const {agent, projectTrusted, piAgentDir} = await loadSubagent(
         cwd,
         args.agent,
         piArgs,
@@ -87,6 +87,7 @@ export const startCommand = defineCommand({
         piArgs,
         preflight,
         projectTrusted,
+        piAgentDir,
         model: preflight.model ?? modelTarget.model,
         thinking: preflight.thinking ?? modelTarget.thinking,
       });
@@ -112,7 +113,7 @@ export const continueCommand = defineCommand({
     report(async () => {
       const {record: found} = await findRun(args.id);
       const {piArgs} = splitPiArgs(process.argv.slice(2));
-      const {agent, projectTrusted} = await loadSubagent(
+      const {agent, projectTrusted, piAgentDir} = await loadSubagent(
         found.cwd,
         found.agentId,
         piArgs,
@@ -155,6 +156,7 @@ export const continueCommand = defineCommand({
           piArgs,
           preflight,
           projectTrusted,
+          piAgentDir,
           model: preflight.model ?? record.model,
           thinking: preflight.thinking ?? record.thinking,
         });
@@ -209,6 +211,7 @@ type LaunchParams = {
   piArgs: readonly string[];
   preflight: Preflight;
   projectTrusted: boolean;
+  piAgentDir: string;
   model?: string;
   thinking?: string;
 };
@@ -236,6 +239,7 @@ async function launch(params: LaunchParams): Promise<RunRecord> {
       extensions: params.preflight.extensions,
       projectTrusted: params.projectTrusted,
       agencyDir: globalAgencyDir(),
+      piAgentDir: params.piAgentDir,
       group: CLI_GROUP,
       callerEnv: process.env,
       piArgs: params.piArgs,

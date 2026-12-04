@@ -31,11 +31,38 @@ const ControlEventBaseSchema = z.strictObject({
   event: z.literal("end"),
 });
 
+/**
+ * The usage of the child's model replies to its task, per provider and model,
+ * which its parent adds to its own session. End files that an earlier Agency
+ * wrote lack it.
+ */
+const ControlUsageSchema = z.strictObject({
+  provider: z.string(),
+  model: z.string(),
+  usage: z.strictObject({
+    input: z.number(),
+    output: z.number(),
+    cacheRead: z.number(),
+    cacheWrite: z.number(),
+    totalTokens: z.number(),
+    cost: z.strictObject({
+      input: z.number(),
+      output: z.number(),
+      cacheRead: z.number(),
+      cacheWrite: z.number(),
+      total: z.number(),
+    }),
+  }),
+});
+
+export type ControlUsage = z.infer<typeof ControlUsageSchema>;
+
 const ControlCompletedEndEventSchema = ControlEventBaseSchema.extend({
   result: z.literal("completed"),
   reason: z.literal("agent_completed"),
   stopReason: z.string().nullable().optional(),
   resultText: z.string().optional(),
+  usage: z.array(ControlUsageSchema).optional(),
 });
 
 const ControlFailedEndEventSchema = ControlEventBaseSchema.extend({
@@ -43,6 +70,7 @@ const ControlFailedEndEventSchema = ControlEventBaseSchema.extend({
   reason: z.enum(["agent_failed", "agent_aborted"]),
   stopReason: z.string().nullable().optional(),
   errorMessage: z.string().optional(),
+  usage: z.array(ControlUsageSchema).optional(),
 });
 
 const ControlActivationFailedEndEventSchema = ControlEventBaseSchema.extend({

@@ -22,7 +22,7 @@ const {extensions} = await piPreflight({
   selection: {base: "default"},
   flags: piArgs,
   piArgs: [],
-  projectTrusted: await piProjectTrust(cwd, piArgs),
+  projectTrusted: (await piProjectTrust(cwd, piArgs)).trusted,
 });
 
 const pi = spawn(

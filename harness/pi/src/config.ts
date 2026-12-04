@@ -30,6 +30,22 @@ const ResourceSelectionSchema = ToolSelectionSchema.extend({
 
 const EnvSchema = z.record(z.string(), z.coerce.string());
 
+/**
+ * A child runs in its parent's Pi config folder, where the parent resolved the
+ * child's trust and extensions, so its flags may not choose another.
+ */
+export const AGENT_DIR_FLAG_MESSAGE =
+  "Subagents use their parent's Pi config folder. Set --agent-dir or PI_CODING_AGENT_DIR on the parent instead";
+
+/** Whether `arg` is Pi's `--agent-dir` flag, in either form. */
+export function isAgentDirFlag(arg: string): boolean {
+  return arg === "--agent-dir" || arg.startsWith("--agent-dir=");
+}
+
+const FlagSchema = z
+  .string()
+  .refine((flag) => !isAgentDirFlag(flag), AGENT_DIR_FLAG_MESSAGE);
+
 const ModelTargetSchema = z.strictObject({
   model: z.union([DefaultSchema, z.string()]),
   thinking: z.union([DefaultSchema, PiThinkingSchema]),
@@ -47,7 +63,7 @@ export const PiAgentSettingsSchema = z.strictObject({
   tools: ToolSelectionSchema.optional(),
   skills: ResourceSelectionSchema.optional(),
   extensions: ResourceSelectionSchema.default({base: "default"}),
-  flags: z.array(z.string()).default([]),
+  flags: z.array(FlagSchema).default([]),
   env: EnvSchema.default({}),
 });
 

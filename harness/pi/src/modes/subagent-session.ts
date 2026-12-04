@@ -1,6 +1,7 @@
 import {renameSync, rmSync, writeFileSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import type {AgentMessage} from "@earendil-works/pi-agent-core";
+import type {AssistantMessage} from "@earendil-works/pi-ai";
 import type {ExtensionContext} from "@earendil-works/pi-coding-agent";
 import {errorMessage} from "@reemus/harness-agency-core/utils/errors";
 import {
@@ -8,6 +9,7 @@ import {
   type ControlEndEvent,
   type ControlStartData,
   type ControlStatus,
+  type ControlUsage,
   createControlEndEvent,
 } from "../session-control/protocol.js";
 import {ControlSocketServer} from "../session-control/server.js";
@@ -23,6 +25,21 @@ export type SubagentSessionOptions =
       sendPrompt(prompt: string): void;
     }
   | {type: "invalid"};
+
+const TOKEN_FIELDS = [
+  "input",
+  "output",
+  "cacheRead",
+  "cacheWrite",
+  "totalTokens",
+] as const;
+const COST_FIELDS = [
+  "input",
+  "output",
+  "cacheRead",
+  "cacheWrite",
+  "total",
+] as const;
 
 type SubagentCondition =
   | {type: "normal"}
@@ -48,6 +65,8 @@ export class SubagentSession {
   private endEvent: ControlEndEvent | undefined;
   private latestAgentMessages: readonly AgentMessage[] = [];
   private readonly activity: ControlActivity[] = [];
+  /** The task's reply usage, keyed by provider and model. */
+  private readonly usage = new Map<string, ControlUsage>();
   private state: SubagentState = {
     type: "active",
     condition: {type: "normal"},
@@ -220,9 +239,13 @@ export class SubagentSession {
     entry.isError = event.isError;
   }
 
-  /** Records an assistant message's text for live socket status. */
+  /**
+   * Records an assistant message's text for live socket status, and its usage
+   * once the task is submitted.
+   */
   onMessageEnd(message: AgentMessage) {
     if (message.role !== "assistant") return;
+    if (this.taskSubmitted) this.addUsage(message);
 
     const text = readAssistantText(message.content);
     if (text.length > 0) {
@@ -272,6 +295,7 @@ export class SubagentSession {
           reason: "agent_aborted",
           errorMessage: assistant?.errorMessage,
           stopReason,
+          usage: this.usageSnapshot(),
         }),
       );
       return;
@@ -285,6 +309,7 @@ export class SubagentSession {
         reason: "agent_failed",
         errorMessage: assistant?.errorMessage,
         stopReason,
+        usage: this.usageSnapshot(),
       });
     } else {
       endEvent = createControlEndEvent({
@@ -294,6 +319,7 @@ export class SubagentSession {
         resultText: assistant
           ? readAssistantText(assistant.content)
           : undefined,
+        usage: this.usageSnapshot(),
       });
     }
 
@@ -330,6 +356,37 @@ export class SubagentSession {
     }
 
     return false;
+  }
+
+  // ── Usage ─────────
+
+  /** A copy, since a person may drive the child on after its task ends. */
+  private usageSnapshot(): ControlUsage[] {
+    return structuredClone([...this.usage.values()]);
+  }
+
+  /** Adds one reply's usage to its provider and model's total. */
+  private addUsage(message: AssistantMessage) {
+    const {provider, usage} = message;
+    const model = message.responseModel ?? message.model;
+    const key = JSON.stringify([provider, model]);
+
+    let total = this.usage.get(key)?.usage;
+    if (!total) {
+      const cost = {input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0};
+      total = {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost,
+      };
+      this.usage.set(key, {provider, model, usage: total});
+    }
+
+    for (const field of TOKEN_FIELDS) total[field] += usage[field];
+    for (const field of COST_FIELDS) total.cost[field] += usage.cost[field];
   }
 
   // ── Emit & Abort ─────────
