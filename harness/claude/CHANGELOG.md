@@ -2,6 +2,12 @@
 
 > Sorted from newest to oldest
 
+## [0.2.0]
+
+Added:
+
+- `unwrapProse`, set at the top level or per agent, joins the wrapped lines of each paragraph in an agent file and its partials before rendering, so a formatter's line width stays out of the prompt. Code, tables, HTML, hard breaks, and blocks under an ignore comment keep their line breaks. `oxfmt-ignore` comments are stripped like `prettier-ignore` ones
+
 ## [0.1.1]
 
 No changes to the mod. Released with `@reemus/pi-agency` 0.1.1, which shares its version.

@@ -2,6 +2,25 @@
 
 > Sorted from newest to oldest
 
+## [0.2.0]
+
+Tested with Pi 1.8.0. The minimum stays Pi 1.6.1.
+
+Added:
+
+- `unwrapProse`, set at the top level or per agent, joins the wrapped lines of each paragraph in an agent file and its partials before rendering, so a formatter's line width stays out of the prompt. Code, tables, HTML, hard breaks, and blocks under an ignore comment keep their line breaks. `oxfmt-ignore` comments are stripped like `prettier-ignore` ones
+- On Pi 1.8.0 and newer, a subagent's model usage counts toward the parent session's footer cost and session stats
+
+Changed:
+
+- A terminal that restarts no longer reopens a subagent's tab, where the subagent would run without its Agency environment as a primary session
+- `--agent-dir` in an agent's `pi.flags` makes the agent invalid, and `pi-agency start` and `continue` reject it after `--`. A subagent uses its parent's Pi config folder
+
+Fixed:
+
+- A subagent started from a Pi with `--agent-dir` or a one-off `PI_CODING_AGENT_DIR` uses that config folder, instead of `~/.pi/agent` with trust and extensions resolved in another folder
+- `pi-agency` prints one error line and a pointer to `--help` for a command line it rejects, and exits 2
+
 ## [0.1.1]
 
 Tested with Pi 1.6.1.
