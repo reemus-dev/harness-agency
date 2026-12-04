@@ -1135,7 +1135,9 @@ Behavior:
   Pi would ignore, extra prompt arguments, and flags Agency controls
   (`--session`, `--continue`, `--resume`, `--fork`, `--mode`, `--print`, and
   similar). Unknown CLI options are rejected rather than ignored, and so is any
-  option before the command other than `--help` and `--version`.
+  option before the command other than `--help` and `--version`. A rejected
+  command line prints one error line and a pointer to `--help` on stderr, and
+  exits 2.
 - **Caller env.** Variables set in the caller's environment win over the agent's
   and target's env, but only for keys those declare, and only for that
   invocation; they are not stored in `state.json`. Agency's own `AGENCY_*`

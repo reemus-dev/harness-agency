@@ -174,15 +174,18 @@ const showUsage: NonNullable<RunMainOptions["showUsage"]> = async (
 };
 
 const HELP_FLAGS = new Set(["help", "h"]);
-const ROOT_HELP_FLAGS = new Set(["--help", "-h"]);
+const HELP_ARGS = new Set(["--help", "-h"]);
 const ROOT_VERSION_FLAGS = new Set(["--version", "-v"]);
 const PI_ARGS_COMMANDS = new Set(["start", "continue"]);
 /** Commands whose one positional takes any number of values. */
 const VARIADIC_COMMANDS = new Set(["wait", "stop"]);
+/** Exit code for a command line the CLI rejects, as distinct from a failure. */
+const USAGE_EXIT_CODE = 2;
 
 type CommandArgs = {
   valueOptions: Set<string>;
   flags: Set<string>;
+  requiredPositionals: string[];
   maxPositionals: number;
 };
 
@@ -197,11 +200,16 @@ function commandArgs(name: string): CommandArgs {
     if (def.type === "string") valueOptions.add(option);
     else if (def.type !== "positional") flags.add(option);
   }
+  const positionals = args.filter(([, def]) => def.type === "positional");
+  // Citty requires a positional unless it sets `required: false` or a default.
+  const requiredPositionals = positionals
+    .filter(([, def]) => def.required !== false && def.default === undefined)
+    .map(([option]) => option.toUpperCase());
   const maxPositionals = VARIADIC_COMMANDS.has(name)
     ? Infinity
-    : args.filter(([, def]) => def.type === "positional").length;
+    : positionals.length;
 
-  return {valueOptions, flags, maxPositionals};
+  return {valueOptions, flags, requiredPositionals, maxPositionals};
 }
 
 /**
@@ -210,7 +218,11 @@ function commandArgs(name: string): CommandArgs {
  * command with defaults the caller did not mean.
  */
 function argvProblem(name: string, argv: readonly string[]) {
-  const {valueOptions, flags, maxPositionals} = commandArgs(name);
+  // Citty shows help when a help flag appears anywhere.
+  if (argv.some((arg) => HELP_ARGS.has(arg))) return;
+
+  const {valueOptions, flags, requiredPositionals, maxPositionals} =
+    commandArgs(name);
   const unknown: string[] = [];
   const positionals: string[] = [];
 
@@ -248,14 +260,20 @@ function argvProblem(name: string, argv: readonly string[]) {
     const hint = takesPrompt ? " Quote a prompt that has spaces." : "";
     return `Unexpected argument ${extra} for ${name}.${hint}`;
   }
+  const missing = requiredPositionals[positionals.length];
+  if (missing) return `Missing ${missing} for ${name}`;
 }
 
 function validateArgv(cliArgs: readonly string[], piArgs: readonly string[]) {
   const [name = "", ...rest] = cliArgs;
   if (!Object.hasOwn(SUB_COMMANDS, name)) {
-    // Citty reports an unknown command and prints help. It prints the version
-    // only when the flag stands alone, and otherwise runs the command after it.
-    if (!name.startsWith("-") || ROOT_HELP_FLAGS.has(name)) return;
+    if (HELP_ARGS.has(name)) return;
+    if (!name.startsWith("-")) {
+      const names = Object.keys(SUB_COMMANDS).join(", ");
+      return `Unknown command ${name}. Commands: ${names}`;
+    }
+    // Citty prints the version only when the flag stands alone, and otherwise
+    // runs the command after it.
     if (ROOT_VERSION_FLAGS.has(name) && rest.length === 0) return;
     return `Unknown option ${name}. Put options after the command.`;
   }
@@ -269,11 +287,18 @@ function validateArgv(cliArgs: readonly string[], piArgs: readonly string[]) {
 // Everything after `--` belongs to the child's pi command; citty would
 // otherwise read those flags as positionals such as PROMPT.
 const {cliArgs, piArgs} = splitPiArgs(process.argv.slice(2));
-const problem = validateArgv(cliArgs, piArgs);
+const [name = ""] = cliArgs;
+const problem = name ? validateArgv(cliArgs, piArgs) : undefined;
 
-if (problem) {
-  process.stderr.write(`error: ${problem}\n`);
-  process.exitCode = 1;
+if (!name) {
+  process.stderr.write(`${await renderUsage(command)}\n`);
+  process.exitCode = USAGE_EXIT_CODE;
+} else if (problem) {
+  const helpFor = Object.hasOwn(SUB_COMMANDS, name) ? ` ${name}` : "";
+  process.stderr.write(
+    `error: ${problem}\nRun pi-agency${helpFor} --help for usage.\n`,
+  );
+  process.exitCode = USAGE_EXIT_CODE;
 } else {
   await runMain(command, {showUsage, rawArgs: cliArgs});
 }
