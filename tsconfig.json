@@ -1,5 +1,5 @@
 {
-  "include": ["**/*.ts"],
+  "include": ["**/*.ts", ".agents/**/*.ts"],
   "exclude": [
     "node_modules",
     "harness/claude/hooks",
