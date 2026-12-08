@@ -27,11 +27,12 @@ dist/
 
 # ── Agents ──────
 
+*.local.md
+
 # Claude Code
 .claude/*.local.json
 .claude/worktrees/
 .mcp.json
-CLAUDE.local.md
 # Claude Code writes this file when an interactive session loads the mod from
 # its folder. The hooks and the tests each have their own config, and the mod's
 # script builds under the root one, so the mod has no config at this level.
@@ -39,6 +40,7 @@ CLAUDE.local.md
 
 # Other agents and tools
 .agents/*
+!.agents/context/
 !.agents/filehooks.*
 !.agents/skills/
 .air/
