@@ -845,11 +845,26 @@ model call. `/ag-prompt-current` refreshes that capture through the bootstrap
 turn without changing an already captured cost baseline.
 
 Captured prompt text includes the initial instructions followed by any
-chronological instruction updates, in request order. Unsupported payloads report
-that capture is unavailable, without substituting a local preview. Agency
-retains the latest instruction text and tool declarations in memory, not whole
-requests or ordinary conversation messages. Captures reset when the session
-starts.
+chronological instruction updates, in request order. When an API or model takes
+no mid-conversation instructions, Pi merges the updates into the initial
+instructions, and the capture shows the merged text. Agency retains the latest
+instruction text and tool declarations in memory, not whole requests or ordinary
+conversation messages. Captures reset when the session starts.
+
+Agency decodes the requests of these Pi APIs:
+
+- `openai-responses`, `azure-openai-responses`, `openai-codex-responses`, and
+  `openai-completions`
+- `anthropic-messages`
+- `google-generative-ai` and `google-vertex`
+- `bedrock-converse-stream`
+- `google-interactions`, which Pi uses for Google AI Ultra. Agency reads its
+  request shape from Pi's source, and it is untested against a live Ultra
+  request
+
+Requests of other APIs, such as `mistral-conversations`, and payloads that do
+not match their API report that capture is unavailable, without substituting a
+local preview.
 
 Agency also registers `alt+a` as a shortcut for `/ag-set` and `alt+shift+r` as a
 shortcut for `/ag-reload`.
