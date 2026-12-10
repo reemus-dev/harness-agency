@@ -13,6 +13,7 @@ import {
   renderSystemMessageUpdate,
   type SystemMessage,
 } from "@earendil-works/pi-ai";
+import {stream as streamGoogleInteractions} from "@earendil-works/pi-ai/api/google-interactions";
 import {convertResponsesMessages} from "@earendil-works/pi-ai/api/openai-responses-shared";
 import {getPackageDir} from "@earendil-works/pi-coding-agent";
 import type {
@@ -435,6 +436,45 @@ test("Responses capture preserves instructions around native tool additions and 
       model.api,
     ).ok,
   ).toBe(false);
+});
+
+test("Google Interactions capture reads the system instruction and function declarations", async () => {
+  const f = await fixture();
+  const model: Model<"google-interactions"> = {
+    ...f.ctx.model!,
+    api: "google-interactions",
+    compat: undefined,
+  };
+  const tools = f.pi.getAllTools();
+  // Pi exports no request builder, so stop its stream at the payload hook.
+  let payload: unknown;
+  const response = await streamGoogleInteractions(
+    model,
+    normalizeContext({
+      systemPrompt: "Base",
+      tools,
+      messages: [
+        {role: "user", content: "Continue", timestamp: 1},
+        {role: "system", content: "Updated instructions", timestamp: 2},
+      ],
+    }),
+    {
+      headers: {Authorization: "Bearer fixture"},
+      onPayload: (request) => {
+        payload = request;
+        throw new Error("Request stopped before sending");
+      },
+    },
+  ).result();
+  expect(response.errorMessage).toContain("Request stopped before sending");
+  expect(readRequestContext(payload, model.api)).toMatchObject({
+    ok: true,
+    request: {
+      baselinePrompt: "Base\n\nUpdated instructions",
+      prompt: "Base\n\nUpdated instructions",
+      tools: {children: tools.map((tool) => ({label: tool.name}))},
+    },
+  });
 });
 
 test("local previews reuse active layout, isolate inactive agents, and do not change the live selection", async () => {

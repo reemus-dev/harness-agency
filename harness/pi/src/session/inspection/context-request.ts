@@ -79,6 +79,10 @@ const GoogleToolSchema = declarationSource(
     children: tool.functionDeclarations,
   }),
 );
+const GoogleInteractionsToolSchema = declarationSource(
+  FunctionSchema.extend({type: z.literal("function")}),
+  (tool) => ({label: tool.name}),
+);
 const BedrockToolSchema = declarationSource(
   z.object({
     toolSpec: NamedToolSchema.extend({
@@ -200,6 +204,12 @@ const GoogleRequestSchema = z.object({
     tools: toolDefinitions(GoogleToolSchema),
   }),
 });
+const GoogleInteractionsRequestSchema = z.object({
+  model: z.string(),
+  input: ConversationSchema.transform(() => {}),
+  system_instruction: z.string().optional(),
+  tools: toolDefinitions(GoogleInteractionsToolSchema),
+});
 const BedrockRequestSchema = z.object({
   modelId: z.string(),
   messages: ConversationSchema.transform(() => {}),
@@ -281,6 +291,12 @@ function parseRequestContext(
         prompt: baselinePrompt,
         tools: result.config.tools,
       };
+    }
+    // Built from Pi's source, untested against a live Google AI Ultra request.
+    case "google-interactions": {
+      const result = GoogleInteractionsRequestSchema.parse(payload);
+      const baselinePrompt = result.system_instruction ?? "";
+      return {baselinePrompt, prompt: baselinePrompt, tools: result.tools};
     }
     case "bedrock-converse-stream": {
       const result = BedrockRequestSchema.parse(payload);
