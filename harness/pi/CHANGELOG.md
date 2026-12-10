@@ -2,6 +2,15 @@
 
 > Sorted from newest to oldest
 
+## [0.2.2]
+
+Tested with Pi 1.9.0. Minimum Pi version likely 1.6.1.
+
+Changed:
+
+- The local previews of `/ag-prompt` and `/ag-context` say that they leave out sections other extensions add, such as Pi's `codemode` and `mcp_servers`
+- The README says that from Pi 1.9.0 an agent's `pi.tools` cannot keep `codemode` or `tool_search` inactive while an MCP server needs them, and points subagents to `--exclude-tools`
+
 ## [0.2.1]
 
 Tested with Pi 1.9.0. Minimum Pi version likely 1.6.1.
