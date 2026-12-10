@@ -1,6 +1,6 @@
 {
   "name": "@reemus/claude-agency",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Renders the active Agency agent into Claude Code's system prompt",
   "keywords": [
     "agents",
