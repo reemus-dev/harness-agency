@@ -2,6 +2,18 @@
 
 > Sorted from newest to oldest
 
+## [0.2.3]
+
+Tested with Pi 1.9.0. Minimum Pi version likely 1.6.1.
+
+Added:
+
+- Request capture, which `/ag-context`, `/ag-prompt-current` and `/ag-prompt-last` use, reads Google AI Ultra requests (Pi's `google-interactions` API). It follows Pi's source and is untested against a live Ultra request
+
+Changed:
+
+- The README lists the Pi APIs whose requests Agency decodes, and says that when an API or model takes no mid-conversation instructions, the capture shows the instructions Pi merged
+
 ## [0.2.2]
 
 Tested with Pi 1.9.0. Minimum Pi version likely 1.6.1.
