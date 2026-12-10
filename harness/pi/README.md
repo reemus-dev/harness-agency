@@ -369,7 +369,10 @@ declares active tools to the model, so including a deferred tool activates its
 declaration. Presentation hooks such as codemode-only mode can hide active
 declarations. Otherwise, Pi preserves each tool's direct, deferred, or codemode
 exposure. Deferred and codemode tools can remain callable when excluded from the
-active set, and other extensions or tool search can activate them later.
+active set, and other extensions or tool search can activate them later. From Pi
+1.9.0, Pi's MCP extension activates `codemode` or `tool_search` before every
+prompt while an enabled server needs it, so excluding either here does not hold.
+To keep one from a subagent, use the exclusion flag below.
 
 Omitted modifiers leave the live selection unchanged. Switching agents can
 therefore inherit the previous agent's selection. Removing an exclusion does not
