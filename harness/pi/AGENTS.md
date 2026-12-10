@@ -119,9 +119,10 @@ second prompt format. User-facing behavior is in `README.md`.
   `--no-extensions` suppresses discovery but `-e` still loads. A `base: none` or
   filtered selection puts Agency first. Includes with the default base load
   before the Agency Pi discovers. Discovery includes Pi's built-in extensions,
-  whose `builtin:` identifiers are not filesystem paths. Pi loads built-in
-  factories after filesystem extensions. Unmodified default/all selections
-  delegate extension discovery and ordering to Pi.
+  whose `builtin:` identifiers are not filesystem paths. Pi loads discovered
+  built-ins after filesystem extensions, and an explicit `-e builtin:<name>` in
+  flag order like any `-e` path. Unmodified default/all selections delegate
+  extension discovery and ordering to Pi.
 - `before_agent_start` handlers share mutable prompt options in load order.
   Later writes to the same field or section win. A forced prompt string
   overrides structured composition.

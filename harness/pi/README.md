@@ -779,8 +779,10 @@ The report includes:
   in Agency or Pi prompt XML. These are alternate views of text already counted
   in the prompt, not additional costs. Listing a skill or subagent does not load
   its full prompt file. A context file owns any resource XML examples inside it.
-- Tool descriptions and parameter schemas, sorted by estimated cost. Code-mode
-  inline catalogs count within the code-mode tool description.
+- Tool descriptions and parameter schemas, sorted by estimated cost. Code mode's
+  list of callable tools counts within the `codemode` tool description up to Pi
+  1.8.0. From Pi 1.9.0, Pi puts that list in a `codemode` prompt section, which
+  counts as prompt text.
 
 Before a request has been captured, the command renders a **local preview**
 using the [native Pi builder](#prompt-previews). Active registered tools are
