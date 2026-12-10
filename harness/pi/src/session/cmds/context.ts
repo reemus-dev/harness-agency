@@ -246,7 +246,9 @@ async function previewContext(
     ),
     tools: measureContext(tools),
     resources: measurePromptResources(prompt),
-    notes: ["Local preview. The next model request captures the baseline."],
+    notes: [
+      "Local preview. Sections from other extensions are not shown. The next model request captures the baseline.",
+    ],
   };
 }
 

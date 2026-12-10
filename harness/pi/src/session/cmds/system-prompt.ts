@@ -137,7 +137,10 @@ export function registerSystemPromptCommands(
         systemPromptOptions: ctx.getSystemPromptOptions(),
       });
 
-      const notice = ctx.ui.theme.fg("dim", "Local configuration preview.");
+      const notice = ctx.ui.theme.fg(
+        "dim",
+        "Local configuration preview. Sections from other extensions are not shown.",
+      );
 
       const warnings = formatWarningsSubheader(preview.warnings);
 
