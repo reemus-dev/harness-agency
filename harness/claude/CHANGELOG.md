@@ -2,6 +2,10 @@
 
 > Sorted from newest to oldest
 
+## [0.2.1]
+
+No changes to the mod. Released with `@reemus/pi-agency` 0.2.1, which shares its version.
+
 ## [0.2.0]
 
 Added:

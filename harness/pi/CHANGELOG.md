@@ -2,6 +2,10 @@
 
 > Sorted from newest to oldest
 
+## [0.2.1]
+
+Tested with Pi 1.9.0. Minimum Pi version likely 1.6.1.
+
 ## [0.2.0]
 
 Tested with Pi 1.8.0. The minimum stays Pi 1.6.1.
