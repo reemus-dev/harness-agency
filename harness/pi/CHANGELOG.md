@@ -2,6 +2,18 @@
 
 > Sorted from newest to oldest
 
+## [0.2.4]
+
+Tested with Pi 1.10.0. Minimum Pi version likely 1.6.1.
+
+Fixed:
+
+- On Pi 1.9.1 and newer, `/ag-prompt <agent>` previews of an inactive agent name that agent's model in Pi's `model` section, not the session's
+
+Changed:
+
+- The README describes the `model` section Pi adds from 1.9.1, even with a custom base, and how a template places or replaces it
+
 ## [0.2.3]
 
 Tested with Pi 1.9.0. Minimum Pi version likely 1.6.1.
