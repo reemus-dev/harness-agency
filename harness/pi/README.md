@@ -565,6 +565,11 @@ where available, or declare an empty block to place its native content.
 Pi keeps `appendSystemPrompt` as the `addendum` section even with a custom base.
 Avoid interpolating that text inline, which would duplicate it.
 
+From Pi 1.9.1, Pi also adds a `model` section that names the model each request
+goes to, even with a custom base. A template that names the model inline, such
+as from `modelId`, names it twice. Declare an empty `model` block to place the
+section, or a nonempty one to replace its text. No declaration removes it.
+
 Agency leaves other extensions' `forceSystemPrompt` values intact. A forced
 string overrides the composed request and bypasses structured updates.
 
@@ -813,9 +818,10 @@ isolated copies of prompt options to show the current logical section layout.
 Active-agent previews reuse the established live order. Before that order
 exists, and for explicit inactive-agent previews, they derive order from the
 declarations executed in the preview. They include native generated sections,
-but omit later extension hooks and provider additions. Preview rendering leaves
-the active agent and live prompt options untouched. It never establishes or
-changes live order.
+but omit later extension hooks and provider additions. An inactive agent's
+preview names its first model target in Pi's `model` section, the same model its
+template sees. Preview rendering leaves the active agent and live prompt options
+untouched. It never establishes or changes live order.
 
 `/ag-prompt` accepts an optional agent ID and optional preview format in any
 order:

@@ -348,6 +348,12 @@ export class AgentRuntime {
     }
     systemPromptOptions.skills = [...selectedSkills];
     systemPromptOptions.selectedTools = [...selectedTools];
+    // Pi's `model` section names the session's model, which an inactive
+    // agent's preview replaces with its own.
+    if (selectedModel) {
+      const {id, name, provider} = selectedModel;
+      systemPromptOptions.model = {id, name, provider};
+    }
 
     const warnings = [toolsWarning, modelWarning].filter((w) => w !== null);
 

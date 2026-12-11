@@ -29,6 +29,7 @@ import type {
   ExtensionContext,
   SessionStartEvent,
   Skill,
+  SystemPromptModel,
   ToolCallEvent,
 } from "@earendil-works/pi-coding-agent";
 import {loadAgencyConfig} from "@reemus/harness-agency-core";
@@ -479,6 +480,9 @@ test("Google Interactions capture reads the system instruction and function decl
 
 test("local previews reuse active layout, isolate inactive agents, and do not change the live selection", async () => {
   const f = await fixture();
+  const modelSection = (model: SystemPromptModel) =>
+    buildSystemPromptSections({cwd: f.ctx.cwd, model}).model;
+  f.options().model = f.model;
   await f.prepareRun();
   f.agent.promptTemplate = `Agency base
 {{% section "skills" %}}{{% endsection %}}
@@ -487,9 +491,11 @@ test("local previews reuse active layout, isolate inactive agents, and do not ch
   const original = structuredClone(f.options());
   await f.command(SYSTEM_PROMPT_COMMAND_NAME, `${f.agent.id} raw`);
   expectOrder(f.preview().prompt, ["Section policy", f.skills[0]!.filePath]);
+  expect(f.preview().prompt).toContain(modelSection(f.model));
   await f.command(SYSTEM_PROMPT_COMMAND_NAME, `${f.other.id} raw`);
   expectOrder(f.preview().prompt, [f.skills[0]!.filePath, "Other policy"]);
   expect(f.preview().prompt).toContain(f.skills[1]!.filePath);
+  expect(f.preview().prompt).toContain(modelSection(f.otherModel));
   await f.command(CONTEXT_COMMAND_NAME);
   const report = f.notify.mock.calls.at(-1)![0];
   expect(report).toContain(f.skills[0]!.name);
@@ -698,7 +704,7 @@ async function fixture() {
       mode: "primary",
       metadata: {},
       ...PiAgentSettingsSchema.parse({
-        models: [{model: "default", thinking: "default"}],
+        models: [{model: "fixture/other-model", thinking: "default"}],
         skills: {base: "all"},
         tools: {},
       }),
@@ -786,6 +792,11 @@ async function fixture() {
     contextWindow: 4096,
     maxTokens: 1024,
   };
+  const otherModel: Model<"anthropic-messages"> = {
+    ...model,
+    id: "other-model",
+    name: "Other model",
+  };
   const notify = vi.fn<ExtensionCommandContext["ui"]["notify"]>();
   const confirm = vi.fn(async () => false);
   let active = false;
@@ -793,7 +804,7 @@ async function fixture() {
   const ctx = {
     cwd: root,
     model,
-    modelRegistry: {getAll: () => [model]},
+    modelRegistry: {getAll: () => [model, otherModel]},
     sessionManager: {getBranch: () => []},
     isIdle: () => !active,
     isProjectTrusted: () => true,
@@ -909,6 +920,8 @@ async function fixture() {
     config,
     agent,
     other,
+    model,
+    otherModel,
     skills,
     policyPath,
     previewPath,
