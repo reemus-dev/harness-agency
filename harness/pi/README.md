@@ -847,14 +847,16 @@ independently and are already included in their parent totals.
 ### Prompt previews
 
 Local `/ag-prompt` and `/ag-context` previews use Pi's native section builder on
-isolated copies of prompt options to show the current logical section layout.
-Active-agent previews reuse the established live order. Before that order
-exists, and for explicit inactive-agent previews, they derive order from the
-declarations executed in the preview. They include native generated sections,
-but omit later extension hooks and provider additions. An inactive agent's
-preview names its first model target in Pi's `model` section, the same model its
-template sees. Preview rendering leaves the active agent and live prompt options
-untouched. It never establishes or changes live order.
+isolated copies of Pi's base prompt options to show the current logical section
+layout. Active-agent previews reuse the established live order. Before that
+order exists, and for explicit inactive-agent previews, they derive order from
+the declarations executed in the preview. They include native generated
+sections. They run no other extension, so they leave out what extensions change
+in a turn, such as added context files, whatever their load order. They also
+leave out provider additions. An inactive agent's preview names its first model
+target in Pi's `model` section, the same model its template sees. Preview
+rendering leaves the active agent and live prompt options untouched. It never
+establishes or changes live order.
 
 `/ag-prompt` accepts an optional agent ID and optional preview format in any
 order:

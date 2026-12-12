@@ -139,7 +139,7 @@ export function registerSystemPromptCommands(
 
       const notice = ctx.ui.theme.fg(
         "dim",
-        "Local configuration preview. Sections from other extensions are not shown.",
+        `Local preview from Pi's base options. Changes from other extensions, including added context files, are not shown. Use /${SYSTEM_PROMPT_LAST_COMMAND_NAME} or /${SYSTEM_PROMPT_CURRENT_COMMAND_NAME} to see the captured prompt.`,
       );
 
       const warnings = formatWarningsSubheader(preview.warnings);

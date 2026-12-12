@@ -252,7 +252,7 @@ async function previewContext(
     tools: measureContext(tools),
     resources: measurePromptResources(prompt),
     notes: [
-      "Local preview. Sections from other extensions are not shown. The next model request captures the baseline.",
+      "Local preview from Pi's base options. Changes from other extensions, including added context files, are not shown. The next model request captures the baseline.",
     ],
   };
 }
