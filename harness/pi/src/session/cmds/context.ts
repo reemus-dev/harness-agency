@@ -98,13 +98,18 @@ export function registerContextCommand(
       return;
     }
     const {request, capturedAt} = captured;
+    if (request.prompt && !request.baselinePrompt) {
+      captureNotice =
+        "The captured request has no instructions ahead of the conversation. Showing a local preview.";
+      return;
+    }
 
     const notes = [
       "Baseline retained until agent, configuration, model, or session changes, or an explicit capture.",
     ];
     if (observation.hasHistory) {
       notes.push(
-        "Captured in an existing conversation, including prior tool and prompt additions.",
+        "Captured in an existing conversation, so it may include prior tool and prompt additions.",
       );
     }
 

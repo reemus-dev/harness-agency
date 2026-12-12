@@ -27,17 +27,18 @@ function declarationSource<T>(
 }
 
 function toolDefinitions(declaration: z.ZodType<PromptSource>) {
-  return z
-    .array(declaration)
-    .optional()
-    .transform((children = []): PromptSource => ({
-      label: "Tool definitions",
-      text:
-        children.length > 0
-          ? `[${children.map((child) => child.text).join(",")}]`
-          : "",
-      children,
-    }));
+  return z.array(declaration).optional().transform(toolDefinitionsSource);
+}
+
+function toolDefinitionsSource(children: PromptSource[] = []): PromptSource {
+  return {
+    label: "Tool definitions",
+    text:
+      children.length > 0
+        ? `[${children.map((child) => child.text).join(",")}]`
+        : "",
+    children,
+  };
 }
 
 const ResponsesToolSchema = declarationSource(
@@ -113,7 +114,7 @@ const ResponsesInstructionSchema = z.union([
       role: z.literal("developer"),
       tools: z.array(ResponsesToolSchema).min(1),
     })
-    .transform(() => ({content: ""})),
+    .transform(({tools}) => ({content: "", tools})),
 ]);
 const CompletionsInstructionSchema = z.union([
   InstructionMessageSchema,
@@ -123,7 +124,7 @@ const CompletionsInstructionSchema = z.union([
       content: z.undefined(),
       tools: z.array(CompletionsToolSchema).min(1),
     })
-    .transform(() => ({content: ""})),
+    .transform(({tools}) => ({content: "", tools})),
 ]);
 const AnthropicInstructionSchema = z.object({
   role: z.literal("system"),
@@ -135,6 +136,13 @@ const AnthropicInstructionSchema = z.object({
           type: z.enum(["tool_addition", "tool_removal"]),
           tool: z.object({type: z.literal("tool_reference"), name: z.string()}),
         }),
+        z.object({
+          type: z.literal("tool_addition"),
+          tool: z.object({
+            type: z.literal("tool_definition"),
+            definition: AnthropicToolSchema,
+          }),
+        }),
       ]),
     )
     .transform((blocks) =>
@@ -143,10 +151,18 @@ const AnthropicInstructionSchema = z.object({
 });
 const MessageRoleSchema = z.object({role: z.string().optional()});
 
-function instructionMessages(schema: z.ZodType<{content: string | string[]}>) {
+type Instruction = {content: string | string[]; tools?: PromptSource[]};
+
+/**
+ * Reads the instructions and tools that messages carry. Those ahead of the
+ * first conversation item are the baseline, and the rest are updates.
+ */
+function instructionMessages(schema: z.ZodType<Instruction>) {
   return ConversationSchema.transform((messages, ctx) => {
     const parts: string[] = [];
-    let baselinePrompt = "";
+    const baselineParts: string[] = [];
+    const baselineTools: PromptSource[] = [];
+    let inBaseline = true;
 
     for (const [index, message] of messages.entries()) {
       const role = MessageRoleSchema.safeParse(message);
@@ -156,8 +172,10 @@ function instructionMessages(schema: z.ZodType<{content: string | string[]}>) {
         }
         return z.NEVER;
       }
-      if (role.data.role !== "system" && role.data.role !== "developer")
+      if (role.data.role !== "system" && role.data.role !== "developer") {
+        inBaseline = false;
         continue;
+      }
 
       const instruction = schema.safeParse(message);
       if (!instruction.success) {
@@ -172,11 +190,19 @@ function instructionMessages(schema: z.ZodType<{content: string | string[]}>) {
           ? [instruction.data.content]
           : instruction.data.content;
 
-      if (index === 0) baselinePrompt = blocks.join("\n");
+      if (inBaseline) {
+        const text = blocks.join("\n");
+        if (text) baselineParts.push(text);
+        baselineTools.push(...(instruction.data.tools ?? []));
+      }
       parts.push(...blocks.filter((text) => text.length > 0));
     }
 
-    return {prompt: parts.join("\n\n"), baselinePrompt};
+    return {
+      prompt: parts.join("\n\n"),
+      baselinePrompt: baselineParts.join("\n\n"),
+      baselineTools,
+    };
   });
 }
 
@@ -263,12 +289,12 @@ function parseRequestContext(
     case "openai-responses":
     case "azure-openai-responses":
     case "openai-codex-responses": {
-      const result = ResponsesRequestSchema.parse(payload);
-      return {...result.input, tools: result.tools};
+      const {input, tools} = ResponsesRequestSchema.parse(payload);
+      return messagesContext(input, tools);
     }
     case "openai-completions": {
-      const result = CompletionsRequestSchema.parse(payload);
-      return {...result.messages, tools: result.tools};
+      const {messages, tools} = CompletionsRequestSchema.parse(payload);
+      return messagesContext(messages, tools);
     }
     case "anthropic-messages": {
       const result = AnthropicRequestSchema.parse(payload);
@@ -308,14 +334,23 @@ function parseRequestContext(
       return {
         baselinePrompt,
         prompt: blocks.filter((text) => text.length > 0).join("\n\n"),
-        tools: result.toolConfig?.tools ?? {
-          label: "Tool definitions",
-          text: "",
-          children: [],
-        },
+        tools: result.toolConfig?.tools ?? toolDefinitionsSource(),
       };
     }
   }
+}
+
+/** Pi declares the first tools in the request's own field or in messages. */
+function messagesContext(
+  messages: Omit<RequestContext, "tools"> & {baselineTools: PromptSource[]},
+  tools: PromptSource,
+): RequestContext {
+  const {prompt, baselinePrompt, baselineTools} = messages;
+  return {
+    prompt,
+    baselinePrompt,
+    tools: toolDefinitionsSource([...tools.children, ...baselineTools]),
+  };
 }
 
 function expandUnionIssues(
