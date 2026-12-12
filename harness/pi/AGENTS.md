@@ -116,16 +116,18 @@ second prompt format. User-facing behavior is in `README.md`.
 - `pi.registerFlag` values aren't readable in the extension factory (applied
   after resource loading) — read them at `session_start` or later.
 - `-e` paths load before auto-discovered extensions, in flag order.
-  `--no-extensions` suppresses discovery but `-e` still loads. A `base: none` or
-  filtered selection puts Agency first. Includes with the default base load
-  before the Agency Pi discovers. Discovery includes Pi's built-in extensions,
-  whose `builtin:` identifiers are not filesystem paths. Pi loads discovered
-  built-ins after filesystem extensions, and an explicit `-e builtin:<name>` in
-  flag order like any `-e` path. Unmodified default/all selections delegate
-  extension discovery and ordering to Pi.
+  `--no-extensions` suppresses discovery but `-e` still loads. Discovery
+  includes Pi's built-in extensions, whose `builtin:` identifiers are not
+  filesystem paths. Pi orders the `-e` paths and the discovered extensions as
+  two groups, and puts built-ins last within each. So `-e builtin:<name>` loads
+  before every discovered extension, but last of all when every extension is an
+  `-e` path, as in a `base: none` or filtered selection. Unmodified default/all
+  selections delegate extension discovery and ordering to Pi.
 - `before_agent_start` handlers share mutable prompt options in load order.
   Later writes to the same field or section win. A forced prompt string
-  overrides structured composition.
+  overrides structured composition. So a child's selection never moves Agency:
+  it takes the place of the first enabled one, or follows the includes when none
+  is enabled.
 - TUI mode stays alive after the turn. RPC mode does not. A child starts with no
   prompt on its argv. Its Agency submits the parent's task through the control
   socket, so a child without a working Agency never runs it. The child confirms

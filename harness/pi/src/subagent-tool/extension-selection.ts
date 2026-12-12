@@ -50,7 +50,8 @@ const UNSUPPORTED_REMOTE_EXCLUSION = /^(?:git:|github:|https?:|ssh:)/iu;
 /**
  * Builds child resource arguments. Leaving extensions out requires discovery in
  * the primary environment and a pinned trust decision, without executing
- * extensions. The child loads `agencyExtensionPath` and no other Agency. A
+ * extensions. The rest keep the order Pi gives them. The child loads
+ * `agencyExtensionPath` in the installed Agency's place, and no other Agency. A
  * trust flag in `flags` replaces `projectTrusted`.
  */
 export async function resolveExtensionSelection(
@@ -117,12 +118,19 @@ export async function resolveExtensionSelection(
         prompts: included.prompts,
         themes: included.themes,
       };
-  const selected = await selectResourcePaths(candidates, blocked);
   const agencyPath = await canonicalPath(agencyExtensionPath);
-  const installedAgencies = await agencyExtensions(candidates.extensions);
-  selected.extensions = selected.extensions.filter(
-    (extension) =>
-      extension !== agencyPath && !installedAgencies.has(extension),
+  // An exclusion never removes the child's Agency.
+  blocked.extensions.delete(agencyPath);
+  const selected = await selectResourcePaths(
+    {
+      ...candidates,
+      extensions: await placeAgency(
+        candidates.extensions,
+        agencyPath,
+        included.extensions.length,
+      ),
+    },
+    blocked,
   );
 
   return {
@@ -131,8 +139,6 @@ export async function resolveExtensionSelection(
       ...(filtersCompanionResources
         ? ["--no-skills", "--no-prompt-templates", "--no-themes"]
         : []),
-      "-e",
-      agencyPath,
       ...RESOURCE_KEYS.flatMap((key) =>
         selected[key].flatMap((resourcePath) => [
           RESOURCE_FLAGS[key],
@@ -176,7 +182,7 @@ async function resolveBlockedPaths(
   cwd: string,
   exclude: readonly string[],
   candidates: ResolvedPaths,
-): Promise<Record<ResourceKey, ReadonlySet<string>>> {
+): Promise<Record<ResourceKey, Set<string>>> {
   const npmPackages = new Set<string>();
   const localSources: string[] = [];
   const localPackageRoots = new Set<string>();
@@ -233,30 +239,55 @@ async function resolveBlockedPaths(
   return blocked;
 }
 
+type Candidate = Pick<ResolvedResource, "path" | "enabled">;
+
 /**
- * The extensions that come from a copy of the Agency package. A manifest that
- * Pi loads but this cannot read, such as one with a byte order mark, is not
- * Agency's.
+ * Puts the child's Agency in the place of the first enabled one, and drops the
+ * rest. With none enabled it goes after the included extensions, which Pi loads
+ * before an Agency it discovers.
  */
-async function agencyExtensions(
+async function placeAgency(
   extensions: readonly ResolvedResource[],
-): Promise<ReadonlySet<string>> {
-  const found = new Set<string>();
+  agencyPath: string,
+  includedCount: number,
+): Promise<Candidate[]> {
+  const others: Candidate[] = [];
+  let place: number | undefined;
   for (const extension of extensions) {
-    const {packageRoot} = extension.metadata;
-    if (!packageRoot) continue;
-    const manifest = await readJsonFileIfExists(
-      path.join(packageRoot, "package.json"),
-    ).catch(() => null);
-    if (isRecord(manifest) && manifest.name === AGENCY_PACKAGE_NAME) {
-      found.add(await canonicalPath(extension.path));
-    }
+    const extensionPath = await canonicalPath(extension.path);
+    const isAgency =
+      extensionPath === agencyPath ||
+      (await isInstalledAgency(extension, extensionPath));
+    if (!isAgency) others.push(extension);
+    else if (extension.enabled) place ??= others.length;
   }
-  return found;
+  return others.toSpliced(place ?? includedCount, 0, {
+    path: agencyPath,
+    enabled: true,
+  });
+}
+
+/**
+ * Whether an extension comes from a copy of the Agency package. Pi gives no
+ * package root for an extension configured by its file, and Agency's entry
+ * files sit one folder below its root. A manifest that Pi loads but this cannot
+ * read, such as one with a byte order mark, is not Agency's.
+ */
+async function isInstalledAgency(
+  extension: ResolvedResource,
+  extensionPath: string,
+): Promise<boolean> {
+  if (extension.metadata.source === "builtin") return false;
+  const packageRoot =
+    extension.metadata.packageRoot ?? path.resolve(extensionPath, "../..");
+  const manifest = await readJsonFileIfExists(
+    path.join(packageRoot, "package.json"),
+  ).catch(() => null);
+  return isRecord(manifest) && manifest.name === AGENCY_PACKAGE_NAME;
 }
 
 async function selectResourcePaths(
-  candidates: ResolvedPaths,
+  candidates: Record<ResourceKey, readonly Candidate[]>,
   blocked: Record<ResourceKey, ReadonlySet<string>>,
 ): Promise<Record<ResourceKey, string[]>> {
   const selected: Record<ResourceKey, string[]> = {

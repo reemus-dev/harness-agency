@@ -442,12 +442,19 @@ matching ignores the version. Git and URL exclusions are unsupported. Relative
 local sources resolve from the child cwd, and symlink aliases match by real
 path.
 
-Explicit filesystem extensions load before discovered ones. With `base: none` or
-exclusions, Agency constructs the selection and loads first. Includes with the
-default base load before the Agency Pi discovers. Pi loads built-in factories
-after filesystem extensions. Agency rejects extension-selection CLI flags (`-e`,
-`--extension`, `--no-extensions`, `-ne`), in an agent's `flags` or after `--` on
-the CLI, when they meet `base: none` or a non-empty `include`/`exclude`.
+A child loads its extensions in Pi's order: includes, then the extensions Pi
+discovers, then built-in ones. Agency keeps the place it has among them. With
+`base: none`, Agency loads after the includes, so an included extension cannot
+change what Agency rendered. [Extension order](#extension-order) explains why
+the place matters.
+
+A built-in extension named in `include` loads with the includes, ahead of those
+Pi discovers. With `base: none` or an exclusion, it loads last instead, after
+Agency.
+
+Agency rejects extension-selection CLI flags (`-e`, `--extension`,
+`--no-extensions`, `-ne`), in an agent's `flags` or after `--` on the CLI, when
+they meet `base: none` or a non-empty `include`/`exclude`.
 
 Extension selection applies only to Agency-spawned children. Removing an
 extension also removes its tools, commands, providers, and prompt contributions.

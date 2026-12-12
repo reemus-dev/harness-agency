@@ -165,12 +165,12 @@ test.each([
         argv: [
           "--no-extensions",
           "-e",
-          agency,
-          "-e",
           extra,
           ...includeBuiltins.flatMap((source) =>
             excludeBuiltins.includes(source) ? [] : ["-e", source],
           ),
+          "-e",
+          agency,
           ...(base === "none"
             ? []
             : [
@@ -228,7 +228,7 @@ test("passes include sources through unchanged and keeps the Agency Pi loads", a
   });
 });
 
-test("disables discovery and loads Agency first for an empty explicit selection", async () => {
+test("disables discovery and loads only Agency for an empty explicit selection", async () => {
   await expect(
     resolveExtensionSelection({
       cwd: "/tmp/project",
@@ -240,7 +240,7 @@ test("disables discovery and loads Agency first for an empty explicit selection"
   ).resolves.toEqual({argv: ["--no-extensions", "-e", "/tmp/agency.ts"]});
 });
 
-test("omits duplicate includes and a second Agency path", async () => {
+test("loads Agency after the includes, without duplicates or a second Agency path", async () => {
   await expect(
     resolveExtensionSelection({
       cwd: "/tmp/project",
@@ -261,11 +261,11 @@ test("omits duplicate includes and a second Agency path", async () => {
     argv: [
       "--no-extensions",
       "-e",
-      "/tmp/agency.ts",
-      "-e",
       "./tools.ts",
       "-e",
       "/tmp/permissions.ts",
+      "-e",
+      "/tmp/agency.ts",
     ],
   });
 });
@@ -398,38 +398,69 @@ test("excludes every resource resolved from a local package directory", async ()
   expect(result.argv.join("\n")).not.toContain(packageDir);
 });
 
-test("gives a child the Agency it replaces an installed one with, and no other", async () => {
-  const root = await realpath(await mkdtemp(path.join(tmpdir(), "ag-copy-")));
-  roots.push(root);
-  const agentDir = path.join(root, "agent");
-  const agency = path.join(root, "agency.ts");
-  const installedAgency = path.join(root, "installed-agency");
-  const otherPackage = path.join(root, "other");
+test.each([
+  {configured: "its package folder", entry: "."},
+  {configured: "its entry file", entry: "src/index.ts"},
+])(
+  "puts the child's Agency in the place of the one installed by $configured",
+  async ({entry}) => {
+    const root = await realpath(await mkdtemp(path.join(tmpdir(), "ag-copy-")));
+    roots.push(root);
+    const agentDir = path.join(root, "agent");
+    const agency = path.join(root, "agency.ts");
+    const installedAgency = path.join(root, "installed-agency");
+    const disabledAgency = path.join(root, "disabled-agency");
+    const [excluded, before, after] = ["excluded", "before", "after"].map(
+      (name) => path.join(root, name),
+    ) as [string, string, string];
 
-  await createResourcePackage(installedAgency, AGENCY_PACKAGE_NAME);
-  await createResourcePackage(otherPackage, "other");
-  await mkdir(agentDir, {recursive: true});
-  await writeFile(
-    path.join(agentDir, "settings.json"),
-    JSON.stringify({packages: [installedAgency, otherPackage]}),
-  );
-  vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+    await createResourcePackage(installedAgency, AGENCY_PACKAGE_NAME);
+    await mkdir(path.join(installedAgency, "src"));
+    await writeFile(
+      path.join(installedAgency, "src", "index.ts"),
+      "export default () => {};",
+    );
+    await createResourcePackage(disabledAgency, AGENCY_PACKAGE_NAME);
+    for (const dir of [excluded, before, after]) {
+      await createResourcePackage(dir, path.basename(dir));
+    }
+    await mkdir(agentDir, {recursive: true});
+    await writeFile(
+      path.join(agentDir, "settings.json"),
+      JSON.stringify({
+        packages: [
+          {source: disabledAgency, extensions: []},
+          excluded,
+          before,
+          path.join(installedAgency, entry),
+          after,
+        ],
+      }),
+    );
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
 
-  const result = await resolveExtensionSelection({
-    cwd: path.join(root, "project"),
-    agencyExtensionPath: agency,
-    replaceInstalledAgency: true,
-    selection: {base: "default"},
-    flags: ["--offline"],
-    projectTrusted: false,
-  });
+    const result = await resolveExtensionSelection({
+      cwd: path.join(root, "project"),
+      agencyExtensionPath: agency,
+      replaceInstalledAgency: true,
+      selection: {base: "default", exclude: [excluded]},
+      flags: ["--offline"],
+      projectTrusted: false,
+    });
 
-  const extensions = result.argv.flatMap((arg, index) =>
-    result.argv[index - 1] === "-e" && !arg.startsWith("builtin:") ? [arg] : [],
-  );
-  expect(result.argv[0]).toBe("--no-extensions");
-  expect(extensions).toEqual([agency, path.join(otherPackage, "extension.ts")]);
-});
+    const extensions = result.argv.flatMap((arg, index) =>
+      result.argv[index - 1] === "-e" && !arg.startsWith("builtin:")
+        ? [arg]
+        : [],
+    );
+    expect(result.argv[0]).toBe("--no-extensions");
+    expect(extensions).toEqual([
+      path.join(before, "extension.ts"),
+      agency,
+      path.join(after, "extension.ts"),
+    ]);
+  },
+);
 
 test("rejects remote includes during filtered offline preparation", async () => {
   await expect(
