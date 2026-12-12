@@ -18,6 +18,10 @@ import {registerResourcesCommand} from "./session/cmds/resources.js";
 import {registerSelectControls} from "./session/cmds/select.js";
 import {registerSystemPromptCommands} from "./session/cmds/system-prompt.js";
 import {
+  type ContextFileObserver,
+  observeContextFiles,
+} from "./session/inspection/context-files.js";
+import {
   type AgencyModeConfig,
   type AgencyPrimaryModeConfig,
   type AgencySubagentModeConfig,
@@ -178,13 +182,17 @@ async function stopSubagentSession() {
 /** Registers Agency commands and lifecycle hooks. */
 export default function activate(pi: ExtensionAPI): void {
   const recordPromptSource = registerContextCommand(pi, () => runtime);
-  registerLifecycle(pi, recordPromptSource);
-  registerCommandsAndKeybinds(pi);
+  const contextFiles = observeContextFiles(pi);
+  registerLifecycle(pi, (source) => {
+    recordPromptSource(source);
+    contextFiles.recordRender(source);
+  });
+  registerCommandsAndKeybinds(pi, contextFiles);
 }
 
 function registerLifecycle(
   pi: ExtensionAPI,
-  recordPromptSource: (source: AgentPromptSources) => void,
+  onRendered: (source: AgentPromptSources) => void,
 ) {
   const subagentTool = createSubagentTool({
     getRuntime: () => runtime,
@@ -297,7 +305,7 @@ function registerLifecycle(
       const rendered = await runtime.renderActiveAgentSystemPrompt({
         ctx,
         systemPromptOptions: event.systemPromptOptions,
-        onRendered: recordPromptSource,
+        onRendered,
       });
 
       // No active agent: leave Pi's own prompt untouched.
@@ -364,10 +372,13 @@ function registerLifecycle(
   });
 }
 
-function registerCommandsAndKeybinds(pi: ExtensionAPI) {
+function registerCommandsAndKeybinds(
+  pi: ExtensionAPI,
+  contextFiles: ContextFileObserver,
+) {
   registerSelectControls(pi, () => runtime);
   registerSystemPromptCommands(pi, () => runtime);
-  registerResourcesCommand(pi, () => runtime);
+  registerResourcesCommand(pi, () => runtime, contextFiles);
 
   pi.registerShortcut("alt+shift+r", {
     description: "Reload Agency agents and system prompt",

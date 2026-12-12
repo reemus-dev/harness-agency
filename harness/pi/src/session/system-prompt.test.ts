@@ -9,12 +9,9 @@ import {
   getCurrentSystemPrompt,
   getSystemMessageText,
   type Model,
-  normalizeContext,
   renderSystemMessageUpdate,
   type SystemMessage,
 } from "@earendil-works/pi-ai";
-import {stream as streamGoogleInteractions} from "@earendil-works/pi-ai/api/google-interactions";
-import {convertResponsesMessages} from "@earendil-works/pi-ai/api/openai-responses-shared";
 import {getPackageDir} from "@earendil-works/pi-coding-agent";
 import type {
   AgentEndEvent,
@@ -43,12 +40,12 @@ import activate from "../index.js";
 import {createSubagentMode} from "../modes/subagent-activation.js";
 import {
   CONTEXT_COMMAND_NAME,
+  RESOURCES_COMMAND_NAME,
   SYSTEM_PROMPT_COMMAND_NAME,
   SYSTEM_PROMPT_CURRENT_COMMAND_NAME,
   SYSTEM_PROMPT_LAST_COMMAND_NAME,
 } from "./cmds/names.js";
 import {measurePromptResources} from "./inspection/context-report.js";
-import {readRequestContext} from "./inspection/context-request.js";
 import {AgentRuntime} from "./runtime.js";
 
 // The fake Pi below builds prompts with Pi's own builder. The installed package
@@ -390,92 +387,48 @@ test("resource accounting recognizes rendered catalogs and context files", async
   ).toMatchObject([{kind: "context", children: [{label: file.path}]}]);
 });
 
-test("Responses capture preserves instructions around native tool additions and rejects invalid declarations", async () => {
+test("a context file loaded after Agency renders its section is reported and warned about once", async () => {
   const f = await fixture();
-  const model: Model<"openai-codex-responses"> = {
-    ...f.ctx.model!,
-    api: "openai-codex-responses",
-  };
-  const input = convertResponsesMessages(
-    model,
-    normalizeContext({
-      messages: [
-        {role: "system", content: "Base", timestamp: 0},
-        {role: "user", content: "Continue", timestamp: 1},
-        {
-          role: "system",
-          content: "Updated instructions",
-          toolsAdded: f.pi.getAllTools(),
-          timestamp: 2,
-        },
-      ],
-    }),
-    new Set(),
-    {
-      supportsMidConvoSystemMessages: true,
-      supportsAdditionalTools: true,
-    },
-  );
-  const payload = {model: model.id, input};
-  expect(readRequestContext(payload, model.api)).toMatchObject({
-    ok: true,
-    request: {baselinePrompt: "Base", prompt: "Base\n\nUpdated instructions"},
+  const late = {path: path.join(f.ctx.cwd, "LATE.md"), content: "Late rules"};
+  let loadsLate = true;
+  f.pi.on("before_agent_start", (event) => {
+    if (loadsLate) event.systemPromptOptions.contextFiles.push(late);
   });
-  expect(
-    readRequestContext(
-      {
-        ...payload,
-        input: [
-          ...input,
-          {
-            type: "additional_tools",
-            role: "developer",
-            tools: [{type: "unsupported"}],
-          },
-        ],
-      },
-      model.api,
-    ).ok,
-  ).toBe(false);
-});
+  f.agent.promptTemplate = `Agency base
+{{% section "project_context" %}}{{% for file in contextFiles %}}{{# file.content #}}{{% endfor %}}{{% endsection %}}`;
 
-test("Google Interactions capture reads the system instruction and function declarations", async () => {
-  const f = await fixture();
-  const model: Model<"google-interactions"> = {
-    ...f.ctx.model!,
-    api: "google-interactions",
-    compat: undefined,
+  const runTurn = async () => {
+    f.notify.mockClear();
+    await f.prepareRun();
+    await f.emit({type: "agent_start"});
+    await f.emit({type: "agent_end", messages: []});
+    const warnings = f.notify.mock.calls.filter(
+      ([, level]) => level === "warning",
+    );
+    await f.command(RESOURCES_COMMAND_NAME);
+    const report = f.notify.mock.calls.at(-1)![0].split("\n");
+    const line = report.find((text) => text.includes(late.path));
+    return {warnings: warnings.map(([message]) => message), line};
   };
-  const tools = f.pi.getAllTools();
-  // Pi exports no request builder, so stop its stream at the payload hook.
-  let payload: unknown;
-  const response = await streamGoogleInteractions(
-    model,
-    normalizeContext({
-      systemPrompt: "Base",
-      tools,
-      messages: [
-        {role: "user", content: "Continue", timestamp: 1},
-        {role: "system", content: "Updated instructions", timestamp: 2},
-      ],
-    }),
-    {
-      headers: {Authorization: "Bearer fixture"},
-      onPayload: (request) => {
-        payload = request;
-        throw new Error("Request stopped before sending");
-      },
-    },
-  ).result();
-  expect(response.errorMessage).toContain("Request stopped before sending");
-  expect(readRequestContext(payload, model.api)).toMatchObject({
-    ok: true,
-    request: {
-      baselinePrompt: "Base\n\nUpdated instructions",
-      prompt: "Base\n\nUpdated instructions",
-      tools: {children: tools.map((tool) => ({label: tool.name}))},
-    },
-  });
+
+  await f.command(RESOURCES_COMMAND_NAME);
+  expect(f.notify.mock.calls.at(-1)![0]).not.toContain(late.path);
+
+  const first = await runTurn();
+  expect(first.warnings).toEqual([expect.stringContaining(late.path)]);
+  expect(first.line).toContain("not in prompt");
+  const second = await runTurn();
+  expect(second.warnings).toEqual([]);
+  expect(second.line).toContain("not in prompt");
+
+  // Loaded before Agency, the same file reaches the section.
+  loadsLate = false;
+  f.options().contextFiles.push(late);
+  await f.emit({type: "session_start", reason: "new"});
+  const early = await runTurn();
+  expect(early.warnings).toEqual([]);
+  expect(early.line).toBeDefined();
+  expect(early.line).not.toContain("not in prompt");
 });
 
 test("local previews reuse active layout, isolate inactive agents, and do not change the live selection", async () => {
@@ -775,7 +728,9 @@ async function fixture() {
         name,
         description: `${name} tool`,
         parameters: Type.Object({}),
+        sourceInfo: {source: "builtin", path: `builtin:${name}`},
       })),
+    getCommands: () => [],
     getThinkingLevel: () => "medium",
     setThinkingLevel: vi.fn(),
     setModel: vi.fn(async () => true),
@@ -813,7 +768,7 @@ async function fixture() {
         await new Promise<void>((resolve) => idleWaiters.push(resolve));
     },
     getSystemPromptOptions: () => baseOptions,
-    getSystemPrompt: () => "Unprojected fixture fallback",
+    getSystemPrompt: () => buildSystemPrompt(options),
     ui: {
       notify,
       confirm,

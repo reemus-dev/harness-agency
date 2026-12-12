@@ -117,7 +117,7 @@ async function report({
     value: columns,
   });
   try {
-    registerResourcesCommand(pi, () => runtime);
+    registerResourcesCommand(pi, () => runtime, {lastTurn: undefined});
     expect(registerCommand).toHaveBeenCalledWith(
       RESOURCES_COMMAND_NAME,
       expect.objectContaining({handler: expect.any(Function)}),

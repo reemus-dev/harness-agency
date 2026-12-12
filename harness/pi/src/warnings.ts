@@ -38,6 +38,13 @@ export const warn = {
   unavailableActiveAgent: (agentId: string) =>
     `Active agent is no longer available after reload: ${agentId}. Using Default Pi.`,
 
+  lateContextFiles: (paths: readonly string[]) =>
+    [
+      "These context files are not in the prompt. They loaded after Agency rendered the agent's project_context section:",
+      ...paths.map((path) => `  ${path}`),
+      "If that section should include them, load the extension that adds them before Agency.",
+    ].join("\n"),
+
   untrustedProject: (cwd: string) =>
     `Using global Agency config only: ${cwd} is not a trusted project. To use its .agents/agency, run /trust and restart Pi.`,
 

@@ -573,6 +573,25 @@ section, or a nonempty one to replace its text. No declaration removes it.
 Agency leaves other extensions' `forceSystemPrompt` values intact. A forced
 string overrides the composed request and bypasses structured updates.
 
+### Extension order
+
+Pi runs extensions one after another, in load order, and Agency renders the
+agent's templates when its turn comes. So where another extension loads decides
+what it can do:
+
+- **Before Agency**, when it supplies something a template reads, such as
+  context files or skills. A context file added after Agency has rendered a
+  custom `project_context` section never reaches the prompt. Agency warns about
+  each such file once, and again after a `/reload`.
+- **After Agency**, when it changes what Agency rendered, or returns a whole
+  prompt of its own. Returned earlier, that prompt lacks the agent's
+  instructions and still replaces them.
+- **Either side**, when it only adds a section of its own.
+
+Pi loads the entries of `packages` in settings in the order listed, after those
+of `extensions` and the extension folders. To load a package before Agency, list
+both in `packages`.
+
 ## Templates
 
 Agent prompts are [LiquidJS](https://liquidjs.com) templates with custom
@@ -734,6 +753,13 @@ Agency registers these Pi commands:
 subagent definitions, contributing extensions, context file paths, and
 extension-provided slash commands. It uses a single UI notification, without
 persisting a message or adding model context.
+
+Before the session's first turn, the context files are those Pi found. After it,
+they are the files loaded for the last turn, including those that extensions
+added. **not in prompt** marks a file whose text that turn's system prompt does
+not hold word for word: a template left it out or changed it, or it loaded
+[too late](#extension-order). Files that an extension sends as messages, such as
+those of a subfolder, are not listed.
 
 The legend uses `●` for active/enabled, `○` for inactive/manual-only, and `⊘`
 for exclusion by the current agent's selectors. A manual-only skill can also

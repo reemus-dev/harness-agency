@@ -10,6 +10,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import {visibleWidth, wrapTextWithAnsi} from "@earendil-works/pi-tui";
 import type {Agent} from "../../config.js";
+import type {ContextFileObserver} from "../inspection/context-files.js";
 import {resolveSkills} from "../resolution.js";
 import type {AgentRuntime} from "../runtime.js";
 import {RESOURCES_COMMAND_NAME} from "./names.js";
@@ -31,11 +32,15 @@ const SECTION_ICONS = {
 export function registerResourcesCommand(
   pi: ExtensionAPI,
   getRuntime: RuntimeGetter,
+  contextFiles: Pick<ContextFileObserver, "lastTurn">,
 ) {
   pi.registerCommand(RESOURCES_COMMAND_NAME, {
     description: "Show resources available to the current Agency agent",
     handler: async (_args, ctx) => {
-      ctx.ui.notify(buildResourcesReport(pi, ctx, getRuntime()), "info");
+      ctx.ui.notify(
+        buildResourcesReport(pi, ctx, getRuntime(), contextFiles.lastTurn),
+        "info",
+      );
     },
   });
 }
@@ -44,6 +49,7 @@ function buildResourcesReport(
   pi: ExtensionAPI,
   ctx: ExtensionCommandContext,
   runtime: AgentRuntime | undefined,
+  lastTurnFiles: ContextFileObserver["lastTurn"],
 ): string {
   const activeAgent = runtime?.getActiveAgent();
   const promptOptions = ctx.getSystemPromptOptions();
@@ -53,16 +59,17 @@ function buildResourcesReport(
     .getCommands()
     .filter((command) => command.source === "extension")
     .toSorted(compareCommands);
-  const contextPaths = (promptOptions.contextFiles ?? [])
-    .map((file) => file.path)
-    .toSorted(compareText);
 
   return [
     ctx.ui.theme.fg("success", ctx.ui.theme.bold("SESSION RESOURCES")),
     divider(ctx.ui.theme, "heavy"),
     legend(ctx.ui.theme),
     "",
-    ...contextSection(ctx.ui.theme, contextPaths),
+    ...contextSection(
+      ctx.ui.theme,
+      promptOptions.contextFiles ?? [],
+      lastTurnFiles,
+    ),
     "",
     ...subagentsSection(ctx.ui.theme, runtime),
     "",
@@ -338,15 +345,30 @@ function extensionsSection(
   return withEmpty(lines, extensions.length, theme);
 }
 
-function contextSection(theme: Theme, paths: readonly string[]): string[] {
+function contextSection(
+  theme: Theme,
+  baseFiles: readonly {path: string}[],
+  lastTurnFiles: ContextFileObserver["lastTurn"],
+): string[] {
+  const files: readonly {path: string; inPrompt?: boolean}[] =
+    lastTurnFiles ?? baseFiles;
+  const missing = files.filter((file) => file.inPrompt === false).length;
   const lines = sectionHeading(
     theme,
     SECTION_ICONS.context,
     "Context files",
-    `${paths.length} loaded`,
+    `${files.length} loaded${missing > 0 ? ` · ${missing} not in prompt` : ""}`,
   );
-  for (const filePath of paths) lines.push(`  ${shortPath(filePath)}`);
-  return withEmpty(lines, paths.length, theme);
+  const note = lastTurnFiles
+    ? "As of the last turn."
+    : "Found by Pi. Extensions can add more when a turn starts.";
+  lines.push(...wrapTextWithAnsi(theme.fg("muted", note), reportWidth()), "");
+  for (const file of files.toSorted((a, b) => compareText(a.path, b.path))) {
+    const mark =
+      file.inPrompt === false ? ` ${theme.fg("warning", "not in prompt")}` : "";
+    lines.push(`  ${shortPath(file.path)}${mark}`);
+  }
+  return withEmpty(lines, files.length, theme);
 }
 
 function commandsSection(
