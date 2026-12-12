@@ -2,6 +2,27 @@
 
 > Sorted from newest to oldest
 
+## [0.2.5]
+
+Tested with Pi 1.10.0. Minimum Pi version likely 1.6.1.
+
+Added:
+
+- Agency warns when an extension adds a context file after Agency has rendered a custom `project_context` section, which leaves the file out of the prompt. The README's "Extension order" section says which extensions to load before Agency and which after
+
+Changed:
+
+- With `base: none`, a subagent loads Agency after the extensions its agent includes, not before them. An included extension can now supply what a template reads, such as context files, but no longer changes what Agency rendered
+- After a session's first turn, `/ag-resources` lists the context files loaded for the last turn, with those that extensions added, and marks each one that is not in the prompt
+- The local previews of `/ag-prompt` and `/ag-context` say that they leave out every change from other extensions, such as added context files
+
+Fixed:
+
+- A subagent whose agent excludes extensions keeps Agency's place in the load order. Agency used to load first, so a context file that another extension adds was missing from a custom `project_context` section
+- `/ag-context` counts the system prompt and tools of GPT-5.6 and newer OpenAI models, whose baseline it showed as empty
+- Request capture reads Anthropic requests that add a tool's full definition during the conversation
+- With `AGENCY_PI_EXTENSION` set, a subagent no longer loads a second Agency that Pi's settings name by its entry file
+
 ## [0.2.4]
 
 Tested with Pi 1.10.0. Minimum Pi version likely 1.6.1.
