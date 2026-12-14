@@ -2,6 +2,19 @@
 
 > Sorted from newest to oldest
 
+## [0.2.6]
+
+Tested with Pi 1.10.0. Minimum Pi version likely 1.6.1.
+
+Changed:
+
+- Comments that instruct Biome, deno fmt, dprint, ESLint, markdownlint, markdown-link-check, rumdl, textlint, remark-lint, Vale, or cspell are stripped from agent files and partials, as are Prettier's `@format`, `@prettier`, `@noformat`, and `@noprettier`. The README's "Markdown formatting" section lists them
+
+Fixed:
+
+- `prettier-ignore` and `oxfmt-ignore` comments are also stripped in a quote, at the start of a list item, and when the comment spans several lines. `unwrapProse` keeps the line breaks of a block under a comment that spans lines
+- Fenced code keeps such comments, so a prompt can show how to use them
+
 ## [0.2.5]
 
 Tested with Pi 1.10.0. Minimum Pi version likely 1.6.1.
