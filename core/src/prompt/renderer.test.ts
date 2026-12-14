@@ -134,7 +134,7 @@ describe("template partials", () => {
 });
 
 describe("prompt sections", () => {
-  test("strips standalone formatter directives before rendering agents and partials", async () => {
+  test("strips tool directives before rendering agents and partials", async () => {
     const dirs = await tempTemplateDirs({
       global: {
         "policy.md":
@@ -176,6 +176,72 @@ describe("prompt sections", () => {
     expect(sources?.sections.catalog?.children[0]?.label).toBe(
       path.join(dirs.project, "catalog.md"),
     );
+  });
+
+  test("strips directives in quotes, list items, and after text, and keeps what authors wrote", async () => {
+    const dirs = await tempTemplateDirs({});
+    const template = [
+      "<!-- @format -->",
+      "<!-- markdownlint-disable MD013 -->",
+      "> <!-- vale",
+      "> off -->",
+      "> Quote",
+      "",
+      "- <!--",
+      "  prettier-ignore",
+      "  -->",
+      "  Item",
+      "- <!-- prettier-ignore -->",
+      "      indented code",
+      "      keeps its indentation",
+      "- <!-- prettier-ignore -->",
+      "  - <!-- vale on -->",
+      "  - Nested item",
+      "- <!-- vale on -->",
+      "- Next item",
+      "",
+      "A long line <!-- markdownlint-disable-line MD013 -->",
+      "` <!-- markdownlint-disable-line --> `<!-- markdownlint-disable-line -->",
+      "<!-- @format the answer as a table -->",
+      "<!-- do-not-ignore: failing tests -->",
+    ].join("\n");
+
+    await expect(render(dirs, template)).resolves.toBe(
+      [
+        "> Quote",
+        "",
+        "- Item",
+        "-     indented code",
+        "      keeps its indentation",
+        "- - Nested item",
+        "- Next item",
+        "",
+        "A long line",
+        "` <!-- markdownlint-disable-line --> `",
+        "<!-- @format the answer as a table -->",
+        "<!-- do-not-ignore: failing tests -->",
+      ].join("\n"),
+    );
+  });
+
+  test("keeps directives in fenced code", async () => {
+    const dirs = await tempTemplateDirs({});
+    const template = [
+      "````md",
+      "```",
+      "> ````",
+      "- ````",
+      "<!-- prettier-ignore -->",
+      "````",
+      "",
+      "- ~~~",
+      "  <!-- oxfmt-ignore -->",
+      "  ~~~",
+    ].join("\n");
+
+    await expect(
+      render(dirs, `${template}\n<!-- oxfmt-ignore -->\nAfter`),
+    ).resolves.toBe(`${template}\nAfter`);
   });
 
   test("unwraps prose in agent files and partials only for an agent that asks", async () => {

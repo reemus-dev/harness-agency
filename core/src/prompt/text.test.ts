@@ -122,6 +122,12 @@ describe("unwrapProse", () => {
         "",
         "Joined",
         "again.",
+        "",
+        "<!--",
+        `${formatter}-ignore`,
+        "-->",
+        "Kept",
+        "again.",
       );
 
       expect(unwrapProse(source)).toBe(
@@ -140,6 +146,12 @@ describe("unwrapProse", () => {
           `<!-- ${formatter}-ignore-end -->`,
           "",
           "Joined again.",
+          "",
+          "<!--",
+          `${formatter}-ignore`,
+          "-->",
+          "Kept",
+          "again.",
         ),
       );
     },

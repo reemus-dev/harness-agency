@@ -14,7 +14,7 @@ import {
 } from "./layout.js";
 import {type PromptRenderState, registerPromptSection} from "./section.js";
 import {type PromptSource, trackPromptSources} from "./sources.js";
-import {stripFormatterDirectives, unwrapProse} from "./text.js";
+import {stripToolDirectives, unwrapProse} from "./text.js";
 
 const TEMPLATE_EXT = ".md";
 
@@ -142,7 +142,7 @@ function renderAgentFile(
 
 /** Authored template source as Liquid parses it. */
 function prepareSource(text: string, unwrap: boolean): string {
-  return stripFormatterDirectives(unwrap ? unwrapProse(text) : text);
+  return stripToolDirectives(unwrap ? unwrapProse(text) : text);
 }
 
 function unwrapsProse(agent: PromptAgent): boolean {
@@ -266,7 +266,7 @@ async function loadTemplates(
 
     const name = path.basename(filepath, TEMPLATE_EXT);
     const text = await readFile(filepath, "utf8");
-    if (!stripFormatterDirectives(text).trim()) continue;
+    if (!stripToolDirectives(text).trim()) continue;
 
     partials.set(name, {path: filepath, text});
   }

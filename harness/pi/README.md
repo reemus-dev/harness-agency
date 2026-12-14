@@ -625,11 +625,23 @@ to keep Prettier from reflowing it. The directive applies to the next Markdown
 node, so keep the three tag lines adjacent. Alternatively, separate the tag
 lines with blank lines.
 
-Agency strips standalone `<!-- prettier-ignore -->`,
-`<!-- prettier-ignore-start -->`, and `<!-- prettier-ignore-end -->` lines from
-agent templates and partials before Liquid renders them, and the same
-`oxfmt-ignore` lines. Other comments and inline occurrences remain unchanged.
-Formatter directives do not enter the rendered text or source attribution.
+Agency strips HTML comments that instruct a formatter or linter from agent
+templates and partials before Liquid renders them:
+
+| Tool                                                       | Comments                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Prettier, oxfmt                                            | `prettier-ignore`, `oxfmt-ignore`, and their `-start` and `-end` forms                |
+| Prettier                                                   | `@format`, `@prettier`, `@noformat`, `@noprettier`                                    |
+| Biome, deno fmt, dprint                                    | `biome-ignore`, `deno-fmt-ignore`, `dprint-ignore`, and their scoped forms            |
+| ESLint, markdownlint, markdown-link-check, rumdl, textlint | `<tool>-disable`, `<tool>-enable`, and their `-file`, `-line`, and `-next-line` forms |
+| markdownlint, rumdl                                        | `<tool>-capture`, `<tool>-restore`, `<tool>-configure-file`                           |
+| remark-lint                                                | `lint disable`, `lint enable`, `lint ignore`                                          |
+| Vale                                                       | `vale off`, `vale on`, `vale <setting> = <value>`                                     |
+| cspell                                                     | any comment that starts with `cspell:` or `spell-checker:`                            |
+
+A directive must have its lines to itself, and may sit in a quote or list item.
+A `disable-line` directive may also follow text. Fenced code keeps its
+directives, and all other comments stay.
 
 A formatter that wraps prose at a line width, such as Prettier or oxfmt with
 `proseWrap: always`, puts those line breaks into the prompt. Set
@@ -641,7 +653,8 @@ structure. These keep their line breaks:
 - code blocks, tables, and HTML blocks
 - hard breaks, a line ending in `\` or two spaces
 - a line of only Liquid tags, such as `{{% render "style" %}}`
-- a block after an ignore directive, and the blocks between `-start` and `-end`
+- a block after a Prettier or oxfmt ignore directive, and the blocks between
+  `-start` and `-end`
 
 Variables and harness sections that Liquid inserts are never changed.
 
@@ -670,7 +683,7 @@ skipped.
 ```
 
 These files are rendered as Liquid templates, with outer whitespace and
-standalone Prettier directives removed. Frontmatter receives no special
+[tool directives](#markdown-formatting) removed. Frontmatter receives no special
 handling. Only reference trusted files intended for inclusion in the prompt.
 
 All [template variables](#template-variables) are available inside partials
