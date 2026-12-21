@@ -920,7 +920,7 @@ Requests of other APIs, such as `mistral-conversations`, and payloads that do
 not match their API report that capture is unavailable, without substituting a
 local preview.
 
-Agency also registers `alt+a` as a shortcut for `/ag-set` and `alt+shift+r` as a
+Agency also registers `alt+a` as a shortcut for `/ag-set` and `alt+shift+l` as a
 shortcut for `/ag-reload`.
 
 When an Agency agent is active, the status area shows ` <name-or-id>`.

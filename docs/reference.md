@@ -140,7 +140,7 @@ What a file leaves unsaid has a default:
 | `/ag-prompt-last`              | yes | no          | Shows the system prompt Pi last captured                                                                                                                    |
 | `/ag-prompt-current`           | yes | no          | Captures the system prompt as it is now. It asks first, because the capture runs a model turn                                                               |
 | `/ag-set`                      | yes | no          | Selects an agent for the session. Shortcut `alt+a`                                                                                                          |
-| `/ag-reload`                   | yes | no          | Reloads settings, agents, and templates. Shortcut `alt+shift+r`                                                                                             |
+| `/ag-reload`                   | yes | no          | Reloads settings, agents, and templates. Shortcut `alt+shift+l`                                                                                             |
 | `/ag-resources`, `/ag-context` | yes | no          | Show the session's resources and baseline context costs                                                                                                     |
 | `subagent` tool                | yes | no          | Lets a primary agent start a subagent and collect its result                                                                                                |
 | `pi-agency` CLI                | yes | no          | Starts and collects Pi subagents from a shell: `agents`, `agent`, `start`, `continue`, `list`, `status`, `wait`, and `stop`. `--version` prints its version |

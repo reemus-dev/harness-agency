@@ -380,7 +380,7 @@ function registerCommandsAndKeybinds(
   registerSystemPromptCommands(pi, () => runtime);
   registerResourcesCommand(pi, () => runtime, contextFiles);
 
-  pi.registerShortcut("alt+shift+r", {
+  pi.registerShortcut("alt+shift+l", {
     description: "Reload Agency agents and system prompt",
     handler: async (ctx) => reloadRuntimeCommand(pi, ctx),
   });
