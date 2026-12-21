@@ -15,6 +15,7 @@ import {
   allocateModelTarget,
   type AllocateModelTargetParams,
 } from "./model-pool.js";
+import {registerSubagentPresenter} from "./presenter.js";
 import {renderSubagentCall, renderSubagentResult} from "./renderer.js";
 import {
   sessionStem,
@@ -171,6 +172,7 @@ function startStatusUpdates(
 /** Creates the foreground subagent tool and child lifecycle manager. */
 export function createSubagentTool(options: SubagentToolOptions): {
   definition: SubagentToolDefinition;
+  registerPresenter: typeof registerSubagentPresenter;
   stopAll: () => Promise<void>;
 } {
   const launcher = selectLauncher();
@@ -367,5 +369,5 @@ export function createSubagentTool(options: SubagentToolOptions): {
     },
   };
 
-  return {definition, stopAll};
+  return {definition, stopAll, registerPresenter: registerSubagentPresenter};
 }

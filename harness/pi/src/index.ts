@@ -203,6 +203,13 @@ function registerLifecycle(
     }),
   });
 
+  pi.events.on("presentable:register:v1", (payload) => {
+    // Presentable may run first. Check the mode without claiming a child run.
+    if (resolveAgencyModeConfig({...process.env}).kind === "primary") {
+      subagentTool.registerPresenter(payload);
+    }
+  });
+
   let sectionOrder: readonly string[] = [];
 
   //# On session start:

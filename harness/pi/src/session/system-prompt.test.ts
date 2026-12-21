@@ -712,6 +712,7 @@ async function fixture() {
   const sendUserMessage = vi.fn<ExtensionAPI["sendUserMessage"]>();
   const pi = {
     on,
+    events: {on: vi.fn()},
     registerCommand,
     sendMessage,
     sendUserMessage,

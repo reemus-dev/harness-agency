@@ -1187,6 +1187,8 @@ Behavior:
 - **Failure.** A child-side abort surfaces as `failed` / `agent_aborted`. Parent
   abort (Escape) or socket loss ends the call with an error and tears the child
   down.
+- **Display.** When Pi loads `pi-presentable`, Agency automatically adds the
+  agent, tool count, assignment, and any continuation ID to the call heading.
 - **Parent-only.** Not registered in subagent sessions — recursion is off.
 - **Cleanup.** On session shutdown, running children are killed and sockets
   closed. Continuation dirs persist for post-mortem. When a primary session
