@@ -297,8 +297,12 @@ export class AgentRuntime {
     const allTools = this.pi.getAllTools();
 
     // The thinking level is not a prompt variable, so only tools and
-    // model are resolved here.
-    const {model: defaultModel} = await readModelThinkingDefaults(this.pi, ctx);
+    // model are resolved here. Without a saved default, applying the agent
+    // would keep the current model.
+    const {model: defaultModel = ctx.model} = await readModelThinkingDefaults(
+      this.pi,
+      ctx,
+    );
     const {tools, warning: toolsWarning} = resolveTools({
       selectors: agent.settings.tools,
       activeTools: this.pi.getActiveTools(),
