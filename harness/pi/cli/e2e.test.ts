@@ -35,6 +35,8 @@ const POLL_INTERVAL_MS = 250;
 // The agent lives in a scratch project, and Pi asks before trusting a project
 // by default, so every call that loads the agent approves it.
 const APPROVE_PROJECT = ["--approve"];
+// Runs the workspace's Pi version, not the one installed on this machine.
+const WORKSPACE_PATH = `${path.resolve("node_modules/.bin")}${path.delimiter}${process.env.PATH ?? ""}`;
 
 type CliResult = {code: number; stdout: string; stderr: string};
 
@@ -234,8 +236,8 @@ async function createProject() {
     "pi.skills": {base: "none"},
     "pi.extensions": {base: "none"},
     "pi.env": {
-      // Exercise the workspace's Pi version after login-shell initialization.
-      PATH: `${path.resolve("node_modules/.bin")}${path.delimiter}${process.env.PATH ?? ""}`,
+      // Naming PATH here carries the CLI's own into the child's login shell.
+      PATH: WORKSPACE_PATH,
     },
   };
 
@@ -280,7 +282,7 @@ function cli(
       {
         encoding: "utf8",
         timeout: WAIT_TIMEOUT_MS,
-        env: {...process.env, ...options.env},
+        env: {...process.env, PATH: WORKSPACE_PATH, ...options.env},
       },
       (error, stdout, stderr) => {
         let code = 0;
