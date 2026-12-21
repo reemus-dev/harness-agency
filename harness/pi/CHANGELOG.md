@@ -2,6 +2,25 @@
 
 > Sorted from newest to oldest
 
+## [0.2.7]
+
+Tested with Pi 1.10.0 and 1.11.0. Minimum Pi version likely 1.6.1.
+
+Added:
+
+- When Pi loads `pi-presentable`, the heading of a `subagent` call shows the agent, tool count, assignment, and any continuation ID
+
+Changed:
+
+- The shortcut for `/ag-reload` is `alt+shift+l`, not `alt+shift+r`
+- An agent whose `pi.flags` hold a flag Agency controls, such as `--session`, `--mode`, or `--print`, is invalid. Such a flag used to reach the subagent's `pi` command, where it could replace the session Agency follows
+
+Fixed:
+
+- `pi-agency` rejects a flag Agency controls after `--` when its value is missing, such as a trailing `--session`
+- A Pi flag that lacks its value no longer takes the trust flag Agency adds to a subagent whose extensions it selects
+- With no default model saved in Pi, a preview of an inactive agent that uses `model: default` gives `modelId` and `modelProvider` the session's model, as Pi's `model` section does. They were null
+
 ## [0.2.6]
 
 Tested with Pi 1.10.0. Minimum Pi version likely 1.6.1.
