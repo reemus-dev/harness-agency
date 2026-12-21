@@ -89,9 +89,9 @@ afterEach(async () => {
 });
 
 describe("prepareSubagentSpawn", () => {
-  test("puts the extension arguments first and their trust flag last", async () => {
+  test("puts the extension arguments and their trust flag ahead of the agent's flags", async () => {
     const {command, details} = await prepareSpawn({
-      agent: agent({flags: ["--no-approve"]}),
+      agent: agent({flags: ["--no-skills"]}),
       extensions: {
         argv: ["--no-extensions", "-e", AGENCY_EXTENSION_PATH],
         trustFlag: "--no-approve",
@@ -107,7 +107,7 @@ describe("prepareSubagentSpawn", () => {
       "--session",
       details.sessionPath,
       "--no-approve",
-      "--no-approve",
+      "--no-skills",
     ]);
   });
 

@@ -203,10 +203,12 @@ function buildSpawnCommand(
       ...extensions.argv,
       "--session",
       run.sessionPath,
+      // Ahead of the configured flags, where one that lacks its value cannot
+      // take this as the value.
+      ...(extensions.trustFlag ? [extensions.trustFlag] : []),
       ...buildAgentRuntimeArgv(modelTarget),
       ...input.agent.settings.flags,
       ...(input.piArgs ?? []),
-      ...(extensions.trustFlag ? [extensions.trustFlag] : []),
     ],
     env,
   };

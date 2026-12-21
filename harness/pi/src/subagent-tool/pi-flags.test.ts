@@ -9,7 +9,7 @@ test("reads the model and thinking level that extra flags select", () => {
 
 test.each([
   [["--session", "other.jsonl"], "Agency controls --session"],
-  [["--mode", "json", "-p"], "Agency controls --mode, --print"],
+  [["--mode", "json", "-p"], "Agency controls --mode, -p"],
   [["extra prompt"], "Prompt arguments are not accepted"],
   [["--thinking", "bogus"], 'Invalid thinking level "bogus"'],
 ])("rejects Pi flags %j", (piArgs, message) => {

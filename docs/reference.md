@@ -65,7 +65,7 @@ These sit under `agents.<id>`.
 | `pi.tools`               | yes | no          | Tools to add to or remove from the active set                                                                                                |
 | `pi.skills`              | yes | no          | Skill selection                                                                                                                              |
 | `pi.extensions`          | yes | no          | Extension selection for a subagent                                                                                                           |
-| `pi.flags`               | yes | no          | Extra `pi` flags for a subagent. `--agent-dir` makes the agent invalid                                                                       |
+| `pi.flags`               | yes | no          | Extra `pi` flags for a subagent. `--agent-dir` and flags Agency controls, such as `--session`, make the agent invalid                        |
 | `pi.env`                 | yes | no          | Environment variables for a subagent                                                                                                         |
 | `claude.excludeSections` | no  | yes         | Ids of Claude Code's prompt sections to drop. `"*"` drops every section. A `claude_section` tag still places one                             |
 

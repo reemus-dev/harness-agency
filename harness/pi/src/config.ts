@@ -42,9 +42,48 @@ export function isAgentDirFlag(arg: string): boolean {
   return arg === "--agent-dir" || arg.startsWith("--agent-dir=");
 }
 
-const FlagSchema = z
-  .string()
-  .refine((flag) => !isAgentDirFlag(flag), AGENT_DIR_FLAG_MESSAGE);
+/**
+ * Pi flags that would move the child off its run's session or out of the
+ * interactive tab Agency controls.
+ */
+const RESERVED_PI_FLAGS: ReadonlySet<string> = new Set([
+  "--session",
+  "--session-id",
+  "--session-dir",
+  "--no-session",
+  "--continue",
+  "-c",
+  "--resume",
+  "-r",
+  "--fork",
+  "--mode",
+  "--print",
+  "-p",
+  "--export",
+  "--help",
+  "-h",
+  "--version",
+  "-v",
+  "--list-models",
+]);
+
+/** The reason Agency refuses the reserved Pi flags in `args`, if it has any. */
+export function reservedPiFlagsMessage(
+  args: readonly string[],
+): string | undefined {
+  const reserved = args.filter((arg) => RESERVED_PI_FLAGS.has(arg));
+  if (reserved.length === 0) return;
+  return `Agency controls ${reserved.join(", ")} for subagents`;
+}
+
+const FlagsSchema = z
+  .array(
+    z.string().refine((flag) => !isAgentDirFlag(flag), AGENT_DIR_FLAG_MESSAGE),
+  )
+  .superRefine((flags, ctx) => {
+    const message = reservedPiFlagsMessage(flags);
+    if (message) ctx.addIssue({code: "custom", message});
+  });
 
 const ModelTargetSchema = z.strictObject({
   model: z.union([DefaultSchema, z.string()]),
@@ -63,7 +102,7 @@ export const PiAgentSettingsSchema = z.strictObject({
   tools: ToolSelectionSchema.optional(),
   skills: ResourceSelectionSchema.optional(),
   extensions: ResourceSelectionSchema.default({base: "default"}),
-  flags: z.array(FlagSchema).default([]),
+  flags: FlagsSchema.default([]),
   env: EnvSchema.default({}),
 });
 

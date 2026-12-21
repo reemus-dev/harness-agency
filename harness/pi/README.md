@@ -227,7 +227,7 @@ Supported `agents.<id>` settings:
 | `pi.tools`      | include/exclude map                   | Active tool declaration modifiers. See [Tools](#tools).                                                             |
 | `pi.skills`     | resource selection map                | Loaded skills exposed to the agent prompt.                                                                          |
 | `pi.extensions` | resource selection map                | Extensions loaded only when Agency spawns a subagent.                                                               |
-| `pi.flags`      | string array                          | Subagent spawning: extra CLI flags appended to the child spawn command. `--agent-dir` makes the agent invalid.      |
+| `pi.flags`      | string array                          | Subagent spawning: extra Pi flags for the child. [Flags Agency controls](#pi-agency-cli) make the agent invalid.    |
 | `pi.env`        | string-to-string map                  | Subagent spawning: base environment variables merged into the child process.                                        |
 | `metadata`      | free-form map                         | Arbitrary user data. The escape hatch for extra keys under strict validation.                                       |
 | `unwrapProse`   | boolean                               | Optional. Joins wrapped prose lines before rendering. See [Markdown formatting](#markdown-formatting).              |
